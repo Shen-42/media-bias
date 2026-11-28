@@ -1,6 +1,7 @@
 """Draw the toolbar and store icons (16/32/48/128 px) into public/icons/.
 
-A rounded square with three text lines, the middle one highlighted: a labeled sentence.
+A dark rounded square with one line of "text" and the amber underline the extension draws
+under a matched phrase.
 Drawn at 8x and downsampled. Needs Pillow.
 """
 
@@ -9,7 +10,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "public" / "icons"
-BG, LINE, MARK = (32, 52, 84), (214, 222, 235), (255, 196, 61)
+BG, LINE, MARK = (29, 29, 31), (255, 255, 255), (245, 166, 35)
 
 
 def draw(size: int) -> Image.Image:
@@ -17,9 +18,10 @@ def draw(size: int) -> Image.Image:
     im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.rounded_rectangle([0, 0, s - 1, s - 1], radius=s * 0.22, fill=BG)
-    h, x0, x1 = s * 0.12, s * 0.2, s * 0.8
-    for y, color, end in ((0.24, LINE, x1), (0.44, MARK, x1), (0.64, LINE, s * 0.6)):
-        d.rounded_rectangle([x0, s * y, end, s * y + h], radius=h / 2, fill=color)
+    x0, x1 = s * 0.22, s * 0.78
+    text, under = s * 0.18, s * 0.07
+    d.rounded_rectangle([x0, s * 0.36, x1, s * 0.36 + text], radius=text / 2, fill=LINE)
+    d.rounded_rectangle([x0, s * 0.59, x1, s * 0.59 + under], radius=under / 2, fill=MARK)
     return im.resize((size, size), Image.LANCZOS)
 
 
