@@ -79,10 +79,16 @@ def find_impact(sent: Span) -> Impact:
 
 
 def _in_charge_name(t: Token) -> bool:
-    """'failing to remain at the scene of an accident' is a charge name (D-69)."""
+    """'failing to remain at the scene of an accident' is a charge name (D-69), and so is
+    'leaving the scene of an accident' after a charge cue (D-108)."""
     sent = t.sent
     off = t.idx - sent.start_char
-    return any(m.start() <= off < m.end() for m in lx.CHARGE_ACCIDENT_RE.finditer(sent.text))
+    if any(m.start() <= off < m.end() for m in lx.CHARGE_ACCIDENT_RE.finditer(sent.text)):
+        return True
+    return any(
+        m.start() <= off < m.end() and lx.CHARGE_CUE_RE.search(sent.text[: m.start()])
+        for m in lx.LEAVE_SCENE_RE.finditer(sent.text)
+    )
 
 
 def has_collision_noun(sent: Span) -> Token | None:

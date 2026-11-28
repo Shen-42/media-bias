@@ -107,6 +107,17 @@ PRONOUNS = {"he", "she", "they", "him", "her", "them"}
 CHARGE_ACCIDENT_RE = re.compile(
     r"(?:remain|stop)\w*\s+(?:at\s+the\s+scene\s+of|after)\s+(?:an?|the)\s+accident", re.I
 )
+# "leaving the scene of an accident" is a charge name only after a charge cue ("charged
+# with", "pleaded guilty to", "wanted for"); without one it usually narrates the crash
+# ("the driver fled the scene of the accident") and keeps `accident_term` (D-108).
+LEAVE_SCENE_RE = re.compile(
+    r"\b(?:leav|left|flee|fled)\w*\s+the\s+scene\s+of\s+(?:an?|the)\s+accident", re.I
+)
+CHARGE_CUE_RE = re.compile(
+    r"\bcharg\w*|\bplead\w*\s+guilty|\bpleaded\s+guilty|\bguilty\s+of|\bconvicted\s+of"
+    r"|\bwanted\s+for|\bcounts?\s+of",
+    re.I,
+)
 GENERAL_RE = re.compile(
     r"per cent|percent|\d\s?%|statistic|\bstats\b|data (?:show|from)|so far (?:this year|in 20\d\d)"
     r"|the number of|\binstances\b",

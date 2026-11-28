@@ -26,7 +26,7 @@ Labels follow the five dimensions shared across the crash-reporting literature: 
 - A collision noun with no road user ("The crash happened around 9 p.m.") is excluded.
 - "A cyclist died" alone is excluded (no impact verb or collision noun). "A cyclist died after the crash" is included (D-04).
 - General statements about crashes are excluded: statistics, trends, or counts ("pedestrian collisions rise 30 per cent in the fall", "the third fatal collision so far in 2025"). They are scored by `thematic_cue` (D-69).
-- A charge name is not a collision noun: "charged with failing to remain at the scene of an accident" (D-69).
+- A charge name is not a collision noun: "charged with failing to remain at the scene of an accident" (D-69). "Leaving the scene of an accident" is a charge name too when a charge cue comes before it in the sentence ("charged with", "pleaded guilty to", "wanted for"); without one it narrates the crash and "accident" counts ("the driver fled the scene of the accident") (D-108).
 - An emergency vehicle (ambulance, police cruiser, fire truck) is a road user only when it is a party to the collision: "a pedestrian was struck by an ambulance" is in; "an ambulance arrived at the crash scene" is out (D-69).
 - A separate collision with no pedestrian, cyclist, or struck person is out, even in an in-scope article: "the driver then struck a fence and two parked cars" (D-69).
 - A person noun with no role ("a man", "a woman", "a 70-year-old") who is struck by a vehicle or driver is the pedestrian or cyclist for every label (D-69).
@@ -426,6 +426,7 @@ Same five grammatical labels and values. The rules (`nlp/rules_fr.py`) read Univ
 
 ## Change log
 
+- v1.7.1 (2026-11-28): §1.1 charge names include "leaving the scene of an accident" after a charge cue (D-108). Rule labels rebuilt for the affected articles.
 - v1.7 (2026-11-28): §4.9 `driver_not_agent` count, a derived article summary for the extension and pipeline. No label changed (D-106).
 - v1.1 (2026-11-21): settled five gaps the eval annotators found: general statements, charge names, emergency vehicles, separate car-only collisions, and bare person nouns (D-69). Test and dev crash labels were redone under v1.1.
 

@@ -28,6 +28,37 @@ def test_charge_name_is_not_a_collision_noun(nlp):
     assert rules.is_crash_sentence(s(nlp, "The driver fled after the accident on Bloor."))[0]
 
 
+@pytest.mark.parametrize(
+    "t",
+    [
+        "The driver was charged with leaving the scene of an accident causing death.",
+        "She pleaded guilty to leaving the scene of an accident on Bloor Street.",
+        "He is wanted for dangerous operation and leaving the scene of an accident.",
+    ],
+)
+def test_leaving_the_scene_after_a_charge_cue_is_a_charge_name(nlp, t):
+    # D-108: same as D-69's "failing to remain", once a charge cue comes first
+    assert not rules.accident_term(s(nlp, t))[0]
+    assert not rules.is_crash_sentence(s(nlp, t))[0]
+
+
+@pytest.mark.parametrize(
+    "t",
+    [
+        "The driver fled the scene of the accident on Bloor Street.",
+        "Police say a van struck a cyclist and left the scene of the accident.",
+    ],
+)
+def test_leaving_the_scene_without_a_charge_cue_keeps_accident(nlp, t):
+    assert rules.accident_term(s(nlp, t))[0]
+
+
+def test_charge_cue_does_not_hide_another_collision_noun(nlp):
+    t = "The driver was charged in the crash with leaving the scene of an accident."
+    assert rules.has_collision_noun(s(nlp, t)).text == "crash"
+    assert not rules.accident_term(s(nlp, t))[0]
+
+
 def test_general_statement_is_not_crash_sentence(nlp):
     for t in [
         "There has been a 76 per cent increase in the number of pedestrians struck by drivers.",
