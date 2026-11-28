@@ -33,3 +33,8 @@ runs/
 
 # Playwright MCP snapshots and logs
 .playwright-mcp/
+
+# Extension build output
+extension/node_modules/
+extension/dist/
+extension/*.zip

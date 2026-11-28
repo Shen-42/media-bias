@@ -24,3 +24,19 @@ jobs:
           ruff format --check .
       - name: Pytest (template suite and unit tests; no large models)
         run: pytest -m "not models"
+
+  extension:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
