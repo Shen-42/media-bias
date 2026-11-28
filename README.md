@@ -54,6 +54,7 @@ For collecting articles, running the pipeline and building the extension, see [D
 
 ## Links
 
+| | | 
 | --- | --- |
 | Summary site | https://shen-42.github.io/media-bias/ |
 | Results and limitations | [docs/writeup.md](docs/writeup.md) |
