@@ -134,16 +134,36 @@ def main() -> None:
     ap.add_argument("--db", default=None)
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--redo", action="store_true", help="drop all sentences and labels first")
+    ap.add_argument(
+        "--only-matching",
+        metavar="REGEX",
+        help="after a rule change that can only affect sentences matching REGEX: reprocess "
+        "just the articles holding such a sentence. Their rule labels are rebuilt; sentence "
+        "IDs and every other label source are kept (D-108).",
+    )
     args = ap.parse_args()
     con = db.connect(args.db)
     if args.redo:
         con.execute("DELETE FROM labels")
         con.execute("DELETE FROM sentences")
         con.commit()
-    arts = con.execute(
-        "SELECT a.* FROM articles a WHERE NOT EXISTS"
-        " (SELECT 1 FROM sentences s WHERE s.article_id = a.id) ORDER BY published"
-    ).fetchall()[: args.limit]
+    if args.only_matching:
+        pat = re.compile(args.only_matching, re.I)
+        rows = con.execute("SELECT article_id, text FROM sentences")
+        ids = sorted({a for a, text in rows if pat.search(text)})
+        arts = [con.execute("SELECT * FROM articles WHERE id = ?", (i,)).fetchone() for i in ids]
+        # rule labels are written only for crash sentences, so drop them first (as --redo does)
+        con.executemany(
+            "DELETE FROM labels WHERE source = 'rule' AND sentence_id IN"
+            " (SELECT id FROM sentences WHERE article_id = ?)",
+            [(i,) for i in ids],
+        )
+        con.commit()
+    else:
+        arts = con.execute(
+            "SELECT a.* FROM articles a WHERE NOT EXISTS"
+            " (SELECT 1 FROM sentences s WHERE s.article_id = a.id) ORDER BY published"
+        ).fetchall()[: args.limit]
     outlets = config.load()["outlets"]
     # one language's models in memory at a time (8 GB machine)
     for lang in ("en", "fr"):
