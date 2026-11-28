@@ -8,9 +8,10 @@ with a pattern breakdown instead (docs/scoring.md, D-106).
 
 import csv
 import math
+import re
 
 from common import config
-from nlp import quotes, rewrite, rules, rules_fr
+from nlp import lexicons, quotes, rewrite, rules, rules_fr
 from nlp.sentences import CANDIDATE_RE, clean_body, split
 
 REFERENCE = config.ROOT / "analysis" / "tables" / "score_reference.csv"
@@ -18,6 +19,7 @@ REFERENCE = config.ROOT / "analysis" / "tables" / "score_reference.csv"
 NO_AGENT = {"agentless_passive", "intransitive", "nominal"}
 # below this many sentences a rate is not shown, only the count (docs/scoring.md)
 MIN_N_FOR_RATE = 3
+HIT_AND_RUN = re.compile(r"hit[- ]and[- ]run", re.I)
 PATTERNS = ("driver_not_agent", "no_agent", "driver_as_vehicle", "vru_as_actor", "accident_term")
 
 
@@ -77,7 +79,14 @@ def phrase_spans(sent, flags: dict[str, bool]) -> list[dict]:
             aux = [c for c in v.children if c.dep_ in ("aux", "auxpass") and c.i < v.i]
             out.append(_token_span("no_agent", [*aux, v]))
         else:
-            out.append(_token_span("no_agent", [rules.has_collision_noun(sent)]))
+            noun = rules.has_collision_noun(sent)
+            # has_collision_noun returns the first token as a stand-in for a split
+            # "hit-and-run"; mark the phrase itself
+            m = HIT_AND_RUN.search(sent.text)
+            if m and (noun is None or noun.lower_ not in lexicons.COLLISION_NOUNS):
+                out.append({"pattern": "no_agent", "start": m.start(), "end": m.end()})
+            else:
+                out.append(_token_span("no_agent", [noun]))
     if flags["driver_as_vehicle"]:
         veh = next((t for t in imp.tokens if rules.category(t) == "vehicle"), None)
         out.append(_token_span("driver_as_vehicle", [veh]))

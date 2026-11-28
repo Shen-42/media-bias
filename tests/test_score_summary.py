@@ -173,6 +173,7 @@ def span_texts(nlp, text: str) -> dict[str, str]:
     [
         ("A cyclist was struck near Spadina Avenue on Monday night.", "no_agent", "was struck"),
         ("A cyclist is in hospital following a crash involving a dump truck.", "no_agent", "crash"),
+        ("A pedestrian is dead after a hit-and-run in Scarborough.", "no_agent", "hit-and-run"),
         ("A car hit a cyclist on Bloor.", "driver_as_vehicle", "car"),
         ("A cyclist collided with a car at Harbord Street and Spadina.", "vru_as_actor", "cyclist"),
         ("A cyclist was killed in an accident with a truck on Bloor.", "accident_term", "accident"),
