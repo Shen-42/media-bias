@@ -29,7 +29,7 @@ In 1,684 newsroom crash sentences from CityNews, CTV and Global (2023–2026):
 - **Compare sources.** Rates are split into newsroom, police-matched and quoted text, with 95% confidence intervals.
 - **Rerun it.** The whole pipeline runs locally on an 8 GB laptop.
 
-To install the extension, download the zip from the [latest release](https://github.com/Shen-42/media-bias/releases/latest), unzip it, and use **Load unpacked** on `chrome://extensions` (Developer mode on). Release v0.2.0 has the earlier popup; the counts and highlights are not in a release yet.
+To install the extension, download the zip from the [latest release](https://github.com/Shen-42/media-bias/releases/latest), unzip it, and use **Load unpacked** on `chrome://extensions` (Developer mode on).
 
 ## How it works
 
