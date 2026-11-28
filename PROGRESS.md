@@ -78,7 +78,11 @@ Done:
 
 Next (author's order, 2026-11-22): human-labeled sample of this corpus by the author (stance, crash grammar); old list: then quality checks (source roles, transit topic precision, attribution detector recall, human-labeled sample).
 
-- Store-ready extension (2026-11-28, D-104, D-105): rebuilt in React + TS with Vite and crxjs (`extension/`); the labeler runs in the browser through Pyodide with spaCy's small English model (wasm wheels from `extension/pyodide/build-wheels.sh`); English only. Tag-driven release zip (`.github/workflows/release-extension.yml`), `PRIVACY.md`, store listing draft `docs/store-listing.md`, parser check `eval/extension_parser.py`. Built zip tested in Chromium, no network requests. Waiting on the author: push, tag `v0.2.0`, upload the zip to the Chrome Web Store.
+- Store-ready extension (2026-11-28, D-104, D-105): rebuilt in React + TS with Vite and crxjs (`extension/`); the labeler runs in the browser through Pyodide with spaCy's small English model (wasm wheels from `extension/pyodide/build-wheels.sh`); English only. Tag-driven release zip (`.github/workflows/release-extension.yml`), `PRIVACY.md`, store listing text `docs/store-listing.md`, store images `extension/store-assets/`, parser check `eval/extension_parser.py`. Built zip tested in Chromium, no network requests.
+  - Done: pushed; release v0.2.0 published with `media-bias-extension-v0.2.0.zip` (https://github.com/Shen-42/media-bias/releases/tag/v0.2.0); CI green again after adding the French model download (it had failed since 2026-11-22).
+  - In progress (author, on their side): Chrome Web Store submission. Upload the release asset `media-bias-extension-v0.2.0.zip`, not GitHub's "Source code (zip)" (that caused a "No manifest found" error). All dashboard text is in `docs/store-listing.md`.
+  - Next: when the author sends the store URL or extension ID, replace the placeholder link in README "Install from Chrome Web Store" and the "link coming once the listing is approved" text in `site/build.py`, run `python site/build.py`, commit and push.
+  - New release: bump `version` in `extension/package.json`, then push a matching `vX.Y.Z` tag.
 
 ## Blockers
 - None.
