@@ -1,0 +1,248 @@
+{
+ "sentences": [
+  {
+   "part": "headline",
+   "text": "Cyclist struck by streetcar on King Street",
+   "why": "cue 'struck'; road user 'Cyclist'",
+   "quoted": false,
+   "labels": {
+    "voice": [
+     "passive_with_agent",
+     "passive 'struck' + by-agent 'streetcar'"
+    ],
+    "driver_reference": [
+     "vehicle",
+     "vehicle noun 'streetcar' in impact clause"
+    ],
+    "focus": [
+     "vru",
+     "subject 'Cyclist' is a VRU"
+    ],
+    "vru_as_actor": [
+     "false",
+     "VRU not presented as actor (voice passive_with_agent)"
+    ],
+    "accident_term": [
+     "false",
+     "no 'accident'"
+    ]
+   },
+   "suggestions": [
+    {
+     "point": "Say who did what: name the driver as the actor",
+     "note": "Passive voice puts the person struck first and moves the driver or vehicle into a by-phrase.",
+     "rewrite": null
+    }
+   ]
+  },
+  {
+   "part": "body",
+   "text": "A driver struck a cyclist on Queen Street West.",
+   "why": "cue 'struck'; road user 'driver'",
+   "quoted": false,
+   "labels": {
+    "voice": [
+     "active",
+     "active 'struck' with struck party 'cyclist'"
+    ],
+    "driver_reference": [
+     "person",
+     "driver noun 'driver' in impact clause"
+    ],
+    "focus": [
+     "driver",
+     "subject 'driver' is a driver"
+    ],
+    "vru_as_actor": [
+     "false",
+     "subject is not a VRU"
+    ],
+    "accident_term": [
+     "false",
+     "no 'accident'"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "part": "body",
+   "text": "A cyclist was struck near Spadina Avenue on Monday night.",
+   "why": "cue 'struck'; road user 'cyclist'",
+   "quoted": false,
+   "labels": {
+    "voice": [
+     "agentless_passive",
+     "passive 'struck', no by-agent"
+    ],
+    "driver_reference": [
+     "absent",
+     "no driver or vehicle in impact clause"
+    ],
+    "focus": [
+     "vru",
+     "subject 'cyclist' is a VRU"
+    ],
+    "vru_as_actor": [
+     "false",
+     "VRU not presented as actor (voice agentless_passive)"
+    ],
+    "accident_term": [
+     "false",
+     "no 'accident'"
+    ]
+   },
+   "suggestions": [
+    {
+     "point": "Say who did what: name the driver as the actor",
+     "note": "Passive voice puts the person struck first and leaves out who was driving.",
+     "rewrite": "A driver struck a cyclist near Spadina Avenue on Monday night."
+    }
+   ]
+  },
+  {
+   "part": "body",
+   "text": "A car hit a cyclist on Bloor.",
+   "why": "cue 'hit'; road user 'car'",
+   "quoted": false,
+   "labels": {
+    "voice": [
+     "active",
+     "active 'hit' with struck party 'cyclist'"
+    ],
+    "driver_reference": [
+     "vehicle",
+     "vehicle noun 'car' in impact clause"
+    ],
+    "focus": [
+     "vehicle",
+     "subject 'car' is a vehicle"
+    ],
+    "vru_as_actor": [
+     "false",
+     "subject is not a VRU"
+    ],
+    "accident_term": [
+     "false",
+     "no 'accident'"
+    ]
+   },
+   "suggestions": [
+    {
+     "point": "Refer to the driver, not only the vehicle",
+     "note": "The vehicle is the actor; vehicles are driven by people.",
+     "rewrite": "The driver of a car hit a cyclist on Bloor."
+    }
+   ]
+  },
+  {
+   "part": "body",
+   "text": "A cyclist was killed in an accident with a truck on Bloor.",
+   "why": "cue 'accident'; road user 'cyclist'",
+   "quoted": false,
+   "labels": {
+    "voice": [
+     "nominal",
+     "no impact verb; collision noun 'accident'"
+    ],
+    "driver_reference": [
+     "vehicle",
+     "vehicle noun 'truck' in impact clause"
+    ],
+    "focus": [
+     "vru",
+     "subject 'cyclist' is a VRU"
+    ],
+    "vru_as_actor": [
+     "false",
+     "no impact verb"
+    ],
+    "accident_term": [
+     "true",
+     "'accident'"
+    ]
+   },
+   "suggestions": [
+    {
+     "point": "Say who did what: name the driver as the actor",
+     "note": "The sentence (nominal) reports a collision without saying a driver struck someone. If police describe it that way, say so: 'A driver struck …'.",
+     "rewrite": null
+    },
+    {
+     "point": "Prefer 'crash' or 'collision' to 'accident'",
+     "note": "'Accident' implies no one was at fault before that is known.",
+     "rewrite": "A cyclist was killed in a crash with a truck on Bloor."
+    }
+   ]
+  },
+  {
+   "part": "body",
+   "text": "“A cyclist was hit,” a witness said.",
+   "why": "cue 'hit'; road user 'cyclist'",
+   "quoted": true,
+   "labels": {
+    "voice": [
+     "agentless_passive",
+     "passive 'hit', no by-agent"
+    ],
+    "driver_reference": [
+     "absent",
+     "no driver or vehicle in impact clause"
+    ],
+    "focus": [
+     "vru",
+     "subject 'cyclist' is a VRU"
+    ],
+    "vru_as_actor": [
+     "false",
+     "VRU not presented as actor (voice agentless_passive)"
+    ],
+    "accident_term": [
+     "false",
+     "no 'accident'"
+    ]
+   },
+   "suggestions": []
+  }
+ ],
+ "summary": {
+  "quoted": 1,
+  "body": {
+   "n": 4,
+   "k": 3,
+   "counts": {
+    "driver_not_agent": 3,
+    "no_agent": 2,
+    "driver_as_vehicle": 2,
+    "vru_as_actor": 0,
+    "accident_term": 1
+   },
+   "rate": {
+    "value": 0.75,
+    "lo": 0.3006360524426366,
+    "hi": 0.9544139373553637
+   }
+  },
+  "headline": {
+   "n": 1,
+   "k": 1,
+   "counts": {
+    "driver_not_agent": 1,
+    "no_agent": 0,
+    "driver_as_vehicle": 1,
+    "vru_as_actor": 0,
+    "accident_term": 0
+   },
+   "rate": null
+  },
+  "reference": {
+   "body": {
+    "driver_not_agent": 0.87,
+    "no_agent": 0.39,
+    "driver_as_vehicle": 0.58
+   },
+   "headline": {
+    "driver_not_agent": 0.94
+   }
+  }
+ }
+}

@@ -12,3 +12,6 @@ button { font: inherit; padding: 6px 12px; cursor: pointer; }
 .tags span[title] { cursor: help; }
 .sugg { background: var(--warn); border-radius: 4px; padding: 6px; margin-top: 6px; }
 .muted { color: var(--muted); }
+.summary { border-top: 1px solid var(--line); padding: 8px 0; }
+.summary ul { margin: 4px 0 6px; padding-left: 18px; }
+.summary-part { margin-bottom: 6px; }

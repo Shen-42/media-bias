@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { type PageText, pageText } from "../pageText";
-import type { Labeler, ScoredSentence } from "../labeler";
+import type { Labeled, Labeler, ScoredSentence } from "../labeler";
+import { Summary } from "./Summary";
 
 type State =
   | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "done"; sentences: ScoredSentence[] };
+  | { kind: "done"; labeled: Labeled };
 
 async function readActiveTab(): Promise<PageText> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -21,7 +22,7 @@ export function App({ labeler, readPage = readActiveTab }: { labeler: Labeler; r
   async function label() {
     setState({ kind: "loading" });
     try {
-      setState({ kind: "done", sentences: await labeler.score(await readPage()) });
+      setState({ kind: "done", labeled: await labeler.score(await readPage()) });
     } catch (e) {
       setState({ kind: "error", message: `Could not label the page: ${(e as Error).message}.` });
     }
@@ -31,8 +32,8 @@ export function App({ labeler, readPage = readActiveTab }: { labeler: Labeler; r
     <>
       <h1>Crash framing labels</h1>
       <p className="note">
-        Per-sentence labels from the project's rule-based labeler, with the evidence for each (hover a label). No
-        article score. English pages only. The labeler runs inside your browser: page text is never sent anywhere. The
+        Per-sentence labels from the project's rule-based labeler, with the evidence for each (hover a label), and
+        counts of each pattern. No article score. English pages only. The labeler runs inside your browser: page text is never sent anywhere. The
         first label takes a few seconds while the language model loads.
       </p>
       <button type="button" onClick={label} disabled={state.kind === "loading"}>
@@ -41,7 +42,12 @@ export function App({ labeler, readPage = readActiveTab }: { labeler: Labeler; r
       <div id="out">
         {state.kind === "loading" && <p className="muted">Labeling… (the first time takes a few seconds)</p>}
         {state.kind === "error" && <p className="muted">{state.message}</p>}
-        {state.kind === "done" && <Sentences sentences={state.sentences} />}
+        {state.kind === "done" && (
+          <>
+            <Summary summary={state.labeled.summary} />
+            <Sentences sentences={state.labeled.sentences} />
+          </>
+        )}
       </div>
     </>
   );

@@ -11,13 +11,14 @@ const PY_INIT = `
 import json, sys
 sys.path.insert(0, "/app")
 import spacy
-from nlp.score import score_article
+from nlp.score import score_article, summarize
 
 NLP = spacy.load("en_core_web_sm")
 
 def score(title, text):
     # same limits as the old scoring server: 500 characters of headline, 200,000 of text
-    return json.dumps(score_article(NLP, NLP, title[:500], text[:200_000], "en"))
+    sentences = score_article(NLP, NLP, title[:500], text[:200_000], "en")
+    return json.dumps({"sentences": sentences, "summary": summarize(sentences)})
 `;
 
 async function start() {
@@ -49,7 +50,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   const { id, page } = e.data;
   try {
     const score = await ready;
-    postMessage({ type: "result", id, sentences: JSON.parse(score(page)) } satisfies FromWorker);
+    postMessage({ type: "result", id, labeled: JSON.parse(score(page)) } satisfies FromWorker);
   } catch (err) {
     postMessage({ type: "result", id, error: String(err) } satisfies FromWorker);
   }

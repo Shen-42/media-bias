@@ -14,12 +14,13 @@ function fakeWorker() {
 
 const page = { title: "Cyclist struck", text: "A cyclist was struck.", lang: "en" };
 
-it("sends the page to the worker and resolves with its sentences", async () => {
+it("sends the page to the worker and resolves with its sentences and summary", async () => {
   const w = fakeWorker();
   const p = createLabeler(w).score(page);
   expect(w.sent).toEqual([{ id: 0, page }]);
-  w.reply({ type: "result", id: 0, sentences: [{ text: "x" } as never] });
-  expect(await p).toEqual([{ text: "x" }]);
+  const labeled = { sentences: [{ text: "x" }], summary: { quoted: 0 } } as never;
+  w.reply({ type: "result", id: 0, labeled });
+  expect(await p).toEqual(labeled);
 });
 
 it("rejects with the worker's error", async () => {

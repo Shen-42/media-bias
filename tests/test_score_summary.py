@@ -3,6 +3,10 @@
 Example sentences are taken from codebook.md sections 2.1-2.5, never from the test set.
 """
 
+import json
+import os
+from pathlib import Path
+
 import pytest
 import spacy
 
@@ -97,8 +101,11 @@ def test_wilson_bounds():
 
 def test_reference_rates_load_from_the_table():
     ref = summarize([])["reference"]
-    assert set(ref) >= {"driver_not_agent", "accident_term"}
-    assert all(0 <= v <= 1 for v in ref.values())
+    assert set(ref) == {"body", "headline"}
+    for part in ref.values():
+        assert set(part) >= {"driver_not_agent", "accident_term"}
+        assert all(0 <= v <= 1 for v in part.values())
+    assert ref["headline"]["driver_not_agent"] != ref["body"]["driver_not_agent"]
 
 
 # --- end to end on codebook sentences with the extension's parser ----------------------
@@ -123,3 +130,31 @@ def test_codebook_article_counts(nlp):
     assert s["body"]["counts"]["no_agent"] == 1
     assert s["body"]["counts"]["driver_as_vehicle"] == 1
     assert (s["headline"]["n"], s["headline"]["k"]) == (1, 1)
+
+
+FIXTURE = Path(__file__).resolve().parent.parent / "extension" / "src" / "popup" / "fixture.json"
+FIXTURE_REF = {
+    "body": {"driver_not_agent": 0.87, "no_agent": 0.39, "driver_as_vehicle": 0.58},
+    "headline": {"driver_not_agent": 0.94},
+}
+
+
+def fixture_article(nlp) -> dict:
+    title = "Cyclist struck by streetcar on King Street"
+    text = (
+        "A driver struck a cyclist on Queen Street West.\n"
+        "A cyclist was struck near Spadina Avenue on Monday night.\n"
+        "A car hit a cyclist on Bloor.\n"
+        "A cyclist was killed in an accident with a truck on Bloor.\n"
+        "“A cyclist was hit,” a witness said."
+    )
+    sentences = score_article(nlp, nlp, title, text)
+    return {"sentences": sentences, "summary": summarize(sentences, FIXTURE_REF)}
+
+
+def test_extension_fixture_matches_python(nlp):
+    # The popup tests render this file; regenerate with UPDATE_FIXTURE=1 pytest -k fixture
+    fresh = fixture_article(nlp)
+    if os.environ.get("UPDATE_FIXTURE"):
+        FIXTURE.write_text(json.dumps(fresh, indent=1, ensure_ascii=False) + "\n")
+    assert json.loads(FIXTURE.read_text()) == fresh

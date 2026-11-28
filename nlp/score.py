@@ -76,20 +76,23 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     return max(0.0, c - h), min(1.0, c + h)
 
 
-def load_reference(path=REFERENCE) -> dict[str, float]:
-    """Toronto reference rates per pattern (analysis/score_reference.py); {} if not built."""
+def load_reference(path=REFERENCE) -> dict[str, dict[str, float]]:
+    """Toronto reference rates per part and pattern (analysis/score_reference.py).
+
+    Non-quoted text of initial reports, as the extension counts it. {} if not built.
+    """
+    out: dict[str, dict[str, float]] = {}
     try:
         with open(path, newline="") as f:
-            return {
-                r["measure"]: float(r["rate"])
-                for r in csv.DictReader(f)
-                if r["part"] == "body" and r["text_source"] == "non_quoted"
-            }
+            for r in csv.DictReader(f):
+                if r["text_source"] == "non_quoted":
+                    out.setdefault(r["part"], {})[r["measure"]] = float(r["rate"])
     except FileNotFoundError:
-        return {}
+        pass
+    return out
 
 
-def summarize(sentences: list[dict], reference: dict[str, float] | None = None) -> dict:
+def summarize(sentences: list[dict], reference: dict | None = None) -> dict:
     """Counts of crash sentences by pattern, body and headline separately, quotes excluded.
 
     No weights and no combined score. A rate and 95% Wilson interval are given only when a

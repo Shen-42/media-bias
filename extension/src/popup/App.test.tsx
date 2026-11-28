@@ -1,11 +1,17 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import type { Labeler, ScoredSentence } from "../labeler";
+import type { Labeled, Labeler, ScoredSentence, Summary } from "../labeler";
 import { App } from "./App";
+import fixture from "./fixture.json";
 
 const page = async () => ({ title: "t", text: "x", lang: "en" });
-const labeler = (result: ScoredSentence[] | Error): Labeler => ({
-  score: () => (result instanceof Error ? Promise.reject(result) : Promise.resolve(result)),
+const empty = { n: 0, k: 0, counts: {}, rate: null };
+const noSummary = { quoted: 0, body: empty, headline: empty, reference: {} } as unknown as Summary;
+const labeler = (result: ScoredSentence[] | Labeled | Error): Labeler => ({
+  score: () =>
+    result instanceof Error
+      ? Promise.reject(result)
+      : Promise.resolve(Array.isArray(result) ? { sentences: result, summary: noSummary } : result),
 });
 
 afterEach(cleanup);
@@ -55,4 +61,19 @@ it("shows the error when the page cannot be read", async () => {
   render(<App readPage={() => Promise.reject(new Error("Cannot access a chrome:// URL"))} labeler={labeler([])} />);
   click();
   expect(await screen.findByText(/Cannot access a chrome:\/\/ URL/)).toBeTruthy();
+});
+
+it("shows the counts computed by the Python scorer, with reference rates and no score", async () => {
+  // fixture.json is written by tests/test_score_summary.py from nlp/score.py
+  render(<App readPage={page} labeler={labeler(fixture as unknown as Labeled)} />);
+  click();
+  const body = await screen.findByText("Body: 3 of 4");
+  expect(body.parentElement?.textContent).toMatch(/Toronto initial reports: 87%/);
+  expect(screen.getByText("75%, 95% interval 30%–95%")).toBeTruthy();
+  const headline = screen.getByText("Headline: 1 of 1");
+  expect(headline.parentElement?.textContent).toMatch(/Toronto initial reports: 94%/);
+  expect(screen.getByText("Too few crash sentences for a rate.")).toBeTruthy();
+  expect(screen.getByText(/1 use "accident" \(counted separately\)/)).toBeTruthy();
+  expect(screen.getByText(/exclude 1 quoted sentence\./)).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/\/100|score:|grade:/i);
 });

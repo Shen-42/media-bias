@@ -29,7 +29,7 @@ def test_listed_files_are_enough_to_import_the_scorer(tmp_path):
         "sys.path.insert(0, sys.argv[1]); import nlp.score, common.config;"
         "assert nlp.score.__file__.startswith(sys.argv[1]);"
         "assert common.config.load()['models']['spacy']['fast'] == 'en_core_web_sm';"
-        "assert nlp.score.load_reference()['driver_not_agent'] > 0"
+        "assert nlp.score.load_reference()['body']['driver_not_agent'] > 0"
     )
     r = subprocess.run(
         [sys.executable, "-I", "-c", code, str(tmp_path)], capture_output=True, text=True
