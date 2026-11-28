@@ -30,6 +30,9 @@ export default defineManifest({
   },
   background: { service_worker: "src/background.ts", type: "module" },
   permissions: ["activeTab", "scripting", "storage"],
+  // Test builds only (E2E=1 npm run build): Playwright cannot click the toolbar icon, so it
+  // cannot trigger the activeTab grant. Release builds never set E2E.
+  ...(process.env.E2E ? { host_permissions: ["<all_urls>"] } : {}),
   content_security_policy: {
     extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
   },

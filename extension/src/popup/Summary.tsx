@@ -65,8 +65,8 @@ export function Summary({ summary: s }: { summary: S }) {
         </p>
       )}
       <p className="muted small">
-        {s.quoted} quoted {s.quoted === 1 ? "sentence" : "sentences"} not counted. Newsroom and police release wording
-        are counted together. A sentence can match more than one pattern.
+        Not counted: {s.quoted} quoted. Police release and newsroom wording are pooled. A sentence can match several
+        patterns.
       </p>
     </section>
   );

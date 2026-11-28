@@ -100,3 +100,15 @@ it("installs once", () => {
   installHighlighter();
   expect(g.__cfl).toBe(first);
 });
+
+it("skips a hidden copy of a sentence in favour of the visible one", () => {
+  document.body.insertAdjacentHTML("afterbegin", '<div class="sr">Cyclist struck by streetcar on King Street</div>');
+  const hidden = document.querySelector(".sr") as Element & { checkVisibility?: () => boolean };
+  for (const el of document.querySelectorAll("*")) {
+    (el as Element & { checkVisibility?: () => boolean }).checkVisibility = () => el !== hidden;
+  }
+  g.__cfl?.show([sentences[0]]);
+  const h = registry.get("cfl-driver_as_vehicle") as { ranges: Range[] };
+  expect(h.ranges[0].toString()).toBe("streetcar");
+  expect(h.ranges[0].startContainer.parentElement?.tagName).toBe("H1");
+});

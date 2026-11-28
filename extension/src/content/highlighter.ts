@@ -88,12 +88,25 @@ export function installHighlighter(): void {
     return r;
   }
 
+  function visible(node: Node): boolean {
+    const el = node.parentElement as (Element & { checkVisibility?: (o: object) => boolean }) | null;
+    if (!el?.checkVisibility) return true; // not supported (tests): treat as visible
+    return el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+  }
+
   function locate(ix: Index, s: PageSentence): { sentence: Range; parts: { range: Range; mark: Mark }[] } | null {
     const target = s.text.replace(/\s+/g, "");
     if (!target) return null;
-    let at = ix.compact.indexOf(target, ix.cursor);
-    if (at < 0) at = ix.compact.indexOf(target);
-    if (at < 0) return null;
+    // Pages often repeat a headline or sentence in hidden markup (menus, share widgets,
+    // screen-reader copies). Take the first visible occurrence, searching from the cursor.
+    const occurrences = (from: number) => {
+      const out: number[] = [];
+      for (let i = ix.compact.indexOf(target, from); i >= 0; i = ix.compact.indexOf(target, i + 1)) out.push(i);
+      return out;
+    };
+    const all = [...occurrences(ix.cursor), ...occurrences(0).filter((i) => i < ix.cursor)];
+    if (!all.length) return null;
+    const at = all.find((i) => visible(nodeAt(ix, ix.map[i])[0])) ?? all[0];
     if (s.part === "body") ix.cursor = at + target.length;
     const c = (off: number) => at + s.text.slice(0, off).replace(/\s+/g, "").length;
     const parts = s.marks
@@ -243,7 +256,11 @@ export function installHighlighter(): void {
     },
   };
   g.__cfl = api;
-  // for tests: the located ranges' text
-  (g as { __cflMarks?: () => { pattern: string; text: string }[] }).__cflMarks = () =>
-    marks.map((m) => ({ pattern: m.mark.pattern, text: m.range.toString() }));
+  // for tests: the located ranges' text, and with `rects` their position on screen
+  (g as { __cflMarks?: (rects?: boolean) => unknown[] }).__cflMarks = (rects = false) =>
+    marks.map((m) => ({
+      pattern: m.mark.pattern,
+      text: m.range.toString(),
+      ...(rects ? { rect: m.range.getBoundingClientRect().toJSON() } : {}),
+    }));
 }
