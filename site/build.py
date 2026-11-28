@@ -524,12 +524,12 @@ PAGE = f"""<!doctype html>
   <div class="ext">
     <ol class="steps">
       <li><span>Install the extension in Chrome or another Chromium browser.</span> Get it from the Chrome Web Store (link coming once the listing is approved), or download <code>media-bias-extension-vX.Y.Z.zip</code> from the <a href="{REPO}/releases/latest">latest release</a>, unzip it, open <code>chrome://extensions</code>, turn on Developer mode, choose <em>Load unpacked</em>, and pick the unzipped folder.</li>
-      <li><span>Open a news article and click the extension's toolbar button</span>, then <em>Label this page</em>. Hover a label to see its evidence. Pages marked as French (<code>&lt;html lang="fr"&gt;</code>) use the French rules.</li>
-      <li><span>What leaves your browser.</span> The click sends the page's headline and article text to the project's scoring server on Hugging Face, which labels them in memory and keeps nothing. See the <a href="{REPO}/blob/main/PRIVACY.md">privacy policy</a>.</li>
+      <li><span>Open a news article and click the extension's toolbar button</span>, then <em>Label this page</em>. Hover a label to see its evidence. The first label takes a few seconds while the model loads.</li>
+      <li><span>Nothing leaves your browser.</span> The rules and spaCy run inside the extension (Python compiled to WebAssembly), so page text is never sent anywhere. See the <a href="{REPO}/blob/main/PRIVACY.md">privacy policy</a>. The extension uses spaCy's small English model, which fits in a browser; on the test set it matches the study's parser on every label except focus (0.73 accuracy against 0.85). English pages only.</li>
     </ol>
     <figure class="shot">
-      <img src="popup.png" width="444" height="671" alt="The extension popup listing crash sentences from a test article. Each sentence has tags such as voice: passive_with_agent and driver_reference: vehicle, a quoted sentence is tagged quoted, and yellow boxes hold suggestions marked as not measured results.">
-      <figcaption>The popup on a constructed test article. Hovering a tag such as <code>voice: passive_with_agent</code> shows the rule evidence, here “passive ‘struck’ + by-agent ‘vehicle’.”</figcaption>
+      <img src="popup.png" width="444" height="700" alt="The extension popup listing crash sentences from a test article. Each sentence has tags such as voice: passive_with_agent and driver_reference: vehicle, a quoted sentence is tagged quoted, and yellow boxes hold suggestions marked as not measured results.">
+      <figcaption>The popup on a constructed test article. Hovering a tag such as <code>voice: passive_with_agent</code> shows the rule evidence, here “passive ‘struck’ + by-agent ‘driver’.”</figcaption>
     </figure>
   </div>
 </section>

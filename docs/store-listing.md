@@ -28,9 +28,9 @@ Open an article, click the extension's toolbar button, then click "Label this pa
 
 Hover a label to see the rule and the words that produced it. Quoted sentences are marked, because a source's words are not the reporter's. For sentences outside quotation marks, the popup shows suggestions based on the Road Collision Reporting Guidelines. They are marked as suggestions, not measured results.
 
-The extension gives no article score or grade. It uses the same rule-based labeler as the Media Bias & Framing Detector study of Toronto crash coverage. English and French pages are supported.
+The extension gives no article score or grade. It uses the same rules as the Media Bias & Framing Detector study of Toronto crash coverage, with a smaller language model so it fits in the browser. English pages only.
 
-How it works: when you click the button, the page's headline and article text are sent to the project's scoring server, which labels them in memory and keeps nothing. The extension does nothing on pages where you do not click it.
+Private by design: the labeler and its language model run inside the extension. Page text never leaves your computer, the extension makes no network requests, and it stores nothing. It does nothing on pages where you do not click it. The first label after opening the popup takes a few seconds while the model loads.
 
 Source code, method and results: https://github.com/Shen-42/media-bias
 
@@ -44,13 +44,13 @@ Shows grammatical framing labels, with their evidence, for the crash-describing 
 
 **scripting**: Used once per click to run a short function in the current tab that copies the headline, the article text and the page language. Without it the extension cannot read the article.
 
-**Host permissions**: None requested. The scoring server allows requests from the extension through standard cross-origin headers.
+**Host permissions**: None requested.
 
-**Remote code**: No. All JavaScript is bundled in the package. The extension sends text to the scoring server and receives JSON labels; it never loads or runs code from the network.
+**Remote code**: No. All code is in the package: the JavaScript, and a WebAssembly build of Python (Pyodide) with spaCy, its English model and the project's labeler as bundled files. The manifest's `'wasm-unsafe-eval'` content security policy lets that bundled WebAssembly run. The extension makes no network requests.
 
 ## Privacy practices tab
 
-- Data collected: check **Website content** (the headline and article text are sent to the scoring server to compute the labels). No other category applies.
+- Data collected: none. The extension reads page text only to label it on the device and sends nothing, so leave every category unchecked.
 - Certify: not sold to third parties; not used or transferred for purposes unrelated to the single purpose; not used to determine creditworthiness or for lending.
 - Privacy policy URL: the published `PRIVACY.md` (for example `https://github.com/Shen-42/media-bias/blob/main/PRIVACY.md`, or its GitHub Pages copy).
 

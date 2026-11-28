@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-28
 
-Crash Framing Labels does not collect, store, sell or share personal data. It has no accounts, no analytics, no cookies and no tracking.
+Crash Framing Labels does not collect, send, store, sell or share any data. It has no server, no accounts, no analytics, no cookies and no tracking. Everything it does happens inside your browser.
 
 ## What the extension reads
 
@@ -10,15 +10,13 @@ The extension reads nothing until you click **Label this page** in its popup. Wh
 
 - the headline (the page's first `<h1>`, or the page title if there is none)
 - the visible text of the article (the page's `<article>` or `<main>` element, or the whole page if neither exists)
-- the page's language code (for example `en` or `fr`)
+- the page's language code (for example `en`)
 
 It does not read the page address, form fields, passwords, browsing history, other tabs or anything on pages where you did not click the button.
 
-## Where the text goes
+## What happens to that text
 
-The extension sends the headline, text and language code over HTTPS to the project's scoring server, which runs on [Hugging Face Spaces](https://huggingface.co/spaces). The server runs the project's rule-based labeler on the text in memory and sends back the labels. It does not write the text to disk, log it or keep it after the response is sent. The server code is public: [`app/score_server.py`](app/score_server.py).
-
-Hugging Face hosts the server and may record standard connection data, such as IP addresses and request times, under the [Hugging Face privacy policy](https://huggingface.co/privacy). The project does not receive or use that data.
+The extension labels the text on your computer. It includes the project's rule-based labeler and a small English language model (spaCy's `en_core_web_sm`), which run inside the extension through WebAssembly. The text is never sent over the network. The extension makes no network requests at all.
 
 ## What the extension stores
 
@@ -33,7 +31,7 @@ The extension has no access to any website until you click its button.
 
 ## Chrome Web Store Limited Use
 
-The use of information received from the extension follows the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), including the Limited Use requirements. Page text is used only to compute the labels shown to you.
+The use of information received from the extension follows the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), including the Limited Use requirements. Page text is used only to compute the labels shown to you, on your device.
 
 ## Changes and contact
 

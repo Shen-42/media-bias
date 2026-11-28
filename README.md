@@ -48,9 +48,11 @@ pytest && ruff check .
 
 ## Browser extension
 
-The Crash Framing Labels extension lists the crash sentences on the page you are reading, with each rule label and its evidence (hover a label), and marks quoted sentences. Non-quoted English sentences also get suggestions after the Road Collision Reporting Guidelines, marked as suggestions. There is no article score or grade. French pages (`<html lang="fr">`) use the French rules.
+The Crash Framing Labels extension lists the crash sentences on the page you are reading, with each rule label and its evidence (hover a label), and marks quoted sentences. Non-quoted sentences also get suggestions after the Road Collision Reporting Guidelines, marked as suggestions. There is no article score or grade. English pages only.
 
-When you click "Label this page", the page's headline and article text are sent to the project's scoring server on Hugging Face, which labels them in memory and keeps nothing. See [`PRIVACY.md`](PRIVACY.md).
+The labeler runs inside the extension: the project's rules and spaCy run in the browser through Pyodide (Python compiled to WebAssembly). Page text never leaves your computer, and the extension makes no network requests. See [`PRIVACY.md`](PRIVACY.md).
+
+The extension parses with spaCy's small English model (`en_core_web_sm`) instead of the study's transformer model, which is too large for a browser. On the random rows of the crash test set, the small model gives the same crash-sentence precision (0.89) and recall (0.98) and the same accuracy on `voice`, `driver_reference`, `vru_as_actor` and `accident_term`; `focus` drops from 0.85 to 0.73. On the 30-row dev set, crash recall, `voice` and `accident_term` drop by 4 points and `driver_reference` and `focus` by 12. Output in the browser matched native Python with the same model on all 130 eval sentences. (`python -m eval.extension_parser`, `eval/reports/extension_parser.csv`.) The study's numbers all come from the transformer model. The French rules lost more accuracy with the small French model, so the extension leaves French out (D-105).
 
 ### Install from Chrome Web Store
 
@@ -60,23 +62,23 @@ When you click "Label this page", the page's headline and article text are sent 
 
 1. Download `media-bias-extension-vX.Y.Z.zip` from the [latest release](https://github.com/Shen-42/media-bias/releases/latest) and unzip it.
 2. Open `chrome://extensions`, turn on Developer mode, click "Load unpacked" and pick the unzipped folder.
-3. Open a news article, click the extension's toolbar button, then "Label this page".
+3. Open a news article, click the extension's toolbar button, then "Label this page". The first label takes a few seconds while the model loads.
 
 ### For developers
 
-The extension is React + TypeScript built with Vite and `@crxjs/vite-plugin`, in `extension/`.
+The extension is React + TypeScript built with Vite and `@crxjs/vite-plugin`, in `extension/`. Pyodide and spaCy's compiled packages are not on PyPI as WebAssembly wheels, so `npm run wheels` cross-compiles them once (needs Python 3.14; downloads Emscripten, about 1 GB).
 
 ```
-python -m app.score_server     # local scoring server on 127.0.0.1:8765
 cd extension && npm install
+npm run wheels                 # once: builds extension/pyodide/wheels/
 npm run dev                    # hot reload; load extension/dist as an unpacked extension
 npm test
 npm run package                # builds and writes media-bias-extension-vX.Y.Z.zip
 ```
 
-`npm run dev` talks to the local server. `npm run build` and `npm run package` use the Hugging Face Space set in `extension/vite.config.ts`; `SCORE_URL=... npm run build` overrides it. To release, bump `version` in `extension/package.json`, then push a matching tag (`git tag v0.2.0 && git push origin v0.2.0`); `.github/workflows/release-extension.yml` attaches the zip to a GitHub Release. Upload the same zip to the Chrome Web Store (listing text in [`docs/store-listing.md`](docs/store-listing.md)).
+Every other wheel is pinned by URL and sha256 in `extension/pyodide/packages.json`. Before each build, `scripts/prepare-pyodide.mjs` copies them, the Pyodide runtime and the labeler's Python files (`extension/pyodide/py-files.txt`) into `extension/public/`. The zip is about 32 MB.
 
-The scoring server runs on a Hugging Face Docker Space built from `space/`. Deploy it with the "Deploy scoring server to Hugging Face" workflow (needs the `HF_TOKEN` secret and `HF_SPACE` variable). The server answers only requests from browser-extension origins.
+To release, bump `version` in `extension/package.json`, then push a matching tag (`git tag v0.2.0 && git push origin v0.2.0`); `.github/workflows/release-extension.yml` builds the wheels, attaches the zip to a GitHub Release, and caches the wheels for later releases. Upload the same zip to the Chrome Web Store (listing text in [`docs/store-listing.md`](docs/store-listing.md)).
 
 ## Data and copyright
 

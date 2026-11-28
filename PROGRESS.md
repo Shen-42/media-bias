@@ -78,7 +78,7 @@ Done:
 
 Next (author's order, 2026-11-22): human-labeled sample of this corpus by the author (stance, crash grammar); old list: then quality checks (source roles, transit topic precision, attribution detector recall, human-labeled sample).
 
-- Store-ready extension (2026-11-28, D-104): rebuilt in React + TS with Vite and crxjs (`extension/`), hosted scoring server on a Hugging Face Docker Space (`space/`, `.github/workflows/deploy-space.yml`), tag-driven release zip (`.github/workflows/release-extension.yml`), `PRIVACY.md`, store listing draft `docs/store-listing.md`. Built zip tested in Chromium against the staged server. Waiting on the author: create the Space, add `HF_TOKEN`/`HF_SPACE`, set `HOSTED_SCORE_URL` in `extension/vite.config.ts`, then tag `v0.2.0`.
+- Store-ready extension (2026-11-28, D-104, D-105): rebuilt in React + TS with Vite and crxjs (`extension/`); the labeler runs in the browser through Pyodide with spaCy's small English model (wasm wheels from `extension/pyodide/build-wheels.sh`); English only. Tag-driven release zip (`.github/workflows/release-extension.yml`), `PRIVACY.md`, store listing draft `docs/store-listing.md`, parser check `eval/extension_parser.py`. Built zip tested in Chromium, no network requests. Waiting on the author: push, tag `v0.2.0`, upload the zip to the Chrome Web Store.
 
 ## Blockers
 - None.
