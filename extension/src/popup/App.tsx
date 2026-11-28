@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { type PageText, pageText } from "../pageText";
-import { type ScoredSentence, ServerError, score } from "../score";
+import type { Labeler, ScoredSentence } from "../labeler";
 
 type State =
   | { kind: "idle" }
@@ -15,17 +15,15 @@ async function readActiveTab(): Promise<PageText> {
   return result as PageText;
 }
 
-export function App({ readPage = readActiveTab }: { readPage?: () => Promise<PageText> }) {
+export function App({ labeler, readPage = readActiveTab }: { labeler: Labeler; readPage?: () => Promise<PageText> }) {
   const [state, setState] = useState<State>({ kind: "idle" });
 
   async function label() {
     setState({ kind: "loading" });
     try {
-      setState({ kind: "done", sentences: await score(await readPage()) });
+      setState({ kind: "done", sentences: await labeler.score(await readPage()) });
     } catch (e) {
-      const hint =
-        e instanceof ServerError ? " The server may be starting up after a quiet period; try again in a minute." : "";
-      setState({ kind: "error", message: `Could not label the page: ${(e as Error).message}.${hint}` });
+      setState({ kind: "error", message: `Could not label the page: ${(e as Error).message}.` });
     }
   }
 
@@ -34,14 +32,14 @@ export function App({ readPage = readActiveTab }: { readPage?: () => Promise<Pag
       <h1>Crash framing labels</h1>
       <p className="note">
         Per-sentence labels from the project's rule-based labeler, with the evidence for each (hover a label). No
-        article score. Clicking the button sends this page's headline and text to the project's scoring server, which
-        scores it in memory and keeps nothing.
+        article score. English pages only. The labeler runs inside your browser: page text is never sent anywhere. The
+        first label takes a few seconds while the language model loads.
       </p>
       <button type="button" onClick={label} disabled={state.kind === "loading"}>
         Label this page
       </button>
       <div id="out">
-        {state.kind === "loading" && <p className="muted">Labeling…</p>}
+        {state.kind === "loading" && <p className="muted">Labeling… (the first time takes a few seconds)</p>}
         {state.kind === "error" && <p className="muted">{state.message}</p>}
         {state.kind === "done" && <Sentences sentences={state.sentences} />}
       </div>

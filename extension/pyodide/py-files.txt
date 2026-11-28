@@ -1,0 +1,14 @@
+# Repo files the in-browser labeler loads (paths from the repo root). Checked by
+# tests/test_extension_py_files.py.
+nlp/__init__.py
+nlp/score.py
+nlp/sentences.py
+nlp/quotes.py
+nlp/rules.py
+nlp/rules_fr.py
+nlp/rewrite.py
+nlp/lexicons.py
+common/__init__.py
+common/config.py
+common/db.py
+config/config.toml

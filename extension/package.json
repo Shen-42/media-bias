@@ -5,8 +5,10 @@
   "description": "Labels how crash sentences on a news page are framed, with the rule evidence for each label.",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "wheels": "bash pyodide/build-wheels.sh",
+    "prepare-pyodide": "node scripts/prepare-pyodide.mjs",
+    "dev": "npm run prepare-pyodide && vite",
+    "build": "tsc --noEmit && npm run prepare-pyodide && vite build",
     "package": "npm run build && node scripts/package.mjs",
     "test": "vitest run",
     "icons": "python3 scripts/make_icons.py"
@@ -24,6 +26,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "jsdom": "^31.0.1",
+    "pyodide": "314.0.8",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"

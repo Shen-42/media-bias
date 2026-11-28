@@ -1,33 +1,36 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
+import type { Labeler, ScoredSentence } from "../labeler";
 import { App } from "./App";
 
 const page = async () => ({ title: "t", text: "x", lang: "en" });
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
+const labeler = (result: ScoredSentence[] | Error): Labeler => ({
+  score: () => (result instanceof Error ? Promise.reject(result) : Promise.resolve(result)),
 });
 
-function serve(body: unknown, status = 200) {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status })));
+afterEach(cleanup);
+
+function click() {
+  fireEvent.click(screen.getByRole("button", { name: "Label this page" }));
 }
 
 it("shows each label with its evidence, the quoted tag and suggestions marked as suggestions", async () => {
-  serve({
-    sentences: [
-      {
-        part: "body",
-        text: "A cyclist was struck.",
-        why: "",
-        quoted: true,
-        labels: { voice: ["agentless_passive", "passive 'struck', no by-agent"] },
-        suggestions: [{ point: "Say who did what", note: "name the driver", rewrite: "A driver struck a cyclist." }],
-      },
-    ],
-  });
-  render(<App readPage={page} />);
-  fireEvent.click(screen.getByRole("button", { name: "Label this page" }));
+  render(
+    <App
+      readPage={page}
+      labeler={labeler([
+        {
+          part: "body",
+          text: "A cyclist was struck.",
+          why: "",
+          quoted: true,
+          labels: { voice: ["agentless_passive", "passive 'struck', no by-agent"] },
+          suggestions: [{ point: "Say who did what", note: "name the driver", rewrite: "A driver struck a cyclist." }],
+        },
+      ])}
+    />,
+  );
+  click();
   expect((await screen.findByText("voice: agentless_passive")).getAttribute("title")).toBe(
     "passive 'struck', no by-agent",
   );
@@ -37,21 +40,19 @@ it("shows each label with its evidence, the quoted tag and suggestions marked as
 });
 
 it("says so when there are no crash sentences", async () => {
-  serve({ sentences: [] });
-  render(<App readPage={page} />);
-  fireEvent.click(screen.getByRole("button", { name: "Label this page" }));
+  render(<App readPage={page} labeler={labeler([])} />);
+  click();
   expect(await screen.findByText("No crash-describing sentences found.")).toBeTruthy();
 });
 
-it("gives the start-up hint only when the server fails", async () => {
-  serve({}, 503);
-  const { unmount } = render(<App readPage={page} />);
-  fireEvent.click(screen.getByRole("button", { name: "Label this page" }));
-  expect(await screen.findByText(/returned 503.*try again in a minute/)).toBeTruthy();
-  unmount();
+it("shows the error when labeling fails", async () => {
+  render(<App readPage={page} labeler={labeler(new Error('pages in "fr" are not supported; English only'))} />);
+  click();
+  expect(await screen.findByText(/Could not label the page: pages in "fr" are not supported/)).toBeTruthy();
+});
 
-  render(<App readPage={() => Promise.reject(new Error("Cannot access a chrome:// URL"))} />);
-  fireEvent.click(screen.getByRole("button", { name: "Label this page" }));
-  const msg = await screen.findByText(/Cannot access a chrome:\/\/ URL/);
-  expect(msg.textContent).not.toMatch(/try again/);
+it("shows the error when the page cannot be read", async () => {
+  render(<App readPage={() => Promise.reject(new Error("Cannot access a chrome:// URL"))} labeler={labeler([])} />);
+  click();
+  expect(await screen.findByText(/Cannot access a chrome:\/\/ URL/)).toBeTruthy();
 });

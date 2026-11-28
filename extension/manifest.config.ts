@@ -2,8 +2,9 @@ import { defineManifest } from "@crxjs/vite-plugin";
 import pkg from "./package.json";
 
 // Only activeTab + scripting: the popup reads the current tab's text when the user clicks
-// "Label this page". No host_permissions: the scoring server allows extension origins
-// through CORS, so the fetch needs no host access.
+// "Label this page". No host_permissions: the labeler runs in the extension (Pyodide,
+// D-105), so nothing is fetched from any site. 'wasm-unsafe-eval' lets the extension's own
+// bundled WebAssembly (Python and spaCy) run; MV3 allows it and no remote code is loaded.
 export default defineManifest({
   manifest_version: 3,
   name: "Crash Framing Labels",
@@ -24,4 +25,7 @@ export default defineManifest({
     },
   },
   permissions: ["activeTab", "scripting"],
+  content_security_policy: {
+    extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+  },
 });

@@ -1,0 +1,594 @@
+{
+ "annotated-doc": {
+  "name": "annotated-doc",
+  "version": "0.0.4",
+  "file_name": "annotated_doc-0.0.4-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/annotated_doc-0.0.4-py3-none-any.whl",
+  "sha256": "fe0eb2459fae5e2b67eec182a864ee4e3b7fade3bc8542fc5b87b23f224fa7a4",
+  "depends": [],
+  "imports": [
+   "annotated_doc"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "annotated-types": {
+  "name": "annotated-types",
+  "version": "0.7.0",
+  "file_name": "annotated_types-0.7.0-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/annotated_types-0.7.0-py3-none-any.whl",
+  "sha256": "6541523b4b16c1953d2fc9b82fb86c540eea9f78fca329ab371ed13a8b0faa51",
+  "depends": [],
+  "imports": [
+   "annotated_types"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "blis": {
+  "name": "blis",
+  "version": "1.3.4",
+  "file_name": "blis-1.3.4-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": null,
+  "sha256": null,
+  "depends": [
+   "numpy"
+  ],
+  "imports": [
+   "blis"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "catalogue": {
+  "name": "catalogue",
+  "version": "2.0.10",
+  "file_name": "catalogue-2.0.10-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/9e/96/d32b941a501ab566a16358d68b6eb4e4acc373fab3c3c4d7d9e649f7b4bb/catalogue-2.0.10-py3-none-any.whl",
+  "sha256": "58c2de0020aa90f4a2da7dfad161bf7b3b054c86a5f09fcedc0b2b740c109a9f",
+  "depends": [],
+  "imports": [
+   "catalogue"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "certifi": {
+  "name": "certifi",
+  "version": "2026.4.22",
+  "file_name": "certifi-2026.4.22-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/certifi-2026.4.22-py3-none-any.whl",
+  "sha256": "c2c0091986db798df5fd84582d289496f31244a898ec032b7015278c2d82c80c",
+  "depends": [],
+  "imports": [
+   "certifi"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "charset-normalizer": {
+  "name": "charset-normalizer",
+  "version": "3.4.7",
+  "file_name": "charset_normalizer-3.4.7-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/charset_normalizer-3.4.7-py3-none-any.whl",
+  "sha256": "9e437ef92fa51f06eedeb1ef092c0a887bd24fe0d40b1e900191117ce1653121",
+  "depends": [],
+  "imports": [
+   "charset_normalizer"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "click": {
+  "name": "click",
+  "version": "8.3.1",
+  "file_name": "click-8.3.1-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/click-8.3.1-py3-none-any.whl",
+  "sha256": "d3118144289833a6a3868e953a63a57f6166b33497e1cbe6231423de27465f78",
+  "depends": [],
+  "imports": [
+   "click"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "cloudpathlib": {
+  "name": "cloudpathlib",
+  "version": "0.26.0",
+  "file_name": "cloudpathlib-0.26.0-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/97/aa/c333f1be2afab2d033d51a66cb105f4bfc885b0c546e1168fb889a416b9d/cloudpathlib-0.26.0-py3-none-any.whl",
+  "sha256": "abcd7f54bcbb2fbb79c0e96b79241f08866760aee6276586882b3558672d571b",
+  "depends": [],
+  "imports": [],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "confection": {
+  "name": "confection",
+  "version": "1.3.4",
+  "file_name": "confection-1.3.4-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/1d/65/411a5a4a83c98c907c5a76906fad35c6841e7ca9370165a625696ffdc71a/confection-1.3.4-py3-none-any.whl",
+  "sha256": "6c2e1ae87de7d989a79bdb62977eb9c43c28fb3371f3462492667eb0520e6796",
+  "depends": [],
+  "imports": [
+   "confection"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "cymem": {
+  "name": "cymem",
+  "version": "2.0.16",
+  "file_name": "cymem-2.0.16-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": null,
+  "sha256": null,
+  "depends": [],
+  "imports": [
+   "cymem"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "en-core-web-sm": {
+  "name": "en_core_web_sm",
+  "version": "3.8.0",
+  "file_name": "en_core_web_sm-3.8.0-py3-none-any.whl",
+  "url": "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+  "sha256": "1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85",
+  "depends": [],
+  "imports": [
+   "en_core_web_sm"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "httpx": {
+  "name": "httpx",
+  "version": "0.28.1",
+  "file_name": "httpx-0.28.1-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/httpx-0.28.1-py3-none-any.whl",
+  "sha256": "830cb1ec73bb4c46f2e38ebeb3dd50ffb45f62b804dd040519d34fe36f8fdfc7",
+  "depends": [],
+  "imports": [
+   "httpx"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "idna": {
+  "name": "idna",
+  "version": "3.11",
+  "file_name": "idna-3.11-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/idna-3.11-py3-none-any.whl",
+  "sha256": "1619419bc899f07c7a608a12e8238e5e0bc15bb25fec90cfe20a86bb849ba0d8",
+  "depends": [],
+  "imports": [
+   "idna"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "jinja2": {
+  "name": "Jinja2",
+  "version": "3.1.6",
+  "file_name": "jinja2-3.1.6-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/jinja2-3.1.6-py3-none-any.whl",
+  "sha256": "9330ec9cf2241fb8fc352928ea5e72016bf82de1d3d3b71ffea52a093a3ebab8",
+  "depends": [
+   "markupsafe"
+  ],
+  "imports": [
+   "jinja2"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "markupsafe": {
+  "name": "MarkupSafe",
+  "version": "3.0.3",
+  "file_name": "markupsafe-3.0.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/markupsafe-3.0.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "b44c364dc0d19e4210ce68ab77833c2b5d608f78fe6966263add4fc1fa667d97",
+  "depends": [],
+  "imports": [
+   "markupsafe"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "murmurhash": {
+  "name": "murmurhash",
+  "version": "1.0.16",
+  "file_name": "murmurhash-1.0.16-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": null,
+  "sha256": null,
+  "depends": [],
+  "imports": [
+   "murmurhash"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "numpy": {
+  "name": "numpy",
+  "version": "2.4.6",
+  "file_name": "numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf",
+  "depends": [],
+  "imports": [
+   "numpy"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "packaging": {
+  "name": "packaging",
+  "version": "26.1",
+  "file_name": "packaging-26.1-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/packaging-26.1-py3-none-any.whl",
+  "sha256": "565acbbea54da30348b6d68b6a54373e6f777987db9f1db6966b4b3a5060d303",
+  "depends": [],
+  "imports": [
+   "packaging"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "preshed": {
+  "name": "preshed",
+  "version": "3.0.15",
+  "file_name": "preshed-3.0.15-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": null,
+  "sha256": null,
+  "depends": [
+   "cymem",
+   "murmurhash"
+  ],
+  "imports": [
+   "preshed"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "pydantic": {
+  "name": "pydantic",
+  "version": "2.12.5",
+  "file_name": "pydantic-2.12.5-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pydantic-2.12.5-py3-none-any.whl",
+  "sha256": "04854875001e07a8a74d87b7c80296cba168773d8c9804e232d695f82484d7d7",
+  "depends": [
+   "typing-extensions",
+   "pydantic_core",
+   "annotated-types",
+   "typing-inspection"
+  ],
+  "imports": [
+   "pydantic"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "pydantic-core": {
+  "name": "pydantic_core",
+  "version": "2.41.5",
+  "file_name": "pydantic_core-2.41.5-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pydantic_core-2.41.5-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "54703fa42a0d4d574283cfb8f08050ba7820c9a42b0a21bc1286407d9a9e54da",
+  "depends": [
+   "typing-extensions"
+  ],
+  "imports": [
+   "pydantic_core"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "pyparsing": {
+  "name": "pyparsing",
+  "version": "3.3.2",
+  "file_name": "pyparsing-3.3.2-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyparsing-3.3.2-py3-none-any.whl",
+  "sha256": "f0dd8225b5f8e945980b400bd465b4b90cb0498a2eede0d9dbea98372f6110c5",
+  "depends": [],
+  "imports": [
+   "pyparsing"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "requests": {
+  "name": "requests",
+  "version": "2.33.1",
+  "file_name": "requests-2.33.1-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/requests-2.33.1-py3-none-any.whl",
+  "sha256": "6d62c51c4e7707386bfc2ef54845c16cdaeb99606c064357cccfe4d621285175",
+  "depends": [
+   "charset-normalizer",
+   "idna",
+   "urllib3",
+   "certifi"
+  ],
+  "imports": [
+   "requests"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "rich": {
+  "name": "rich",
+  "version": "14.3.3",
+  "file_name": "rich-14.3.3-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/rich-14.3.3-py3-none-any.whl",
+  "sha256": "9fa51aa452866411887e3b3b6ffdfec4a8f84ef14662343505a61e8bc5d64ef5",
+  "depends": [],
+  "imports": [
+   "rich"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "setuptools": {
+  "name": "setuptools",
+  "version": "82.0.1",
+  "file_name": "setuptools-82.0.1-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/setuptools-82.0.1-py3-none-any.whl",
+  "sha256": "f411555185daefde67e99bec050782a5390ea62270ac6cddc2dab7bea70e53b1",
+  "depends": [
+   "pyparsing"
+  ],
+  "imports": [
+   "_distutils_hack",
+   "setuptools"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "shellingham": {
+  "name": "shellingham",
+  "version": "1.5.4",
+  "file_name": "shellingham-1.5.4-py2.py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/e0/f9/0595336914c5619e5f28a1fb793285925a8cd4b432c9da0a987836c7f822/shellingham-1.5.4-py2.py3-none-any.whl",
+  "sha256": "7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686",
+  "depends": [],
+  "imports": [
+   "shellingham"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "smart-open": {
+  "name": "smart-open",
+  "version": "7.5.1",
+  "file_name": "smart_open-7.5.1-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/smart_open-7.5.1-py3-none-any.whl",
+  "sha256": "7124a1b67ab6ea936c2835633817b155008e27d4fa91a50f00fb6c94576be8b7",
+  "depends": [
+   "wrapt"
+  ],
+  "imports": [
+   "smart_open"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "spacy": {
+  "name": "spacy",
+  "version": "3.8.18",
+  "file_name": "spacy-3.8.18-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": null,
+  "sha256": null,
+  "depends": [
+   "catalogue",
+   "click",
+   "confection",
+   "cymem",
+   "jinja2",
+   "murmurhash",
+   "numpy",
+   "packaging",
+   "preshed",
+   "pydantic",
+   "requests",
+   "setuptools",
+   "spacy-legacy",
+   "spacy-loggers",
+   "srsly",
+   "thinc",
+   "tqdm",
+   "typer",
+   "wasabi",
+   "weasel"
+  ],
+  "imports": [
+   "spacy"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "spacy-legacy": {
+  "name": "spacy-legacy",
+  "version": "3.0.12",
+  "file_name": "spacy_legacy-3.0.12-py2.py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/c3/55/12e842c70ff8828e34e543a2c7176dac4da006ca6901c9e8b43efab8bc6b/spacy_legacy-3.0.12-py2.py3-none-any.whl",
+  "sha256": "476e3bd0d05f8c339ed60f40986c07387c0a71479245d6d0f4298dbd52cda55f",
+  "depends": [],
+  "imports": [
+   "spacy_legacy"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "spacy-loggers": {
+  "name": "spacy-loggers",
+  "version": "1.0.5",
+  "file_name": "spacy_loggers-1.0.5-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/33/78/d1a1a026ef3af911159398c939b1509d5c36fe524c7b644f34a5146c4e16/spacy_loggers-1.0.5-py3-none-any.whl",
+  "sha256": "196284c9c446cc0cdb944005384270d775fdeaf4f494d8e269466cfa497ef645",
+  "depends": [],
+  "imports": [
+   "spacy_loggers"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "srsly": {
+  "name": "srsly",
+  "version": "2.5.6",
+  "file_name": "srsly-2.5.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": null,
+  "sha256": null,
+  "depends": [
+   "catalogue"
+  ],
+  "imports": [
+   "srsly"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "thinc": {
+  "name": "thinc",
+  "version": "8.3.14",
+  "file_name": "thinc-8.3.14-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": null,
+  "sha256": null,
+  "depends": [
+   "blis",
+   "catalogue",
+   "confection",
+   "cymem",
+   "murmurhash",
+   "numpy",
+   "packaging",
+   "preshed",
+   "pydantic",
+   "setuptools",
+   "srsly",
+   "wasabi"
+  ],
+  "imports": [
+   "thinc"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "tqdm": {
+  "name": "tqdm",
+  "version": "4.67.3",
+  "file_name": "tqdm-4.67.3-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/tqdm-4.67.3-py3-none-any.whl",
+  "sha256": "68e0f4945f9f6fc5ef23c3eb198fb3df7363559b21523f0e65a82583f1e614e8",
+  "depends": [],
+  "imports": [
+   "tqdm"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "typer": {
+  "name": "typer",
+  "version": "0.29.3",
+  "file_name": "typer-0.29.3-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/d9/43/a3e7ce867dc4fa852f4223ada99d29bc9ba5faf32496b63ec587cd10a0d7/typer-0.29.3-py3-none-any.whl",
+  "sha256": "1fd37275046faecc86caa2e0e313978c10db71533fc0fe1a48f4e03a60efc23c",
+  "depends": [
+   "annotated-doc",
+   "pydantic",
+   "rich",
+   "shellingham"
+  ],
+  "imports": [],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "typing-extensions": {
+  "name": "typing-extensions",
+  "version": "4.15.0",
+  "file_name": "typing_extensions-4.15.0-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/typing_extensions-4.15.0-py3-none-any.whl",
+  "sha256": "4fec68770a05408e668a4fa53d6bf4f0f684b9dacf820c7c5d6e97d3ad225e29",
+  "depends": [],
+  "imports": [
+   "typing_extensions"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "typing-inspection": {
+  "name": "typing-inspection",
+  "version": "0.4.2",
+  "file_name": "typing_inspection-0.4.2-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/typing_inspection-0.4.2-py3-none-any.whl",
+  "sha256": "deb989630985f7a7296b90357a947a804a7612cecbb6439d6e71128e01f61051",
+  "depends": [],
+  "imports": [
+   "typing_inspection"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "urllib3": {
+  "name": "urllib3",
+  "version": "2.6.3",
+  "file_name": "urllib3-2.6.3-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/urllib3-2.6.3-py3-none-any.whl",
+  "sha256": "86b7c1af060597b115bcde5e36798039ca50b221afe14aa03d3437ac09b02a75",
+  "depends": [],
+  "imports": [
+   "urllib3"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "wasabi": {
+  "name": "wasabi",
+  "version": "1.1.3",
+  "file_name": "wasabi-1.1.3-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/06/7c/34330a89da55610daa5f245ddce5aab81244321101614751e7537f125133/wasabi-1.1.3-py3-none-any.whl",
+  "sha256": "f76e16e8f7e79f8c4c8be49b4024ac725713ab10cd7f19350ad18a8e3f71728c",
+  "depends": [],
+  "imports": [
+   "wasabi"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "weasel": {
+  "name": "weasel",
+  "version": "1.0.1",
+  "file_name": "weasel-1.0.1-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/89/66/53b57003567d506e2f0f7b9859a4d2e6e748d3f0ed8f494b98f684d6696d/weasel-1.0.1-py3-none-any.whl",
+  "sha256": "a7d37540e4b5e53c783bae292d2e5dfaa8f6054160cec633e0782afce89c504d",
+  "depends": [
+   "click",
+   "cloudpathlib",
+   "confection",
+   "httpx",
+   "packaging",
+   "pydantic",
+   "smart-open",
+   "srsly",
+   "typer",
+   "wasabi"
+  ],
+  "imports": [
+   "weasel"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ },
+ "wrapt": {
+  "name": "wrapt",
+  "version": "2.1.2",
+  "file_name": "wrapt-2.1.2-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/wrapt-2.1.2-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "d81ec96c3ab62b7813dc80f335926ad4a71a6c0111ae603d1813efffcf0725a3",
+  "depends": [],
+  "imports": [
+   "wrapt"
+  ],
+  "install_dir": "site",
+  "package_type": "package"
+ }
+}
