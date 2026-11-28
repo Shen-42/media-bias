@@ -1,6 +1,6 @@
 # Article framing score: research and design options
 
-Status: draft for the author's review, 2026-11-28. No code has been written.
+Status: approved 2026-11-28 (D-106). The author chose the sentence count, with `nominal` counted as "no agent" and `accident_term` on its own line. Implemented as `nlp.score.summarize`, `analysis/score_reference.py` and codebook §4.9; the group is named `driver_not_agent`.
 
 ## Summary
 

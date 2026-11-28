@@ -260,6 +260,19 @@ Values: `initial`, `follow_up`, `roundup`. Primary analysis uses `initial`; `fol
 | `follow_up` | "Police have identified the cyclist killed on Bloor last Tuesday." / "A vigil was held Sunday for the pedestrian killed on Finch." | The two `initial` positives |
 | `roundup` | "Three pedestrians were struck in separate collisions across the city on Friday." / "Two cyclists were killed in Toronto this weekend." | The two `initial` positives |
 
+### 4.9 `driver_not_agent` count (derived summary, not a labeling target)
+
+**Definition.** For an article's non-quoted crash sentences, body and headline counted separately: how many (k of n) present no human driver as the one who acted. A sentence counts if `voice` is `agentless_passive`, `intransitive` or `nominal`, or `driver_reference` is `vehicle`, or `vru_as_actor` is yes. `accident_term` is counted on its own line, not in the group. Computed from the rule labels; no new annotation (D-106, `docs/scoring.md`).
+
+**Decision rules.**
+- No weights and no combined score. Shown with the per-pattern counts and the Toronto reference rates (`analysis/tables/score_reference.csv`).
+- A rate with a 95% Wilson interval is shown only when n ≥ 3.
+- The browser extension pools newsroom and police-matched text; pipeline tables report them separately.
+
+**Counted.** "A cyclist was struck near Spadina Avenue on Monday night." / "A car hit a cyclist on Bloor."
+
+**Not counted.** "A driver struck a cyclist on Queen Street West." / "A cyclist was struck by a driver."
+
 ## 5. Recorded exceptions (recorded, not penalized)
 
 - Hit-and-run with an unknown driver: `driver_reference = absent` is expected. A `hit_and_run` flag is stored.
@@ -413,6 +426,7 @@ Same five grammatical labels and values. The rules (`nlp/rules_fr.py`) read Univ
 
 ## Change log
 
+- v1.7 (2026-11-28): §4.9 `driver_not_agent` count, a derived article summary for the extension and pipeline. No label changed (D-106).
 - v1.1 (2026-11-21): settled five gaps the eval annotators found: general statements, charge names, emergency vehicles, separate car-only collisions, and bare person nouns (D-69). Test and dev crash labels were redone under v1.1.
 
 - v1.0 (2026-11-19): "hit-and-run" added as a collision noun (D-31).

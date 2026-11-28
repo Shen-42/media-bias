@@ -12,3 +12,4 @@ common/__init__.py
 common/config.py
 common/db.py
 config/config.toml
+analysis/tables/score_reference.csv
