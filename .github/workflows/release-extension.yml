@@ -3,6 +3,8 @@ name: Release extension
 # On a version tag (v0.2.0), builds extension/ and attaches
 # media-bias-extension-vX.Y.Z.zip to a GitHub Release. The same zip goes to the
 # Chrome Web Store. The tag must match "version" in extension/package.json.
+# The spaCy WebAssembly wheels are compiled here (extension/pyodide/build-wheels.sh,
+# about 10 minutes) and cached until that script changes.
 on:
   push:
     tags: ["v*"]
@@ -27,6 +29,16 @@ jobs:
         run: |
           v=$(node -p 'require("./package.json").version')
           test "v$v" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME != package.json v$v"; exit 1; }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/cache@v4
+        with:
+          path: extension/pyodide/wheels
+          key: wasm-wheels-${{ hashFiles('extension/pyodide/build-wheels.sh') }}
+      - run: npm run wheels
+        env:
+          PYTHON: python
       - run: npm ci
       - run: npm test
       - run: npm run package
