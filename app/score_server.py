@@ -1,6 +1,7 @@
-"""Local scoring server for the browser extension (D-102). Listens on 127.0.0.1 only.
+"""Scoring server for the browser extension (D-102, D-104).
 
-    python -m app.score_server            # then load extension/ as an unpacked extension
+    python -m app.score_server                          # local, 127.0.0.1:8765
+    python -m app.score_server --host 0.0.0.0 --port 7860   # Hugging Face Space (space/)
 
 POST /score  {"title": ..., "text": ..., "lang": "en" | "fr"}  -> {"sentences": [...]}
 GET  /health -> {"ok": true}
@@ -75,12 +76,13 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
     args = ap.parse_args()
     models("en")
-    print(f"scoring server on http://127.0.0.1:{args.port}", flush=True)
+    print(f"scoring server on http://{args.host}:{args.port}", flush=True)
     # single-threaded: the spaCy transformer models are not shared across threads
-    HTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
+    HTTPServer((args.host, args.port), Handler).serve_forever()
 
 
 if __name__ == "__main__":
