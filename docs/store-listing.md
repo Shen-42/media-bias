@@ -57,4 +57,5 @@ Shows grammatical framing labels, with their evidence, for the crash-describing 
 ## Images to prepare
 
 - Store icon: `extension/public/icons/icon-128.png`
-- At least one screenshot, 1280×800 or 640×400: the popup on a news article
+- Screenshot (1280×800): `extension/store-assets/screenshot-1280x800.png`, the extension's real output on a constructed example page
+- Small promo tile (440×280): `extension/store-assets/promo-tile-440x280.png`
