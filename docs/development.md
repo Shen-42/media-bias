@@ -1,0 +1,115 @@
+# Development
+
+Setup, the full pipeline, tests, and building and releasing the extension.
+
+## Requirements
+
+- Python 3.11 (the package requires `>=3.11,<3.12`)
+- [Ollama](https://ollama.com/download), for the Qwen labeling function
+- Node.js 22, for the extension
+- About 8 GB of RAM. Runs on CPU or Apple Silicon (MPS); CUDA is optional. Tested on an 8 GB M2.
+
+## Install
+
+```bash
+git clone https://github.com/Shen-42/media-bias.git
+cd media-bias
+python3.11 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+python -m spacy download en_core_web_trf   # the study's parser
+python -m spacy download en_core_web_sm    # tests and the extension
+python -m spacy download fr_core_news_sm   # French tests
+ollama pull qwen3:4b
+```
+
+## Run the full pipeline
+
+Collection respects robots.txt and waits at least 2 seconds between requests to the same domain (10 seconds for CityNews), so the first two steps take hours.
+
+```bash
+python -m collect.discover citynews      # also: ctv, global
+python -m collect.fetch citynews
+python -m collect.police                 # Toronto Police releases from the Wayback Machine
+./run_pipeline.sh --eval-sample          # first time only: builds eval packets to annotate
+./run_pipeline.sh                        # labels, tuning (dev set only), scoring, analysis
+```
+
+The last steps print lines like:
+
+```
+analysis: 979 articles, 3123 crash sentences -> .../analysis/tables
+score reference: 3123 crash sentences -> .../analysis/tables
+```
+
+- Tables land in `analysis/tables/`.
+- After a rule change, `REDO=1 ./run_pipeline.sh` rebuilds every sentence and label.
+- Bike lane and transit labels (v1.5) run after this with `./run_v15.sh`.
+- `streamlit run app/streamlit_app.py` opens the dashboard. `MEDIA_BIAS_MODE=local` adds the full-text article viewer, which runs on your machine only.
+- `python site/build.py` rebuilds the summary site from the tables.
+
+## Label one sentence
+
+```python
+import spacy
+from nlp import rules
+
+nlp = spacy.load("en_core_web_sm")
+sent = next(nlp("A cyclist was struck by a driver on Bloor Street.").sents)
+print(rules.is_crash_sentence(sent))
+for name, (value, evidence) in rules.label_crash_sentence(sent).items():
+    print(f"{name}: {value}  ({evidence})")
+```
+
+Output:
+
+```
+(True, "cue 'struck'; road user 'cyclist'")
+voice: passive_with_agent  (passive 'struck' + by-agent 'driver')
+driver_reference: person  (driver noun 'driver' in impact clause)
+focus: vru  (subject 'cyclist' is a VRU)
+vru_as_actor: False  (VRU not presented as actor (voice passive_with_agent))
+accident_term: False  (no 'accident')
+```
+
+## Tests
+
+```bash
+ruff check . && ruff format .
+pytest
+```
+
+CI runs `pytest -m "not models"`, which skips tests that need the large models.
+
+Before changing a label, read `codebook.md`: it is the source of truth, and a label change starts there. Judgment calls go in `DECISIONS.md`.
+
+## Extension
+
+React and TypeScript, built with [Vite](https://vite.dev/) and [`@crxjs/vite-plugin`](https://github.com/crxjs/chrome-extension-tools), in `extension/`. Pyodide builds of spaCy's compiled packages are not on PyPI, so `npm run wheels` cross-compiles them once. That step needs Python 3.14 and downloads Emscripten (about 1 GB).
+
+```bash
+cd extension
+npm install
+npm run wheels      # once: builds extension/pyodide/wheels/
+npm run dev         # hot reload; load extension/dist as an unpacked extension
+npm test
+npm run package     # builds and writes media-bias-extension-vX.Y.Z.zip
+```
+
+- Every other wheel is pinned by URL and sha256 in `extension/pyodide/packages.json`. Before each build, `scripts/prepare-pyodide.mjs` copies them, the Pyodide runtime and the labeler's Python files (`extension/pyodide/py-files.txt`) into `extension/public/`. The zip is about 32 MB.
+- The rules page is generated from `codebook.md` and `eval/reports/extension_parser.csv` by `scripts/build-rules.mjs` on every build.
+- `E2E=1 npm run build` adds an `<all_urls>` host permission for automated browser tests only, because Playwright cannot click the toolbar icon to trigger `activeTab`. Never ship that build.
+
+### Parser accuracy
+
+The extension uses spaCy's small English model instead of the study's transformer model, which is too large for a browser. On the random test rows, crash-sentence precision (0.89) and recall (0.98) are the same, and so is accuracy on `voice`, `driver_reference`, `vru_as_actor` and `accident_term`. `focus` drops from 0.85 to 0.73. Run `python -m eval.extension_parser` to regenerate `eval/reports/extension_parser.csv`.
+
+### Release
+
+Bump `version` in `extension/package.json`, then push a matching tag:
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+`.github/workflows/release-extension.yml` builds the wheels, attaches the zip to a GitHub Release, and caches the wheels for later releases. Upload the same zip to the Chrome Web Store; the listing text is in [`store-listing.md`](store-listing.md).
