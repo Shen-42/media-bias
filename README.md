@@ -11,6 +11,8 @@
 
 ## Why this exists
 
+The project started with the debate over Toronto's bike lanes. In October 2024, Premier Doug Ford's Ontario government announced a plan to remove the bike lanes on Bloor Street, Yonge Street and University Avenue. Bill 212 made it law on November 25, 2024. Cycle Toronto challenged it in court. The Ontario Superior Court found the removal unconstitutional in July 2025, and the Court of Appeal reversed that ruling in August 2026. The province began removing the lanes in September 2026. Safety was a central argument in that debate, and much of what readers learn about road safety comes from crash reports. This project measures how those reports are worded. It does not take a side on the policy. Bike lane and transit coverage itself is measured separately, with stance and policy frames, in the [write-up's addendum](docs/writeup.md#addendum-bike-lane-and-transit-coverage-v15).
+
 Studies in the US, UK and elsewhere found that crash reports often hide the driver: "a cyclist was hit by a car" rather than "a driver hit a cyclist" ([Ralph et al. 2019](https://doi.org/10.1177/0361198119825637)). This project checks how often Toronto outlets do this, and how much of that wording comes from Toronto Police news releases rather than the newsroom.
 
 In 1,684 newsroom crash sentences from CityNews, CTV and Global (2023–2026):
