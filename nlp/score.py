@@ -36,6 +36,7 @@ def score_article(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en") -> l
         start, end = (0, len(s["text"])) if s["part"] == "headline" else (s["start"], s["end"])
         quoted = quotes.is_quoted(start, end, spans[s["part"]])
         labels = {k: [str(v).lower(), ev] for k, (v, ev) in R.label_crash_sentence(sent).items()}
+        flags = patterns(labels)
         out.append(
             {
                 "part": s["part"],
@@ -45,9 +46,66 @@ def score_article(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en") -> l
                 "labels": labels,
                 # rewrites are English-only and never offered for a source's own words
                 "suggestions": [] if quoted or lang != "en" else rewrite.suggest(sent),
+                # where each matched pattern sits in the sentence, for in-page highlights
+                "spans": phrase_spans(sent, flags) if lang == "en" else [],
             }
         )
     return out
+
+
+def _token_span(pattern: str, toks) -> dict | None:
+    toks = [t for t in toks if t is not None]
+    if not toks:
+        return None
+    # the scorer parses each sentence as its own doc, so token offsets are sentence-local
+    start, end = min(t.idx for t in toks), max(t.idx + len(t.text) for t in toks)
+    return {"pattern": pattern, "start": start, "end": end}
+
+
+def phrase_spans(sent, flags: dict[str, bool]) -> list[dict]:
+    """Character spans of the phrase each matched pattern rests on (English rules).
+
+    Uses the tokens the rules themselves find: the impact verb with its auxiliaries or the
+    collision noun (no agent), the first vehicle noun in the impact clause (vehicle named),
+    the struck-by subject (cyclist or pedestrian as actor) and the word "accident".
+    """
+    out = []
+    imp = rules.find_impact(sent)
+    if flags["no_agent"]:
+        if imp.verb is not None:
+            v = imp.verb
+            aux = [c for c in v.children if c.dep_ in ("aux", "auxpass") and c.i < v.i]
+            out.append(_token_span("no_agent", [*aux, v]))
+        else:
+            out.append(_token_span("no_agent", [rules.has_collision_noun(sent)]))
+    if flags["driver_as_vehicle"]:
+        veh = next((t for t in imp.tokens if rules.category(t) == "vehicle"), None)
+        out.append(_token_span("driver_as_vehicle", [veh]))
+    if flags["vru_as_actor"]:
+        head = next(
+            (
+                t.head
+                for t in sent
+                if t.lower_ == "in"
+                and t.i + 1 < len(t.doc)
+                and t.doc[t.i + 1].lower_ == "collision"
+            ),
+            None,
+        )
+        out.append(_token_span("vru_as_actor", [head or rules._subject(imp, sent)]))
+    if flags["accident_term"]:
+        acc = next(
+            (
+                t
+                for t in sent
+                if t.lemma_.lower() == "accident"
+                and t.pos_ == "NOUN"
+                and not rules._in_charge_name(t)
+            ),
+            None,
+        )
+        out.append(_token_span("accident_term", [acc]))
+    return [s for s in out if s is not None]
 
 
 def patterns(labels: dict) -> dict[str, bool]:

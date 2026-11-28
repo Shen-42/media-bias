@@ -158,3 +158,38 @@ def test_extension_fixture_matches_python(nlp):
     if os.environ.get("UPDATE_FIXTURE"):
         FIXTURE.write_text(json.dumps(fresh, indent=1, ensure_ascii=False) + "\n")
     assert json.loads(FIXTURE.read_text()) == fresh
+
+
+# --- spans for in-page highlights: one positive and one negative per pattern -----------
+
+
+def span_texts(nlp, text: str) -> dict[str, str]:
+    (s,) = [x for x in score_article(nlp, nlp, "", text) if x["part"] == "body"]
+    return {sp["pattern"]: s["text"][sp["start"] : sp["end"]] for sp in s["spans"]}
+
+
+@pytest.mark.parametrize(
+    "text,pattern,phrase",
+    [
+        ("A cyclist was struck near Spadina Avenue on Monday night.", "no_agent", "was struck"),
+        ("A cyclist is in hospital following a crash involving a dump truck.", "no_agent", "crash"),
+        ("A car hit a cyclist on Bloor.", "driver_as_vehicle", "car"),
+        ("A cyclist collided with a car at Harbord Street and Spadina.", "vru_as_actor", "cyclist"),
+        ("A cyclist was killed in an accident with a truck on Bloor.", "accident_term", "accident"),
+    ],
+)
+def test_span_marks_the_matched_phrase(nlp, text, pattern, phrase):
+    assert span_texts(nlp, text)[pattern] == phrase
+
+
+@pytest.mark.parametrize(
+    "text,pattern",
+    [
+        ("A driver struck a cyclist on Queen Street West.", "no_agent"),
+        ("A motorist hit a cyclist on Bloor.", "driver_as_vehicle"),
+        ("A car collided with a cyclist at Harbord Street.", "vru_as_actor"),
+        ("A cyclist was struck by a driver in a crash on Bloor.", "accident_term"),
+    ],
+)
+def test_no_span_without_the_pattern(nlp, text, pattern):
+    assert pattern not in span_texts(nlp, text)

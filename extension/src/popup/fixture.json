@@ -33,6 +33,13 @@
      "note": "Passive voice puts the person struck first and moves the driver or vehicle into a by-phrase.",
      "rewrite": null
     }
+   ],
+   "spans": [
+    {
+     "pattern": "driver_as_vehicle",
+     "start": 18,
+     "end": 27
+    }
    ]
   },
   {
@@ -62,7 +69,8 @@
      "no 'accident'"
     ]
    },
-   "suggestions": []
+   "suggestions": [],
+   "spans": []
   },
   {
    "part": "body",
@@ -96,6 +104,13 @@
      "point": "Say who did what: name the driver as the actor",
      "note": "Passive voice puts the person struck first and leaves out who was driving.",
      "rewrite": "A driver struck a cyclist near Spadina Avenue on Monday night."
+    }
+   ],
+   "spans": [
+    {
+     "pattern": "no_agent",
+     "start": 10,
+     "end": 20
     }
    ]
   },
@@ -131,6 +146,13 @@
      "point": "Refer to the driver, not only the vehicle",
      "note": "The vehicle is the actor; vehicles are driven by people.",
      "rewrite": "The driver of a car hit a cyclist on Bloor."
+    }
+   ],
+   "spans": [
+    {
+     "pattern": "driver_as_vehicle",
+     "start": 2,
+     "end": 5
     }
    ]
   },
@@ -172,6 +194,23 @@
      "note": "'Accident' implies no one was at fault before that is known.",
      "rewrite": "A cyclist was killed in a crash with a truck on Bloor."
     }
+   ],
+   "spans": [
+    {
+     "pattern": "no_agent",
+     "start": 27,
+     "end": 35
+    },
+    {
+     "pattern": "driver_as_vehicle",
+     "start": 43,
+     "end": 48
+    },
+    {
+     "pattern": "accident_term",
+     "start": 27,
+     "end": 35
+    }
    ]
   },
   {
@@ -201,7 +240,14 @@
      "no 'accident'"
     ]
    },
-   "suggestions": []
+   "suggestions": [],
+   "spans": [
+    {
+     "pattern": "no_agent",
+     "start": 11,
+     "end": 18
+    }
+   ]
   }
  ],
  "summary": {
