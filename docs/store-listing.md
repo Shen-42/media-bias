@@ -59,5 +59,5 @@ Shows grammatical framing labels and counts, with their evidence, for the crash-
 ## Images to prepare
 
 - Store icon: `extension/public/icons/icon-128.png`
-- Screenshot (1280×800): `extension/store-assets/screenshot-1280x800.png`, the extension's real output on a constructed example page. It shows the v0.2.0 popup and needs to be redone for the redesigned popup and highlights before the next submission.
+- Screenshot (1280×800): `extension/store-assets/screenshot-1280x800.png`, the extension's real output on a constructed example page: the article with its highlights and a rule card, next to the popup. Taken 2026-11-28 from the redesigned extension.
 - Small promo tile (440×280): `extension/store-assets/promo-tile-440x280.png`

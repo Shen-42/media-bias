@@ -1,6 +1,6 @@
 # Extension UI audit and redesign plan
 
-Status: approved by the author and built, 2026-11-28 (D-107). The icon was left unchanged at the author's request. Results of the live check are in DECISIONS.md D-107.
+Status: approved by the author and built, 2026-11-28 (D-107). The icon was left unchanged in this pass at the author's request, then redrawn later the same day, also at their request: one line of text with the amber underline the extension draws (`extension/scripts/make_icons.py`). Results of the live check are in DECISIONS.md D-107.
 
 ## Sources
 
