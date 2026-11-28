@@ -12,7 +12,7 @@ Toronto crash coverage mostly describes the impact as something that happened to
 
 ## Corpus
 
-979 in-scope articles and 3,126 crash sentences (codebook v1.1). Of the articles, 218 are linked to a police release. Four planned outlets were dropped (Toronto Sun, blogTO, Toronto Today, CBC). CTV covers 2025 onward only.
+979 in-scope articles and 3,123 crash sentences (codebook v1.1). Of the articles, 218 are linked to a police release. Four planned outlets were dropped (Toronto Sun, blogTO, Toronto Today, CBC). CTV covers 2025 onward only.
 
 ## Main results (newsroom text)
 
@@ -22,12 +22,12 @@ Toronto crash coverage mostly describes the impact as something that happened to
 | No agent (agentless passive, intransitive, nominal) | 39% |
 | Vehicle as agent, when a driver or vehicle is named | 83% |
 | Focus on the pedestrian or cyclist | 63% (60–66) |
-| "Accident" | 0.8% (0.3–1.4) |
+| "Accident" | 0.7% (0.2–1.2) |
 | Articles that mention a driver (exceptional / ordinary) | 86% / 79%, intervals overlap |
 
 - Police-matched sentences use the active voice about three times as often as newsroom sentences (30% vs 11%).
 - Headlines lean further toward the victim than body text.
-- Outlets mostly overlap: 5 of 72 outlet comparisons do not, all CityNews against CTV. CityNews names the vehicle as the striker more often, in body text (62% vs 52%) and headlines (76% vs 57%) (D-103).
+- Outlets mostly overlap: 6 of 72 outlet comparisons do not, all CityNews against CTV; one of those ("accident", 0 of 404 CityNews sentences) is an artifact of a zero-width interval. CityNews names the vehicle as the striker more often, in body text (63% vs 52%) and headlines (76% vs 57%) (D-103).
 - Against police records (City of Toronto KSI data), 26% (23–30) of pedestrian and cyclist crashes that killed or seriously injured someone got an initial report in the corpus: 53% of fatal and 21% of serious-injury crashes. On 257 linked reports, `road_users` agreed with police on 98% and `severity` on 90%; most severity disagreements are victims who died after the first report (D-95).
 
 ## Evaluation

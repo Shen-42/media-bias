@@ -86,10 +86,10 @@ Next (author's order, 2026-11-22): human-labeled sample of this corpus by the au
 
 ## Framing count and extension redesign (2026-11-28, branch `framing-score`)
 - Done: `docs/scoring.md` (author chose the sentence count, D-106); `nlp.score.summarize` and `phrase_spans`, `analysis/score_reference.py`, codebook §4.9. Extension redesign (D-107): badge count, popup counts with Toronto reference rates, in-page highlights with rule cards, bundled rules page, session storage. README, PRIVACY.md and store listing updated. Tests: pytest 871, vitest 26. Checked live in Chromium on three Toronto articles.
-- Next: author decides on the follow-ups below; then bump `extension/package.json` and tag a release. The store screenshot needs redoing for the new popup before the next submission.
-- Follow-ups found during the live check (not fixed, they change corpus labels):
-  - "leaving the scene of an accident" is a charge name (codebook D-69) but `CHARGE_ACCIDENT_RE` does not match it, so it counts as a crash sentence with `accident_term` (Global News, 2025-07-31). A fix needs a pipeline rerun.
-  - `driver_not_agent` counts no-agent grammar even when the impact clause names a person as driver: 90 of 1,805 non-quoted body sentences in initial reports (86 nominal, 3 intransitive, 1 agentless). Matches the approved definition; excluding `driver_reference = person` is an option.
+- Next: author decides on the follow-up below; then bump `extension/package.json` and tag a release. The store screenshot needs redoing for the new popup before the next submission.
+- Fixed 2026-11-28 (D-108): "leaving the scene of an accident" after a charge cue is a charge name. Rule labels were rebuilt for the 40 affected articles and the downstream steps rerun. Newsroom `accident_term` went from 0.8% to 0.7%; the write-up, summary and site were updated.
+- Open follow-up from the live check (changes corpus labels, so it waits for the author):
+  - `driver_not_agent` counts no-agent grammar even when the impact clause names a person as driver: 89 of 1,796 non-quoted body sentences in initial reports (85 nominal, 3 intransitive, 1 agentless). Matches the approved definition; excluding `driver_reference = person` is an option.
 
 ## Blockers
 - None.

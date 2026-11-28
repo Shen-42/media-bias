@@ -47,7 +47,7 @@ How the coding schemes above map to labels this project already computes. "Exten
 | Driver absent from the sentence | `driver_reference = absent` | Yes | 29% |
 | Focus on the victim (Ralph; te Brömmelstroet "more details on a victim") | `focus = vru` | Yes, but weaker: accuracy 0.73 vs. 0.85 for the study parser | not computed here |
 | Cyclist or pedestrian presented as the actor | `vru_as_actor` | Yes | 0.7% |
-| "Accident" (Ralph; te Brömmelstroet; von Schneidemesser) | `accident_term` | Yes | 0.8% |
+| "Accident" (Ralph; te Brömmelstroet; von Schneidemesser) | `accident_term` | Yes | 0.7% |
 | Counterfactuals (Ralph); victim behaviour as cause (te Brömmelstroet) | `vru_conduct_detail` (both directions, D-10) | No (SetFit model) | |
 | Thematic vs. episodic (all) | `thematic_frame` | No (SetFit model) | |
 | Driver mentioned anywhere | `driver_ever_mentioned` | No (needs coreference) | |
@@ -100,7 +100,7 @@ Fit P(article is "driver-obscuring") from the features, and report it × 100.
 No weights. The article result is a count, with the breakdown underneath.
 
 - Headline number: "k of n crash sentences hide or depersonalize the driver", body only, non-quoted. k counts sentences with no agent, the driver named as a vehicle, or the cyclist or pedestrian as the actor. These three all concern who did what; the experiments manipulated them together, so treating them as one group follows the evidence instead of claiming weights.
-- `accident_term` is shown as its own line, not folded in. It is rare here (0.8%), and it is about word choice, not agency.
+- `accident_term` is shown as its own line, not folded in. It is rare here (0.7%), and it is about word choice, not agency.
 - The headline gets its own line, scored separately (CLAUDE.md).
 - Quoted sentences are listed and marked, never counted (CLAUDE.md).
 - Each line shows the Toronto reference rate from the table above, so readers can see whether an article is typical.

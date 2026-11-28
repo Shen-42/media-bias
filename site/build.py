@@ -334,6 +334,7 @@ def non_overlapping(t):
 assert non_overlapping(ow) == {
     ("driver_ref_vehicle", "citynews", "ctv"),
     ("voice_nominal", "citynews", "ctv"),
+    ("accident_term", "citynews", "ctv"),  # zero-width bootstrap interval at 0 uses (D-108)
 }, non_overlapping(ow)
 oh = load("outlet_headlines")
 assert non_overlapping(oh) == {
@@ -486,7 +487,7 @@ PAGE = f"""<!doctype html>
   <h3>Follow-up articles are more often active</h3>
   {fig_follow}
   <h3>Outlets overlap on most measures; CityNews and CTV differ on a few</h3>
-  <p>Of 72 outlet comparisons (12 measures, three pairs of outlets, body text and headlines), 5 have intervals that do not overlap, all CityNews against CTV. In body text, CityNews named the vehicle as the striker more often, {rc(ow[("citynews", "driver_ref_vehicle")])} against {rc(ow[("ctv", "driver_ref_vehicle")])}, and wrote fewer nominal sentences, {rc(ow[("citynews", "voice_nominal")])} against {rc(ow[("ctv", "voice_nominal")])}. In headlines, CityNews named the vehicle more often, {rc(oh[("citynews", "driver_ref_vehicle")])} against {rc(oh[("ctv", "driver_ref_vehicle")])}, and the driver as a person less often, {rc(oh[("citynews", "driver_ref_person")])} against {rc(oh[("ctv", "driver_ref_person")])}. With this many comparisons, a few gaps can arise by chance. Global has only 31 articles in the common window, so its intervals are wide. The Toronto Sun, blogTO, Toronto Today and CBC were planned but could not be collected within their terms or robots.txt, so these outlets cover a narrow range of editorial positions.</p>
+  <p>Of 72 outlet comparisons (12 measures, three pairs of outlets, body text and headlines), 6 have intervals that do not overlap, all CityNews against CTV. In body text, CityNews named the vehicle as the striker more often, {rc(ow[("citynews", "driver_ref_vehicle")])} against {rc(ow[("ctv", "driver_ref_vehicle")])}, and wrote fewer nominal sentences, {rc(ow[("citynews", "voice_nominal")])} against {rc(ow[("ctv", "voice_nominal")])}. In headlines, CityNews named the vehicle more often, {rc(oh[("citynews", "driver_ref_vehicle")])} against {rc(oh[("ctv", "driver_ref_vehicle")])}, and the driver as a person less often, {rc(oh[("citynews", "driver_ref_person")])} against {rc(oh[("ctv", "driver_ref_person")])}. The sixth is “accident” in body text: CityNews used it in none of 404 sentences and CTV in 4 of 454. The intervals do not overlap only because a bootstrap interval around zero uses is 0–0; a Wilson interval for 0 of 404 (0–0.9%) overlaps CTV’s, so it is not read as a difference. With this many comparisons, a few gaps can arise by chance. Global has only 31 articles in the common window, so its intervals are wide. The Toronto Sun, blogTO, Toronto Today and CBC were planned but could not be collected within their terms or robots.txt, so these outlets cover a narrow range of editorial positions.</p>
   {fig_outlets}
   <h3>Vancouver coverage leaves the driver unnamed less often</h3>
   {fig_cities}

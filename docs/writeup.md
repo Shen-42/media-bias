@@ -1,8 +1,8 @@
 # How Toronto news frames crashes involving pedestrians and cyclists
 
-Toronto crash coverage usually describes the impact so that it happens to the pedestrian or cyclist, with a vehicle rather than a person as the agent. In 1,687 newsroom-written crash sentences, 51% are passives with an agent ("a pedestrian was struck by a vehicle"). Where a driver or vehicle appears in the impact clause, 83% of the time it is the vehicle. The word "accident" is almost absent (under 1% of crash sentences). These patterns are close to those Ralph et al. (2019) found in US local news, except for "accident", which they found in 47% of body sentences.
+Toronto crash coverage usually describes the impact so that it happens to the pedestrian or cyclist, with a vehicle rather than a person as the agent. In 1,684 newsroom-written crash sentences, 51% are passives with an agent ("a pedestrian was struck by a vehicle"). Where a driver or vehicle appears in the impact clause, 83% of the time it is the vehicle. The word "accident" is almost absent (under 1% of crash sentences). These patterns are close to those Ralph et al. (2019) found in US local news, except for "accident", which they found in 47% of body sentences.
 
-All rates come from rule-based labels (codebook v1.1) on 979 in-scope articles (3,126 crash sentences) from CityNews Toronto, CTV News Toronto and Global News, January 2023 to October 2026. Intervals are 95% bootstrap intervals over articles. The test labels behind every accuracy figure came from an LLM annotator, not a human (see Evaluation).
+All rates come from rule-based labels (codebook v1.1) on 979 in-scope articles (3,123 crash sentences) from CityNews Toronto, CTV News Toronto and Global News, January 2023 to October 2026. Intervals are 95% bootstrap intervals over articles. The test labels behind every accuracy figure came from an LLM annotator, not a human (see Evaluation).
 
 ## Coverage
 
@@ -41,26 +41,26 @@ The 257 linked reports also check two article labels against police records. `ro
 
 Crash-sentence rates by text source (`overall_by_text_source.csv`). Quoted text is scored separately and left out here.
 
-| Measure | Newsroom (n = 1,687) | Police-matched (n = 112) |
+| Measure | Newsroom (n = 1,684) | Police-matched (n = 112) |
 |---|---|---|
 | Passive with agent | 51% (48–53) | 29% (20–38) |
 | Agentless passive | 12% (10–13) | 13% (8–20) |
 | Active | 11% (9–12) | 30% (22–39) |
 | Nominal ("the crash") | 23% (21–26) | 20% (12–28) |
 | Intransitive | 4% (3–5) | 8% (3–14) |
-| Driver as vehicle | 60% (57–62) | 35% (26–44) |
+| Driver as vehicle | 60% (58–62) | 35% (26–44) |
 | Driver as person | 12% (10–14) | 17% (10–25) |
 | Driver absent | 28% (26–30) | 48% (39–57) |
 | Focus on pedestrian or cyclist | 63% (60–66) | 48% (39–58) |
 | Pedestrian or cyclist as actor | 0.6% (0.2–1.1) | 1.8% (0–4.5) |
-| "Accident" | 0.8% (0.3–1.4) | 0% |
+| "Accident" | 0.7% (0.2–1.2) | 0% |
 
 - **Newsroom text vs police-matched text.** Sentences that closely restate a Toronto Police release use the active voice about three times as often as newsroom sentences, and name the vehicle as agent less often. The intervals do not overlap. Police-matched sentences come from 81 of the articles linked to a release, and those articles differ from unlinked ones (more fatal, more hit-and-run, more 2023; `matched_vs_unmatched.csv`), so this is a comparison within that subset.
 - **Headlines vs body.** Headlines lean further toward the pedestrian or cyclist: 65% are passives with an agent (body 49%), 81% focus on the pedestrian or cyclist (body 62%), and 3% are active (body 12%). The intervals do not overlap (`headline_vs_body.csv`).
 - **Initial reports vs follow-ups.** Follow-ups are more often active (23% vs 12%) and name the vehicle as agent less often (33% vs 58%) (`initial_vs_follow_up.csv`).
 - **Fatal vs non-fatal.** Fatal crash sentences name the vehicle as agent somewhat less often (52% vs 61%) and focus on the victim less often (55% vs 65%) (`fatal_vs_nonfatal.csv`).
 - **Driver mentioned anywhere in the article.** 80% of articles (78–83) mention a driver in newsroom or police-matched text. Split by `driver_exceptional`: 86% (80–91) when the driver fled, was impaired or was charged, and 79% (76–82) otherwise. The intervals overlap, so this corpus does not show the "rogue driver" gap that Fevyer & Aldred (2022) describe. Counting quoted text adds under one point to each.
-- **Outlets.** In the common window, 5 of 72 outlet comparisons have intervals that do not overlap (12 grammatical measures, three outlet pairs, body and headlines; `outlet_without_wire.csv`, `outlet_headlines.csv`). All five are CityNews against CTV. In body text, CityNews named the vehicle as the striker more often (62%, 58–67, against 52%, 47–57) and used nominal sentences less often (20%, 16–25, against 31%, 27–35). In headlines, CityNews named the vehicle more often (76%, 69–81, against 57%, 51–64), named the driver as a person less often (5%, 2–8, against 15%, 10–20), and left the driver unnamed more often (95%, 92–98, against 85%, 80–90). Global overlaps both on every measure; it has only 31 articles in the window. An earlier version of this report said every outlet interval overlapped, which was wrong (D-103).
+- **Outlets.** In the common window, 6 of 72 outlet comparisons have intervals that do not overlap (12 grammatical measures, three outlet pairs, body and headlines; `outlet_without_wire.csv`, `outlet_headlines.csv`). All six are CityNews against CTV. In body text, CityNews named the vehicle as the striker more often (63%, 58–68, against 52%, 47–57) and used nominal sentences less often (20%, 15–25, against 31%, 27–35). In headlines, CityNews named the vehicle more often (76%, 69–81, against 57%, 51–64), named the driver as a person less often (5%, 2–8, against 15%, 10–20), and left the driver unnamed more often (95%, 92–98, against 85%, 80–90). Global overlaps both on every measure; it has only 31 articles in the window. A sixth, "accident" in body text (CityNews 0 of 404 sentences, CTV 4 of 454), does not overlap only because a bootstrap interval around zero uses is 0–0. A Wilson interval for 0 of 404 (0–0.9%) overlaps CTV's, so it is not read as a difference (D-108). An earlier version of this report said every outlet interval overlapped, which was wrong (D-103).
 - **Bill 212.** Within CityNews and within Global, pre- and post-cutoff intervals overlap on every grammatical measure (`bill212_pre_post_by_outlet.csv`). The comparison is descriptive.
 
 **Pooled tables lean toward CityNews.** In every pooled table (text source, headline vs body, fatal vs non-fatal, initial vs follow-up, exceptional vs ordinary driver, article-level rates), CityNews supplies the most units: 48–50% of sentences and 48–49% of articles (`pooled_sample_shares.csv`). CTV supplies 26–29% and Global 23–25%. Each pooled table has a per-outlet breakdown of the same sample (`*_by_outlet.csv`). These breakdowns decompose the pooled figure; they are not outlet comparisons.
@@ -111,11 +111,11 @@ Ralph, Iacobucci, Thigpen & Goddard (2019) coded 200 US local news articles from
 | Object-based reference when driver or vehicle is mentioned | 81% (p. 667) | 83% (vehicle ÷ vehicle + person) | Similar. |
 | Driver not mentioned anywhere in the article | 27% (p. 667) | 20% | Lower here; this project counts police-matched text and any driver mention. |
 | "A VRU was hit by a car" (passive, vehicle agent) | 40% of body sentences, 29% of titles (p. 667) | 51% passive with agent in body, 65% in headlines | Not the same unit: this project's figure includes passives with a person as agent. |
-| "Accident" | 47% of body sentences, 11% of titles (p. 669) | 0.8% of crash sentences, 0.1% of headlines | Large gap, checked below. |
+| "Accident" | 47% of body sentences, 11% of titles (p. 669) | 0.7% of crash sentences, 0.1% of headlines | Large gap, checked below. |
 | Thematic elements | 16% of articles (p. 668) | 91% (not reliable) | See Evaluation. |
 | Counterfactuals (victim conduct) | one-third of articles (p. 668) | 49% (not reliable) | See Evaluation. |
 
-The "accident" gap was checked against the raw text before reporting it. Only 45 of 3,126 crash sentences contain the word at all, and only 70 of 979 articles use it anywhere. Most of those uses are charge names ("leaving the scene of an accident", excluded under codebook v1.1, D-69) or "accident benefits". The low rate is in the text, not a rule failure. Ralph et al. measured the share of crash references that used "accident", so their denominator differs from this project's. The gap is too large for the denominator to explain. The sample years also differ: theirs is 2018, this one 2023–2026.
+The "accident" gap was checked against the raw text before reporting it. Only 36 of 3,123 crash sentences contain the word at all, and only 70 of 979 articles use it anywhere. Most of those uses are charge names ("failing to remain at the scene of an accident", or "leaving the scene of an accident" after "charged with" or "wanted for"; excluded under D-69 and D-108) or "accident benefits". The low rate is in the text, not a rule failure. Ralph et al. measured the share of crash references that used "accident", so their denominator differs from this project's. The gap is too large for the denominator to explain. The sample years also differ: theirs is 2018, this one 2023–2026.
 
 Fevyer & Aldred (2022) studied fatal-crash reporting in the London *Evening Standard*, 2012–2019. This project could not read the paper's text (the open copy returned HTTP 403), so no rate from it is compared here. Its "rogue driver" framing is the source of the `driver_exceptional` split above.
 
