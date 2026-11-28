@@ -46,15 +46,37 @@ streamlit run app/streamlit_app.py      # MEDIA_BIAS_MODE=local adds the full-te
 pytest && ruff check .
 ```
 
-## Browser extension (local only)
+## Browser extension
 
-The extension in `extension/` lists the crash sentences on the page you are reading, with each rule label and its evidence (hover a label), and marks quoted sentences. Non-quoted English sentences also get suggestions after the Road Collision Reporting Guidelines, marked as suggestions. There is no article score or grade.
+The Crash Framing Labels extension lists the crash sentences on the page you are reading, with each rule label and its evidence (hover a label), and marks quoted sentences. Non-quoted English sentences also get suggestions after the Road Collision Reporting Guidelines, marked as suggestions. There is no article score or grade. French pages (`<html lang="fr">`) use the French rules.
 
-1. Start the scoring server: `python -m app.score_server` (listens on 127.0.0.1:8765 only; page text is scored in memory and not saved).
-2. In Chrome, open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `extension/` folder.
-3. Open a news article and click the extension's button.
+When you click "Label this page", the page's headline and article text are sent to the project's scoring server on Hugging Face, which labels them in memory and keeps nothing. See [`PRIVACY.md`](PRIVACY.md).
 
-The server answers only requests from browser-extension origins. French pages (`<html lang="fr">`) use the French rules.
+### Install from Chrome Web Store
+
+[Crash Framing Labels on the Chrome Web Store](https://chromewebstore.google.com/) (link added once the listing is approved).
+
+### Download from Releases
+
+1. Download `media-bias-extension-vX.Y.Z.zip` from the [latest release](https://github.com/Shen-42/media-bias/releases/latest) and unzip it.
+2. Open `chrome://extensions`, turn on Developer mode, click "Load unpacked" and pick the unzipped folder.
+3. Open a news article, click the extension's toolbar button, then "Label this page".
+
+### For developers
+
+The extension is React + TypeScript built with Vite and `@crxjs/vite-plugin`, in `extension/`.
+
+```
+python -m app.score_server     # local scoring server on 127.0.0.1:8765
+cd extension && npm install
+npm run dev                    # hot reload; load extension/dist as an unpacked extension
+npm test
+npm run package                # builds and writes media-bias-extension-vX.Y.Z.zip
+```
+
+`npm run dev` talks to the local server. `npm run build` and `npm run package` use the Hugging Face Space set in `extension/vite.config.ts`; `SCORE_URL=... npm run build` overrides it. To release, bump `version` in `extension/package.json`, then push a matching tag (`git tag v0.2.0 && git push origin v0.2.0`); `.github/workflows/release-extension.yml` attaches the zip to a GitHub Release. Upload the same zip to the Chrome Web Store (listing text in [`docs/store-listing.md`](docs/store-listing.md)).
+
+The scoring server runs on a Hugging Face Docker Space built from `space/`. Deploy it with the "Deploy scoring server to Hugging Face" workflow (needs the `HF_TOKEN` secret and `HF_SPACE` variable). The server answers only requests from browser-extension origins.
 
 ## Data and copyright
 

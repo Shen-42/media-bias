@@ -523,13 +523,9 @@ PAGE = f"""<!doctype html>
   <p>The browser extension lists the crash sentences on the page you are reading, with each label and the rule evidence behind it. It uses the same rules as the study. It gives no article score or grade. For sentences outside quotation marks it shows suggestions based on the Road Collision Reporting Guidelines, marked as suggestions, not measured results.</p>
   <div class="ext">
     <ol class="steps">
-      <li><span>Get the code and set up Python 3.11.</span>
-<pre class="cmd"><code><span class="ln">git clone {REPO}.git</span><span class="ln">cd media-bias</span><span class="ln">python3.11 -m venv .venv &amp;&amp; . .venv/bin/activate</span><span class="ln">pip install -e ".[dev]"</span><span class="ln">python -m spacy download en_core_web_trf</span><span class="ln">python -m spacy download en_core_web_sm</span></code></pre></li>
-      <li><span>Start the scoring server and leave it running.</span>
-<pre class="cmd"><code><span class="ln">python -m app.score_server</span></code></pre>
-      It listens on <code>127.0.0.1:8765</code> only and answers only browser extensions. Page text is scored in memory and never saved.</li>
-      <li><span>Load the extension in Chrome or another Chromium browser.</span> Open <code>chrome://extensions</code>, turn on Developer mode, choose <em>Load unpacked</em>, and pick the <code>extension/</code> folder.</li>
-      <li><span>Open a news article and click the extension's toolbar button</span>, then <em>Label this page</em>. Hover a label to see its evidence. Pages marked as French (<code>&lt;html lang="fr"&gt;</code>) use the French rules, which need <code>python -m spacy download fr_core_news_sm</code> and <code>fr_dep_news_trf</code>.</li>
+      <li><span>Install the extension in Chrome or another Chromium browser.</span> Get it from the Chrome Web Store (link coming once the listing is approved), or download <code>media-bias-extension-vX.Y.Z.zip</code> from the <a href="{REPO}/releases/latest">latest release</a>, unzip it, open <code>chrome://extensions</code>, turn on Developer mode, choose <em>Load unpacked</em>, and pick the unzipped folder.</li>
+      <li><span>Open a news article and click the extension's toolbar button</span>, then <em>Label this page</em>. Hover a label to see its evidence. Pages marked as French (<code>&lt;html lang="fr"&gt;</code>) use the French rules.</li>
+      <li><span>What leaves your browser.</span> The click sends the page's headline and article text to the project's scoring server on Hugging Face, which labels them in memory and keeps nothing. See the <a href="{REPO}/blob/main/PRIVACY.md">privacy policy</a>.</li>
     </ol>
     <figure class="shot">
       <img src="popup.png" width="444" height="671" alt="The extension popup listing crash sentences from a test article. Each sentence has tags such as voice: passive_with_agent and driver_reference: vehicle, a quoted sentence is tagged quoted, and yellow boxes hold suggestions marked as not measured results.">
