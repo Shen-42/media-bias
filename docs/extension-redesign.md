@@ -1,6 +1,6 @@
 # Extension UI audit and redesign plan
 
-Status: plan for the author's review, 2026-11-28. Nothing is built yet.
+Status: approved by the author and built, 2026-11-28 (D-107). The icon was left unchanged at the author's request. Results of the live check are in DECISIONS.md D-107.
 
 ## Sources
 

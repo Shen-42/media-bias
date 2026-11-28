@@ -21,7 +21,7 @@ The pipeline itself uses no LLM APIs. Its only LLM is Qwen3 4B, run locally thro
 3. Labels each crash sentence with dependency rules: grammatical voice, how the driver is referred to, the grammatical subject, whether the pedestrian or cyclist is presented as an actor, and use of "accident". Each label carries its evidence.
 4. Labels two fuzzier properties (pedestrian/cyclist conduct details, thematic framing) with a SetFit model trained on Snorkel labels from lexicons, zero-shot NLI and Qwen.
 5. Marks each sentence as quoted, police-matched, or newsroom text, and reports rates for each separately.
-6. Reports rates with bootstrap confidence intervals, never rankings or letter grades.
+6. Reports rates with bootstrap confidence intervals, never rankings or letter grades. The extension's per-article counts and their Toronto reference rates come from `analysis/score_reference.py`.
 
 ## Setup
 
@@ -48,7 +48,16 @@ pytest && ruff check .
 
 ## Browser extension
 
-The Crash Framing Labels extension lists the crash sentences on the page you are reading, with each rule label and its evidence (hover a label), and marks quoted sentences. Non-quoted sentences also get suggestions after the Road Collision Reporting Guidelines, marked as suggestions. There is no article score or grade. English pages only.
+The Crash Framing Labels extension labels the crash sentences on the page you are reading when you click its toolbar button. It shows:
+
+- **Counts, not a score.** How many non-quoted crash sentences do not present a driver as the one who acted (no one named as acting, the vehicle named instead of the driver, or the pedestrian or cyclist as the actor), with the body and headline counted separately and "accident" on its own line. Each count sits next to the rate in Toronto initial reports. A rate and 95% interval appear only from three sentences up. The body count also goes on the toolbar badge (for example `3/4`, grey for every value). Why counts and not a 0–100 score: [`docs/scoring.md`](docs/scoring.md).
+- **In-page highlights.** The phrase each rule matched is highlighted in the article, with a different underline for each pattern. Clicking one shows the rule evidence and a link to the rule. The article's text is not changed.
+- **Evidence for every label**, shown in each sentence's expandable row, and a bundled rules page built from `codebook.md` with the labeler's measured accuracy.
+- **Suggestions** after the Road Collision Reporting Guidelines for non-quoted sentences, marked as suggestions, not measured results.
+
+The counts, badge, highlights and rules page are on `main` and not yet released; release v0.2.0 (and the store submission) has the earlier per-sentence popup.
+
+The extension cannot tell police release wording from newsroom wording, so it counts them together; the study's tables report them separately. English pages only. The UI audit behind this design is in [`docs/extension-redesign.md`](docs/extension-redesign.md).
 
 The labeler runs inside the extension: the project's rules and spaCy run in the browser through Pyodide (Python compiled to WebAssembly). Page text never leaves your computer, and the extension makes no network requests. See [`PRIVACY.md`](PRIVACY.md).
 
@@ -62,7 +71,7 @@ The extension parses with spaCy's small English model (`en_core_web_sm`) instead
 
 1. Download `media-bias-extension-vX.Y.Z.zip` from the [latest release](https://github.com/Shen-42/media-bias/releases/latest) and unzip it.
 2. Open `chrome://extensions`, turn on Developer mode, click "Load unpacked" and pick the unzipped folder.
-3. Open a news article, click the extension's toolbar button, then "Label this page". The first label takes a few seconds while the model loads.
+3. Open a news article and click the extension's toolbar button. The first label takes a few seconds while the model loads; the result is kept until you leave the page.
 
 ### For developers
 
@@ -75,6 +84,8 @@ npm run dev                    # hot reload; load extension/dist as an unpacked 
 npm test
 npm run package                # builds and writes media-bias-extension-vX.Y.Z.zip
 ```
+
+`E2E=1 npm run build` adds an `<all_urls>` host permission for automated browser tests only (Playwright cannot click the toolbar icon, so it cannot trigger `activeTab`). Never ship that build. The rules page is generated from `codebook.md` and `eval/reports/extension_parser.csv` by `scripts/build-rules.mjs` on every build.
 
 Every other wheel is pinned by URL and sha256 in `extension/pyodide/packages.json`. Before each build, `scripts/prepare-pyodide.mjs` copies them, the Pyodide runtime and the labeler's Python files (`extension/pyodide/py-files.txt`) into `extension/public/`. The zip is about 32 MB.
 
