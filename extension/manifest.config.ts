@@ -1,9 +1,13 @@
 import { defineManifest } from "@crxjs/vite-plugin";
 import pkg from "./package.json";
 
-// Only activeTab + scripting: the popup reads the current tab's text when the user clicks
-// "Label this page". No host_permissions: the labeler runs in the extension (Pyodide,
-// D-105), so nothing is fetched from any site. 'wasm-unsafe-eval' lets the extension's own
+// activeTab + scripting: when the user opens the popup, it reads the current tab's text and
+// marks the labeled phrases there. storage: the result is kept per tab in
+// chrome.storage.session (memory only) so reopening the popup does not relabel. None of
+// these shows an install warning. No host_permissions and no declared content script: the
+// labeler runs in the extension (Pyodide, D-105), so nothing is fetched from any site, and
+// the extension touches only pages the user opens it on. The background worker clears the
+// badge when a tab navigates and opens the bundled rules page (D-107). 'wasm-unsafe-eval' lets the extension's own
 // bundled WebAssembly (Python and spaCy) run; MV3 allows it and no remote code is loaded.
 export default defineManifest({
   manifest_version: 3,
@@ -24,7 +28,8 @@ export default defineManifest({
       32: "icons/icon-32.png",
     },
   },
-  permissions: ["activeTab", "scripting"],
+  background: { service_worker: "src/background.ts", type: "module" },
+  permissions: ["activeTab", "scripting", "storage"],
   content_security_policy: {
     extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
   },

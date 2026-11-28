@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "wheels": "bash pyodide/build-wheels.sh",
-    "prepare-pyodide": "node scripts/prepare-pyodide.mjs",
+    "prepare-pyodide": "node scripts/prepare-pyodide.mjs && node scripts/build-rules.mjs",
     "dev": "npm run prepare-pyodide && vite",
     "build": "tsc --noEmit && npm run prepare-pyodide && vite build",
     "package": "npm run build && node scripts/package.mjs",

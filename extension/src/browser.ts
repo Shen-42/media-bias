@@ -1,0 +1,82 @@
+import { type Highlighter, installHighlighter } from "./content/highlighter";
+import type { Labeled } from "./labeler";
+import { type PageText, pageText } from "./pageText";
+import { type PageSentence, badgeText, badgeTitle } from "./patterns";
+
+export interface Tab {
+  id: number;
+  url: string;
+}
+
+// Saved per tab in chrome.storage.session: memory only, cleared when the browser closes or
+// the tab navigates (background.ts). Never written to disk.
+export interface Saved {
+  url: string;
+  labeled: Labeled;
+  highlights: boolean;
+}
+
+// Everything the popup needs from Chrome, so tests can pass a fake.
+export interface Browser {
+  activeTab(): Promise<Tab>;
+  readPage(tab: Tab): Promise<PageText>;
+  load(tab: Tab): Promise<Saved | null>;
+  save(tab: Tab, saved: Saved): Promise<void>;
+  setBadge(tab: Tab, labeled: Labeled): Promise<void>;
+  highlight(tab: Tab, sentences: PageSentence[]): Promise<{ found: number; total: number }>;
+  scrollTo(tab: Tab, index: number): Promise<boolean>;
+  clearHighlights(tab: Tab): Promise<void>;
+  openRules(anchor?: string): void;
+  firstRun(): Promise<boolean>;
+  dismissFirstRun(): Promise<void>;
+}
+
+const key = (tab: Tab) => `tab:${tab.id}`;
+
+async function run<A extends unknown[], R>(tab: Tab, func: (...args: A) => R, args: A): Promise<R> {
+  const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func, args });
+  return res?.result as R;
+}
+
+export const chromeBrowser: Browser = {
+  async activeTab() {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id === undefined) throw new Error("no active tab");
+    // activeTab grants the URL of the tab the user clicked on
+    return { id: tab.id, url: tab.url ?? "" };
+  },
+  readPage: (tab) => run(tab, pageText, []),
+  async load(tab) {
+    const saved = (await chrome.storage.session.get(key(tab)))[key(tab)] as Saved | undefined;
+    return saved && saved.url === tab.url ? saved : null;
+  },
+  save: (tab, saved) => chrome.storage.session.set({ [key(tab)]: saved }),
+  async setBadge(tab, labeled) {
+    await chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: "#5f6368" });
+    await chrome.action.setBadgeTextColor({ tabId: tab.id, color: "#ffffff" });
+    await chrome.action.setBadgeText({ tabId: tab.id, text: badgeText(labeled.summary) });
+    await chrome.action.setTitle({ tabId: tab.id, title: badgeTitle(labeled.summary) });
+  },
+  async highlight(tab, sentences) {
+    await run(tab, installHighlighter, []);
+    return run(
+      tab,
+      (s: PageSentence[]) => (globalThis as unknown as { __cfl: Highlighter }).__cfl.show(s),
+      [sentences],
+    );
+  },
+  async scrollTo(tab, index) {
+    await run(tab, installHighlighter, []);
+    return run(tab, (i: number) => (globalThis as unknown as { __cfl: Highlighter }).__cfl.scrollTo(i), [index]);
+  },
+  async clearHighlights(tab) {
+    await run(tab, () => (globalThis as unknown as { __cfl?: Highlighter }).__cfl?.clear(), []);
+  },
+  openRules(anchor) {
+    chrome.tabs.create({ url: chrome.runtime.getURL(`src/rules/index.html${anchor ? `#${anchor}` : ""}`) });
+  },
+  async firstRun() {
+    return !(await chrome.storage.local.get("introDismissed")).introDismissed;
+  },
+  dismissFirstRun: () => chrome.storage.local.set({ introDismissed: true }),
+};

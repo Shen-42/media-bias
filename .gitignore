@@ -43,3 +43,4 @@ extension/public/py/
 extension/pyodide/.cache/
 extension/pyodide/.build/
 extension/pyodide/wheels/
+extension/public/rules/

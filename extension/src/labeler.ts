@@ -14,6 +14,7 @@ export interface ScoredSentence {
   quoted: boolean;
   labels: Record<string, [value: string, evidence: string]>;
   suggestions: Suggestion[];
+  spans?: { pattern: Pattern; start: number; end: number }[];
 }
 
 // Sentence counts from nlp/score.py summarize (docs/scoring.md, D-106). No score.
