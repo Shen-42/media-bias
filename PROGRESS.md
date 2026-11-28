@@ -84,5 +84,9 @@ Next (author's order, 2026-11-22): human-labeled sample of this corpus by the au
   - Next: when the author sends the store URL or extension ID, replace the placeholder link in README "Install from Chrome Web Store" and the "link coming once the listing is approved" text in `site/build.py`, run `python site/build.py`, commit and push.
   - New release: bump `version` in `extension/package.json`, then push a matching `vX.Y.Z` tag.
 
+## Framing count and extension redesign (2026-11-28, branch `framing-score`)
+- Done: `docs/scoring.md` (research, approaches compared; author chose the sentence count, D-106). `nlp.score.summarize`, `analysis/score_reference.py`, codebook §4.9, popup summary with Toronto reference rates. Tests pass (pytest 861, vitest 10); checked in Chromium with the built extension.
+- Next: author reviews `docs/extension-redesign.md` (UI audit and plan). Build only after approval; then test on 3 real Toronto articles and update README.
+
 ## Blockers
 - None.
