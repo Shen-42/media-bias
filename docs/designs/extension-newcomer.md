@@ -1,342 +1,411 @@
-# Crash Framing Labels: correctness fixes and a popup a newcomer can read
+# Crash Framing Labels v0.4.0: correctness fixes and a popup a newcomer can read
 
 *   **Author:** kevinchen
-*   **Status:** Proposed (updated with the author's decisions of 2026-12-15, before review)
+*   **Status:** Proposed. Revised 2026-12-15 after review; covers v0.4.0 only
 *   **Date:** 2026-12-15
 
-Source: `scratch/egm/concepts_brief.md` (local). Evidence for each bug is in `scratch/egm/bugs.md`. Saved Chrome docs are in `scratch/egm/sources/chrome/` and are cited below as `chrome/<file>`.
+Labeling after the popup closes (bug 11) is a separate draft for v0.5.0: [`extension-background-labeling.md`](extension-background-labeling.md).
 
---------------------------------------------------------------------------------
+In this document "the author" is the repository owner, who approves what the extension claims, reads and stores. "The reader" is a person using the extension. Saved Chrome docs are cited as `chrome/<file>`; they are in `scratch/egm/sources/chrome/`, a local folder that is not committed.
 
 ## Overview
 
-Crash Framing Labels is a Chrome extension (v0.3.1 on the Chrome Web Store). When the user clicks its toolbar icon on a news article, it runs the project's crash-wording rules in the browser and reports how the article's crash sentences are worded. Nothing leaves the browser.
+Crash Framing Labels is a Chrome extension. When the reader clicks its toolbar icon on a news article, it runs the project's crash-wording rules in the browser and reports how the article's crash sentences are worded. Nothing leaves the browser. The latest GitHub release is v0.3.1.
 
-This design changes the extension so that a reader with no linguistics background can say, within about 10 seconds of clicking the icon:
+v0.4.0 changes the extension so that a reader with no linguistics background can say, within about 10 seconds of the result appearing:
 
 - what the extension found
 - why it matters
 - which words in the article caused it
 
-It also fixes 20 confirmed bugs. Some of them make the extension say things that are false.
+It also fixes 16 confirmed bugs. Some of them make the extension say things that are false.
 
-The work is split into four stages. Each stage can be tested and merged on its own:
+The work has three stages:
 
-1. **Correctness.** Which pages get a report, how the page text is read, how highlights behave, and near misses.
-2. **Counts, rows and wording.** The new main line, the rows under it and the per-sentence text. These land together, because the rows must account for the count. The help page, the plain messages for pages the tool cannot work on, and the accessibility of all of it land here too.
-3. **Labeling after the popup closes.** The offscreen document, cancelling, and the time limit.
-4. **v0.5.0 text and checks.** Accessibility of the states stage 3 adds, and the `offscreen` text in the privacy policy and store listing.
+| Stage | What it does |
+|---|---|
+| 0. Release check | Stops a build from being tagged while the popup's rows cannot account for its count |
+| 1. Correctness | Which pages and sentences get a report, how the page text is read, how highlights behave, the same-page check, the minimum Chrome version, CI |
+| 2. Counts, rows and wording | The new main line, rows, per-sentence text and cards; the plain messages; the help page; accessibility; the accuracy figures; store, privacy and install text |
 
-The stages ship as two releases (author's decision, 2026-12-15):
-
-| Release | Stages | Also in the release |
-|---|---|---|
-| v0.4.0 | 1 and 2 together. Stage 1 does not ship alone | Everything v0.4.0 would otherwise make false (what `PRIVACY.md` says the extension reads, the store listing's description, the screenshot, the install text, the help page); accessibility of the popup, the highlight card and the help page; plain messages with "Technical details"; the same-page check before a result is saved (bug 13); `minimum_chrome_version` 113 |
-| v0.5.0 | 3 and 4 | Background labeling, cancelling, the time limit; accessibility of those new states; the `offscreen` text in `PRIVACY.md` and the store listing; `minimum_chrome_version` 116 |
-
-The help page was in stage 4 in the author's first staging. It is in stage 2 (agreed by the author), because the v0.4.0 popup links to it ("How this works", "What the studies found") and v0.4.0 stops bundling the codebook.
-
-A release check, added first, stops a build from being tagged while the popup's rows cannot account for its count. That is the state of the source tree today (see The Problem).
+v0.4.0 is cut by the author after stage 2. Stage 1 does not ship alone.
 
 ## The Problem
 
-**A newcomer cannot read the popup.** The headline is a double negative: "4 of 5 body crash sentences do not present a driver as the one who acted". Code names such as `agentless_passive` and parser output appear in the main view. The help page is the annotation codebook, written for annotators.
+**The popup is written for annotators.** Its first line is a double negative: "4 of 5 body crash sentences do not present a driver as the one who acted". Code names such as `agentless_passive` and parser output appear in the main view. The help page is the annotation codebook.
 
-**Some results are false.** Confirmed in `bugs.md`:
+**Some results are false.**
 
 - Unrelated pages get crash counts: a stock-market story ("markets crash") and a baseball story ("hit") both do (bug 1).
-- An all-caps headline is not recognised as a crash sentence, and a page whose headline is only styled as capitals is read in capitals (bugs 5, 6).
+- A headline typed in capitals is not recognised as a crash sentence, and a headline only styled as capitals is read in capitals (bugs 5, 6).
 - The extension can read the wrong part of the page: the first `<article>` may be a related-story card, and the first `<h1>` may be the site name (bug 7).
 - Clicking a highlight inside a link follows the link (bug 8). "Show" does nothing when the sentence cannot be found (bugs 9, 18). Where two marks overlap, only one card opens (bug 10).
-- Closing the popup stops the labeler, so a reader who clicks away loses the result (bug 11).
-- Raw Chrome errors and language codes are shown to the reader (bug 12). A result can arrive after the tab has moved to another page (bug 13).
-- The quote card says "Inside quotation marks or attributed speech", but only quotation marks count (bugs 3, 4, 19).
+- Raw Chrome errors and language codes are shown to the reader (bug 12). A result can be saved after the tab has moved to another page (bug 13).
+- The quote card says "Inside quotation marks or attributed speech", but only quotation marks count, and the extension decides "quoted" differently from the study (bugs 3, 4).
 
-**The source tree is in a mismatched state.** The study correction (branch `study-correction`, commit `d08805f`) changed the shared scorer, which the extension bundles. A build from that tree counts sentences by who is shown hitting, but the popup still has only the three old rows. A sentence where "it", a car's make or a plain "man" is shown hitting is in the headline count and in no row. The Toronto rate shown beside the old wording would be 94%. Nothing has shipped in that state: the store and the GitHub release still carry v0.3.1 with the old rules. The release check exists to keep it that way until stage 2 is done.
+**The source tree is in a mismatched state.** The study correction (branch `study-correction`, commit `d08805f`) changed the scorer that the extension bundles. A build from that tree counts sentences by who is shown hitting, but the popup still has only the three old rows. A sentence where "it", a car's make or a plain "man" is shown hitting is in the count and in no row. No release has been cut from that tree. The release check keeps it that way until stage 2 is done.
 
-**The extension's accuracy claim needs restating.** With the small parser the extension uses, the row for sentences with no one shown hitting was wrong for 7 of 60 sampled sentences (12%, 95% interval 5.8% to 22.2%): a reader saw a hitter and the tool did not. A second check built to catch these failed on held-out sentences and was dropped. The row is reworded to describe what the tool found. That makes the line true. It does not make the parser more accurate.
+**The accuracy claim needs restating.** With the small parser the extension uses, the row for sentences with no one shown hitting was wrong for 7 of 60 sampled sentences (12%, 95% interval 5.8% to 22.2%): a reader saw a hitter and the tool did not. A second check built to catch these failed on held-out sentences and was dropped. The row is reworded to say what the tool found. That makes the row true of the tool. It does not make the parser more accurate.
+
+## Terms
+
+| Term | Meaning |
+|---|---|
+| Crash sentence | A sentence with an impact verb ("hit", "struck", "ran over", "collided") or a collision noun ("crash", "collision") and at least one road user (codebook §1) |
+| Hitter | The word the sentence shows doing the hitting: the by-agent of a passive ("by **a truck**") or the subject of an active impact verb. The rule gives one of: driver, person, vehicle, vru, other, none, unclear (codebook §3.2) |
+| VRU | A pedestrian or cyclist ("vulnerable road user" in the codebook) |
+| Main line | The first line of the popup's result |
+| Headline | The article's own headline. Never the popup's first line |
+| Counted sentence | A crash sentence in the article text that is outside quotation marks and not unclear. `n` is their number |
+| Row | One of the five lines under the main line that say how the other sentences are worded |
+| Small parser | spaCy `en_core_web_sm`, which the extension bundles. The study uses the larger `en_core_web_trf` |
+| Dev set, test set | `eval/dev_crash.csv` (used for tuning) and `eval/test_crash.csv` (held out, never used for tuning) |
+| Made-up page set | Pages written for this work, as test data in `tests/test_score_page.py` |
 
 ## Goals
 
-*   **G1. Readable in 10 seconds.** In the newcomer test (three fresh readers per version, given only the popup's visible text and the article), every reader answers "what did it find", "why does it matter" and "which words" correctly for the new version, and answers **no** to "does this tool say who was at fault?" and "does it say this article changed what you think?". Answers are reported as written, for the old and the new version.
-*   **G2. Every statement in the popup is true of the rule behind it.** Each row is a literal description of the sentence's grammar ("shown hitting"). The measured share of false lines is reported, with its sample size and the fact that the annotator was an LLM. Two figures are given: about 6% before the rewording and under 2% after, with the plain statement that the drop comes from the wording.
-*   **G3. Rows account for the headline.** For any article, every counted sentence appears in at least one row, and the release check fails when that is not so.
-*   **G4. Bugs 1 and 3 to 19 are fixed, each with a test that fails before the fix.** (Bug 2 and bug 20 were fixed by the study correction.) Bug 19 was a documentation error and is already fixed.
-*   **G5. No result on an unrelated page.** On the made-up page set (each page state, plus sports, markets, weather, strikes, plane crashes and assaults near vehicles), misses and false alarms are counted and reported. When the tool is unsure, it shows nothing.
-*   **G6. Labeling survives the popup closing**, using an offscreen document that exists only between the click and the result. A test confirms it is closed after success, failure and timeout.
-*   **G7. Every state has its own plain message**, listed word for word in this document. Messages that do not depend on the offscreen document ship in v0.4.0.
-*   **G8. Chrome standards are met and cited.** A table maps each standard (keyboard, screen reader, contrast, zoom, light and dark mode, permissions, listing) to the saved Chrome doc it comes from, and separates Chrome's rules from this project's own judgment. The popup, the highlight card and the help page meet it in v0.4.0; v0.5.0 covers the states it adds.
-*   **G9. CI builds the extension** and runs the browser tests, so a broken build cannot be merged unnoticed.
+*   **G1. A newcomer can read the result.** The newcomer test (see "Newcomer test") passes for the new popup, and its answers for the old and the new popup are reported as written.
+*   **G2. Every statement in the popup is true of what the tool found.** Each row is a literal description of the sentence's grammar. The share of false statements is measured on a fresh sample and shown in the popup with its sample size, its interval and the fact that an LLM annotator judged it.
+*   **G3. Rows account for the main line.** Every counted sentence that is not shown as a driver hitting is in at least one row. The release check fails when that is not so.
+*   **G4. Bugs 1, 3 to 10 and 12 to 18 are fixed.** Each code fix has a test that is run and seen to fail before the fix (see "Bugs and where each is fixed").
+*   **G5. Unrelated pages get no result.** Every page in the made-up set gets its expected result. On the study's crash articles, the share that no longer gets a report is measured, and the author sees examples if it is above 2%.
+*   **G6. Every state has its own plain message**, listed word for word in this document.
+*   **G7. Chrome's standards are met and cited.** A table maps each standard to the saved Chrome doc it comes from and separates Chrome's rules from this project's judgment. The design does not claim full WCAG conformance.
+*   **G8. CI builds the extension** and runs the browser tests when the extension or a file it bundles changes. The release workflow runs them on every tag.
 
 ## Non-Goals
 
 *   No score, grade, ranking or red-to-green colour. The extension describes wording. It does not say an outlet or reporter is biased.
-*   No network requests, remote code, LLM or hosted API, and no `host_permissions`. The only new permission is `offscreen`, approved by the author with limits (decision D3).
-*   No change to `nlp/rules.py` or `nlp/lexicons.py`. Everything in this design lives in the extension's own path (`nlp/score.py`, `extension/`), so the published study figures do not move.
+*   No network requests, remote code, LLM or hosted API, no `host_permissions`, and no new permission.
+*   No labeling after the popup closes. Closing the popup still stops the labeler in v0.4.0, and the popup says so. That is the v0.5.0 draft.
+*   No change to `nlp/rules.py` or `nlp/lexicons.py`, and no change to what `patterns()` returns for any input or to `PATTERNS` in `nlp/score.py`. The study's figures therefore do not move (see 1d for what in `nlp/score.py` the study uses).
 *   No change to the codebook text. The help page is separate reader-facing copy.
-*   No fix for the study's known gaps (near misses, e-scooter riders as plain persons, the bare-person mismatch; D-110). Near misses are filtered in the extension only.
+*   No fix for the study's known gaps (near misses, e-scooter riders as plain persons, the bare-person mismatch; `DECISIONS.md` D-110). Near misses are filtered in the extension only.
 *   No car make and model list in the extension. A car named by its make stays in the row "Something other than a person shown hitting".
-*   No side panel. The popup stays a popup.
+*   No keyboard route to the highlights painted in the article. They need a pointer. The popup's sentence list carries the same content.
 *   No push, tag, release or store submission. Those are the author's steps.
 
-## Open Questions
+## Decisions and release conditions
 
-### Decided by the author on 2026-12-15
+### Decided by the author (2026-12-15)
 
-*   **Releases.** v0.4.0 is stages 1 and 2. v0.5.0 is stages 3 and 4. Stage 1 does not ship alone.
-*   **Main line.** "1 of 5 crash sentences in the article text shows a driver doing the hitting.", followed by a separate "Headline:" line.
-*   **Toronto line.** The same line on every page, labelled as Toronto news, with a statement that it is not a target or an average for other places. The extension does not try to detect where an article is from.
-*   **Time limit.** "Still working" after 10 seconds. Stop after 60 seconds with an error and a "Try again" button.
-*   **Codebook.** Not bundled. The help page is the plain-language version. Researcher details link to the codebook on GitHub at the matching release tag.
-*   **Technical details.** A collapsed control with the raw error, without the page's address or text.
-*   **Release check placement and CI scope.** As in Stage 0 and Stage 1g below.
-*   **"Headline:" line when the headline is not counted.** Not a crash sentence: no line. Unclear: "Headline: unclear, not counted." Inside quotation marks: "Headline: a quote, not counted."
-*   **No countable sentence in the article text.** Two main lines, given under "Exact popup text". Never "0 of 0".
-*   **Minimum Chrome version in v0.4.0.** Set from what the bundled files need, checked by running them (see "Minimum Chrome version").
-*   **What moves into v0.4.0.** Accessibility of the popup, the card and the help page; the plain messages with "Technical details"; the same-page check (bug 13); a "Try again" button on "The tool couldn't start".
-*   **Earlier questions.** Commit `6ca9ba3` stays on `study-correction`. The dated records in `docs/scoring.md`, `docs/extension-redesign.md` and `PROGRESS.md` stay as they are.
+These are recorded in `DECISIONS.md` with the stage that implements each.
 
-### Conditions, not questions
+1.  v0.4.0 is stages 0 to 2. Stage 1 does not ship alone. Background labeling is a separate v0.5.0 design.
+2.  Main line: "1 of 5 crash sentences in the article text shows a driver doing the hitting.", with a separate "Headline:" line.
+3.  The no-hitter row reads "We didn't find anyone shown hitting", and "This tool can miss some." sits near the main line.
+4.  The same Toronto line on every page that has a count. No location detection.
+5.  The codebook is not bundled. The help page is the plain-language version. Researcher details link to the codebook on GitHub at the matching release tag.
+6.  "Technical details" shows the error's type, the versions and a fixed step name. It never shows text from the error.
+7.  The page check (1a) sees only the sentences the extension keeps, including quoted ones and the headline.
+8.  Main text: the 70% rule in 1e, measured against the first element's paragraph text.
+9.  The popup's sentence list gives everything a card gives. In-page highlights need a pointer, and the design and the help page say so.
+10. Accuracy: 60 sentences per group, a blind annotator, per-group and weighted figures with intervals (2g).
+11. Near misses and the sentence check live in the extension only. The release check runs as its own command until stage 2. CI builds the extension only when it or its bundled files change, with the wheels cached.
+12. While labeling, the popup says "Keep this window open."
 
-*   **C1. Stage 3 stops if the `offscreen` permission shows an install warning.** Chrome's permission list shows none (`chrome/docs_extensions_reference_permissions-list.md`). The packed-build check in stage 3 confirms it. If Chrome shows a warning, work stops and the author is asked.
-*   **C2. Before v0.4.0: the author checks which version is live on the store and whether its text matches `docs/store-listing.md`.** The store page blocks automated reading.
-*   **C3. Before v0.4.0 is submitted: the author runs the five-minute script** with three people who do not study NLP or linguistics.
-*   **C4. v0.4.0 cannot ship with the accuracy lines blank.** They are measured on the stage 2 build, on a fresh sample, and say that an LLM annotator judged it. The release check fails while they are missing.
-*   **C5. Stage 3 measures a first run on a slowed CPU.** If it takes more than 30 seconds, the author is told before the 60-second limit is kept.
-*   **C6. Before v0.4.0: the built extension is run on Chrome 113**, and before v0.5.0 on Chrome 116. If either fails, the minimum is raised and the author is told. A minimum above 116 would apply to both releases.
+### Release conditions
 
-### Still undecided
+v0.4.0 is not submitted until each holds. Each is the author's call when it fails.
 
-*   **U1. The accuracy lines** (see C4). Their figures do not exist until the stage 2 build is measured. Nothing is filled in for them anywhere in this document.
+*   **R1. Store check.** The author checks which version is live on the store and whether its text matches `docs/store-listing.md`. The store page blocks automated reading.
+*   **R2. Five-minute script.** The author runs the script in Appendix A with three people who do not study NLP or linguistics.
+*   **R3. Accuracy figures are filled.** `extension/src/accuracy.json` exists and the release check passes. If the weighted share of false statements is above 5% on either measure in 2g, work stops and the author sees the figures before release.
+*   **R4. Page check on the study's articles.** If more than 2% of the study's crash articles no longer get a report, the author sees examples before release (1a).
+*   **R5. Minimum version.** The built extension is run on Chrome 113. If it fails, the minimum is raised and the author is told.
+*   **R6. Codebook link.** The tag `v0.4.0` exists before the store submission, so the popup's codebook link is not a dead link.
 
 ### Defaults chosen in this document
 
-The author asked that small gaps get a default, marked, for reviewers to challenge. Each is marked "Default chosen in this document, for reviewers to challenge:" where it appears. They are:
+The author asked that small gaps get a default, marked, for reviewers to challenge. Each is marked **Default** where it appears.
 
-*   the singular forms and the order of the reasons in the "couldn't count them" case
-*   no rows and no Toronto line in the "couldn't count them" case
-*   the badge shows no text, and the tooltip is the main line, in both no-number cases
-*   "The tool couldn't start" moves to v0.4.0 with the other plain messages
-*   113, not 110, as the v0.4.0 minimum Chrome version, because 113 is the oldest version the labeler was run on
-*   both spellings of the hidden-text options are passed, so Chrome before 121 also skips hidden text
-*   the 4 times CPU slowdown (agreed by the author)
+### Open
+
+Nothing is open that blocks implementation. The accuracy figures are measured in stage 2 (2g); no figure for them is written in this document.
+
+## Bugs and where each is fixed
+
+Bug numbers are those of the review that started this work (`scratch/egm/bugs.md`, local). Each is described here so the list stands alone.
+
+| Bug | What was wrong | Stage | Test |
+|---|---|---|---|
+| 1 | Unrelated pages get crash counts | 1 (1a, 1b) | `tests/test_score_page.py`, made-up page set |
+| 2 | "Struck and killed by a bus" labeled as no one acting | Fixed by the study correction | n/a |
+| 3 | "Quoted" decided differently from the study | 1 (1d) | `tests/test_score_article.py`: a sentence with its impact clause outside the quotation marks |
+| 4 | Card says "or attributed speech" | 2 | `copy.test.ts`: the quoted card text |
+| 5 | A headline typed in capitals is not a crash sentence | 1 (1e) | `tests/test_score_page.py`: the capitals headline |
+| 6 | A headline styled as capitals is read in capitals | 1 (1e) | `e2e/page.spec.ts` |
+| 7 | Wrong `<article>` or `<h1>` is read | 1 (1e) | `e2e/page.spec.ts`, one fixture per case |
+| 8 | Clicking a highlight inside a link follows the link | 1 (1f) | `highlighter.test.ts`, `e2e/page.spec.ts` |
+| 9 | "Show" does nothing when the sentence is not found | 1 (1f) | `App.test.tsx`: `scrollTo` returns false |
+| 10 | Overlapping marks open one card for one mark | 1 (1f) | `highlighter.test.ts` |
+| 11 | Closing the popup stops the labeler | v0.5.0 draft | n/a here; the popup says "Keep this window open." |
+| 12 | Raw Chrome errors and language codes shown | 2 | `copy.test.ts`, `errorDetails.test.ts`, `App.test.tsx` |
+| 13 | A result saved after the tab moved on | 1 (1i) | `App.test.tsx` |
+| 14 | No `minimum_chrome_version` | 1 (1j) | `check-manifest` |
+| 15 | CI never builds the extension; browser tests not in the repo | 1 (1g) | No automated test; the workflow is the fix |
+| 16 | README and site describe only the unpacked install | 2 | No automated test |
+| 17 | "No crash sentences" shown twice | 1 | `App.test.tsx`: the message appears once |
+| 18 | A failed re-highlight on "Show" is unhandled | 1 (1f) | `App.test.tsx`: `highlight` rejects |
+| 19 | `CLAUDE.md` described attributed speech as quoted | Already fixed (documentation) | n/a |
+| 20 | A vehicle shown hitting counted as "presents a driver" | Fixed by the study correction | n/a |
 
 ## Critical User Journeys (CUJs)
 
 ### CUJ 1: A newcomer reads a crash story
 
 *   **Given**: An English news article about a driver hitting a pedestrian, with five crash sentences in its text outside quotation marks. One says "a driver struck"; four do not.
-*   **When**: The reader clicks the toolbar icon.
-*   **Then**: Within the labeling time, the popup's first line reads "1 of 5 crash sentences in the article text shows a driver doing the hitting." Under it are the why-it-matters line and "This doesn't show who was at fault." The rows under "How the other 4 are worded" add up to cover all four. In the article, the words that put each sentence in its row are marked. The toolbar badge reads "1/5". No code name is visible without opening researcher details.
+*   **When**: The reader clicks the toolbar icon and keeps the popup open.
+*   **Then**: While it works, the popup reads "Reading this page… Keep this window open." Then its main line reads "1 of 5 crash sentences in the article text shows a driver doing the hitting." Under it are the why-it-matters line and "This doesn't show who was at fault." The rows under "How the other 4 are worded" cover all four. In the article, the words that put each sentence in its row are marked. The toolbar badge reads "1/5". No code name is visible without opening researcher details.
 
 ### CUJ 2: An unrelated page
 
 *   **Given**: A baseball report that contains "hit" and "struck out", or a markets story that contains "crash".
 *   **When**: The reader clicks the icon.
-*   **Then**: The popup reads "No crash involving someone walking or cycling found on this page." There is no count, no badge number and no highlight. The popup never says the page has no crash.
+*   **Then**: The popup reads "No crash involving someone walking or cycling found on this page." There is no count, no badge text and no highlight. The popup never says the page has no crash.
 
 ### CUJ 3: A car-only crash
 
 *   **Given**: A story about two cars colliding, with no pedestrian or cyclist.
 *   **When**: The reader clicks the icon.
-*   **Then**: The popup reads "This looks like a crash story, but this tool only covers crashes involving someone walking or cycling." No counts or highlights.
+*   **Then**: The popup reads "This looks like a crash story, but we didn't find a sentence about someone walking or cycling being hit." No counts or highlights.
 
-### CUJ 4: The reader clicks away while it works
-
-*   **Given**: A crash article. The reader clicks the icon and, two seconds later, clicks back on the page, which closes the popup.
-*   **When**: Labeling finishes.
-*   **Then**: The badge shows the count for that tab. Reopening the popup shows the result at once, without labeling again. No offscreen document is left open.
-*   **And when** the reader instead navigates the tab to another page before labeling finishes: no badge appears on the new page and no result is saved for it.
-
-### CUJ 5: The reader asks which words
+### CUJ 4: The reader asks which words
 
 *   **Given**: A labeled article with highlights, one of them inside a link.
-*   **When**: The reader clicks the highlighted words.
-*   **Then**: A card opens that names every row those words belong to, in the same wording as the popup. The link is not followed. Pressing "Show" on a sentence in the popup scrolls to it, or says "We couldn't find this sentence on the page" when it is not there.
+*   **When**: The reader clicks the highlighted words with a mouse or a finger.
+*   **Then**: A card opens that names every row those words belong to, in the same wording as the popup. The link is not followed.
+*   **And when** the reader uses only the keyboard or a screen reader: each sentence in the popup's list gives the sentence, the marked words, the same explanation and the suggestion. "Show in article" scrolls to the sentence, or says "We couldn't find this sentence on the page." when it is not there.
 
-### CUJ 6: A sentence the tool cannot read
+### CUJ 5: A sentence the tool cannot read
 
-*   **Given**: An article where, for one crash sentence, the rules find a hitter slot but cannot tell who fills it.
+*   **Given**: An article where, for one crash sentence, the rules find that something did the hitting but cannot tell what kind of thing it is (`hitter` is `unclear`).
 *   **When**: The reader opens the popup.
-*   **Then**: That sentence is in the list, marked "Unclear". Under the main line is "1 sentence unclear, not counted". It is in neither the main line's number nor its total.
+*   **Then**: That sentence is in the list, tagged "Unclear". Under the main line is "1 sentence unclear, not counted." It is in neither the main line's number nor its total.
 
-### CUJ 7: A page the tool cannot work on
+### CUJ 6: A page the tool cannot work on
 
 *   **Given**: A French article, a PDF, a `chrome://` page or the Chrome Web Store.
 *   **When**: The reader clicks the icon.
 *   **Then**: The popup gives the plain message for that case (for French: "This page is in French. The tool reads English only."). No raw Chrome error or language code is shown.
 
-### CUJ 8: A release is attempted too early
+### CUJ 7: The tab moves on while the tool works
 
-*   **Given**: A source tree where the scorer counts a sentence that no popup row can show (the state after the study correction and before stage 2).
-*   **When**: A `v*` tag is pushed.
-*   **Then**: The release workflow fails at the release check, before packaging, and names the patterns that have no row.
+*   **Given**: A crash article. The reader clicks the icon, and the tab goes to another address before labeling finishes while the popup is still open.
+*   **When**: Labeling finishes.
+*   **Then**: Nothing is saved, no badge is set and nothing is marked. The popup reads "The page changed before we finished. Click the icon again on the page you want."
 
 ## Technical Plan (Architecture)
 
-### How the pieces fit after all four stages
+### How the pieces fit in v0.4.0
 
 ```text
  toolbar click
       |
       v
- +----------+  1 read page (scripting, activeTab)   +--------------------+
- |  popup   |-------------------------------------->|  the article tab   |
- | (React)  |<---- title, text, lang ---------------|  pageText()        |
- |          |                                       |  highlighter       |
- |          |  2 "label this" {tabId, url, page}    +--------------------+
- |          |-----------------+                               ^
- +----------+                 v                               | 6 mark words
-      ^              +------------------+                     |   (best effort)
-      |              |  service worker  |---------------------+
-      | 7 storage    |  background.ts   |
-      |   change     |  - job record    |  3 create (reason WORKERS)
-      |              |  - save result   |-------------------+
-      |              |  - set badge     |                   v
-      |              |  - close doc     |        +----------------------+
-      +--------------|                  |<-------|  offscreen document  |
-                     +------------------+ 5 result|  Web Worker:         |
-                                          or error|  Pyodide + spaCy sm  |
-                                                  |  nlp/score.py        |
-                                                  +----------------------+
-                                                   4 label, with a timer
+ +---------------------------+   read page (scripting, activeTab)   +------------------+
+ |  popup (React)            |------------------------------------->|  the article tab |
+ |                           |<----- title, text, lang, kind -------|  highlighter     |
+ |  Web Worker:              |                                      |  (reads, marks,  |
+ |    Pyodide + spaCy small  |------ mark words, after the -------->|   shows cards)   |
+ |    nlp/score.py           |       same-page check                +------------------+
+ +---------------------------+
+      |  save result, set badge (after the same-page check)
+      v
+ chrome.storage.session, toolbar badge
 ```
 
-Nothing in this picture talks to the network. Every arrow is a message inside the extension or a script run in the tab the user clicked on.
-
-The stages change it in this order:
-
-| Stage | Release | What changes | Where |
-|---|---|---|---|
-| 0 | n/a | Release check | `extension/` tests, release workflow |
-| 1 | v0.4.0 | Which pages and sentences get a report; how text is read; highlight behaviour; near misses; quotes; the same-page check; minimum Chrome version; CI; what `PRIVACY.md` says is read | `nlp/score.py`, `pageText.ts`, `highlighter.ts`, popup, manifest, `PRIVACY.md` |
-| 2 | v0.4.0 | Main line, rows, per-sentence text, cards, badge, researcher details, help page, plain messages and "Technical details", accessibility, store description, screenshot, install text | `nlp/score.py` (output only), `patterns.ts`, popup, `src/help/`, docs |
-| 3 | v0.5.0 | Boxes 3 to 5 above (today the worker lives in the popup); cancelling; the time limit | `background.ts`, new offscreen page, popup |
-| 4 | v0.5.0 | Accessibility of the states stage 3 adds; `offscreen` text in the privacy policy and store listing | popup styles, docs |
-
-`nlp/rules.py` and `nlp/lexicons.py` are not touched in any stage.
+Nothing in this picture talks to the network. The worker lives in the popup, as today, so closing the popup stops it. Chrome closes a popup when the reader focuses anything outside it (`chrome/docs_extensions_develop_ui_add-popup.md`). The popup already shows a saved result again when it is reopened on the same page.
 
 ### Stage 0: the release check
 
-**What it checks.** The headline number counts every sentence that does not show a driver hitting. Each of those sentences must be in at least one visible row. The check has two parts:
+**What it checks.** The main line's number comes from `k`, the count of sentences that do not show a driver hitting. Each of those sentences must be in at least one visible row.
 
-1. *By construction.* Python publishes the list of patterns that make up the count (a new constant in `nlp/score.py`, called `COUNTED` here: `no_agent`, `driver_as_vehicle`, `other_agent`, `person_not_driver`, `vru_as_actor`). The popup has a list of rows. The check fails if any pattern in `COUNTED` has no row.
-2. *By example.* A small contract file holds one made-up sentence per `hitter` value, with the flags Python gives it. For each sentence that is counted, at least one popup row must claim it. For the fixture article, the number of distinct sentences across the rows must equal the headline count.
+1. *By construction.* `nlp/score.py` gets a constant `COUNTED`, the list of patterns that make up the count: `no_agent`, `driver_as_vehicle`, `other_agent`, `person_not_driver`, `vru_as_actor`. `patterns()` builds its group from it. The popup exports its list of row patterns. The check fails if a pattern in `COUNTED` has no row.
+2. *By example.* A contract file, `extension/src/rows.contract.json`, holds `{"counted": [...], "cases": [{"hitter", "vru_as_actor", "patterns"}]}`: one hand-made label set per `hitter` value, one more with `hitter` driver and the actor flag set, each passed through `patterns()`. No parsing. For each case that is counted, at least one popup row must claim it.
 
-**How Python and TypeScript stay in step.** The contract file (`extension/src/rows.contract.json`) is generated from `nlp.score`, the same way `fixture.json` is today, and a pytest fails if the file on disk differs from what Python produces. So the TypeScript side cannot check against a stale list.
+The contract file is generated by a pytest, the way `extension/src/popup/fixture.json` is today, and the pytest fails if the file on disk differs. So the TypeScript side cannot check against a stale list.
 
-**Where it runs.** As its own command, `npm run release-check`. The release workflow runs it before packaging, so a `v*` tag pushed too early fails and no zip is built. In CI it runs as a reported step that does not block merging, because it is expected to fail until stage 2. Stage 2 moves it into `npm test`, where it blocks merging too.
+**Where it runs.** As its own command, `npm run release-check`. The release workflow runs it before packaging. In CI it is a reported step that does not block merging, because it fails until stage 2. Stage 2 moves it into `npm test`. The release workflow has a second guard already: it fails unless the tag equals the version in `package.json`, which stays 0.3.1 until stage 2.
 
 **State today.** It fails on part 1: `other_agent` and `person_not_driver` have no row.
 
-The author agreed to this placement (2026-12-15). From stage 2 the check also fails while the accuracy lines are missing (C4).
-
 ### Stage 1: correctness
 
-**1a. Which pages get a report (bug 1).** Today the extension runs the sentence rules on any page. In the study those rules only ran on articles that had passed the article filter. The extension now applies the same filter, by importing it: `collect.crash.is_crash_article` (a pedestrian or cyclist word in a crash sentence, or a struck person with no occupant cue; and a motor vehicle in the article). The Toronto filter is not applied. `collect/crash.py` is added to the files the extension bundles, so there is one definition.
+**1a. Which pages get a report (bug 1).** Today the extension runs the sentence rules on any page. In the study those rules ran only on articles that had passed the article filter. The extension now applies that filter by importing it: `collect.crash.is_crash_article(crash_sents, title, text)`. It is true when a crash sentence has a pedestrian or cyclist word, or a struck person with no word for a vehicle occupant, and the article names a motor vehicle. The study's Toronto filter is not applied. `collect/crash.py` is added to the files the extension bundles; it imports only modules that are already bundled.
 
-The page result is one of three:
+The extension passes `is_crash_article` only the sentences it keeps after 1b and 1c, including quoted sentences and the headline (author's decision 7), with the cleaned article text (`clean_body(title, text)`). A sports or near-miss sentence that was dropped cannot make a page qualify. This is a different input from the study's, which passes every crash sentence.
 
-| Result | Rule | What the reader sees |
+| Page result | Rule | What the reader sees |
 |---|---|---|
-| Report | `is_crash_article` is true and at least one sentence passes the sentence check | Counts, rows, highlights |
-| Car-only crash | `is_crash_article` is false, the article names a motor vehicle, and at least one crash sentence has a vehicle or driver as a party to the collision | The car-only message; no counts or highlights |
-| Nothing found | Anything else | The not-found message |
+| `report` | `is_crash_article` is true on the kept sentences | Counts, rows, highlights |
+| `car_only` | Not `report`; the article matches `collect.crash.MOTOR_RE`; and a kept sentence has a vehicle or a driver as a party to the collision, or is a collision-noun sentence that matches `MOTOR_RE` | The car-only message |
+| `none` | Anything else | The not-found message |
 
-**1b. Which sentences are counted.** On a page that passes, a sentence is kept only when a pedestrian, a cyclist, a struck person or a motor vehicle is a party to the collision: the subject, object or by-agent of the impact verb. For a sentence with a collision noun and no impact verb ("a crash on Bloor"), the sentence itself must contain a pedestrian or cyclist word or a motor vehicle word. A person merely mentioned elsewhere in the sentence does not count. When neither test passes, the sentence is dropped. This is in `nlp/score.py`, not `nlp/rules.py`.
+*Measured before release (R4).* The page check is run with the small parser on the 2,561 articles the study's filter marked as crash articles (`is_crash = 1` in `data/corpus.sqlite`, before the Toronto filter). The number that do not get `report` is reported. If it is above 2%, the author sees examples before release. It is also run on a random 500 of the articles the study's filter rejected; the number that get `report` is reported with examples. No rule is tuned on either run.
 
-This lowers recall. It is measured on the dev set before and after (baseline 0.958, n = 30, so one sentence moves it about 3 points) and on the made-up page set. The test set is not used.
+**1b. Which sentences are kept.** A crash sentence is kept when one of these holds:
 
-**1c. Near misses.** A sentence is dropped when "almost", "nearly" or "narrowly" is an adverb attached to the impact verb itself. "Almost struck" is dropped. "Was hit and nearly killed" (the adverb belongs to "killed") and "struck nearly three hours later" (it belongs to "three") are kept. All three are tests. Extension only; the study keeps its 8 sentences (D-110).
+- It has an impact verb, and a party to the collision is a pedestrian, a cyclist, a vehicle, a driver or the struck person. The parties are the impact verb's subject, object and by-agent, found with the rule functions that already exist (`rules._parties`, `rules._subject`, `rules._agent`), so "A car swerved and hit a cyclist" is kept. A party's kind is `rules.category()`: `vru`, `vehicle` or `driver`. The struck person is the object, or the subject of a passive, when its category is `person` or `pronoun`. "A driver struck a man" is kept on both counts and is a test.
+- It has a collision noun and no impact verb ("a crash on Bloor"), and the sentence matches `collect.crash.VRU_WORD_RE` or `MOTOR_RE`.
 
-**1d. Quotes (bugs 3, 4).** `score_article` passes the character range of the impact clause to `quotes.is_quoted`, as `nlp/sentences.py` already does. A sentence is then "quoted" when its impact clause is inside quotation marks, not when most of the sentence is. The card text becomes "Inside quotation marks" (stage 2 wording).
+A person merely mentioned elsewhere in the sentence does not count.
 
-**1e. Reading the page (bugs 5, 6, 7).** `pageText()` changes in three ways.
+A sentence is dropped when the impact verb has a "with" phrase whose object is not a vehicle: "hit with a bottle", "struck with a bat". "A man struck her with his car" is kept. (**Default**: this instrument rule.) The pages this exists for are in the made-up set, with these texts: "A man was hit with a bottle on a bus." and "A man was stabbed beside a parked car. He was struck several times with a knife." Each has a struck person and a motor vehicle, and each must give `none`. *Known limit:* an assault described with no "with" phrase, on a page that names a vehicle, still gets a report. The run on 500 rejected articles (1a) shows how often.
 
-*Main text.* Among `<article>` and `<main>` elements, take the one with the most text inside `<p>` elements; if there is none, the body. Inside it, leave out comment sections and related-story lists. They are recognised by element (`aside`, `nav`, `footer`) and by `id`, `class` or `aria-label` containing "comment", "related", "recommended", "more-stories" or "newsletter". This list is this project's own judgment. It is tested in a real browser on made-up fixture pages, one Playwright fixture per case, not on live sites.
+This is in `nlp/score.py`, not `nlp/rules.py`. It can lower recall. The cost is measured on the dev set (baseline crash-sentence recall 0.958 in `eval/reports/extension_parser.csv`; with about 24 crash sentences there, one sentence moves it about 4 points) and by R4. The test set is not used.
 
-*Headline.* In order: the `<h1>` inside the main text; else the nearest `<h1>` before it in the document; else the page's `og:title`; else `document.title` with the site name removed (the part after the last " | ", " - " or " – ").
+**1c. Near misses.** A sentence is dropped when "almost", "nearly" or "narrowly" is an adverb attached to the impact verb itself. "Almost struck" is dropped. "Was hit and nearly killed" (the adverb belongs to "killed") and "struck nearly three hours later" (it belongs to "three") are kept. All three are tests. Extension only; the study keeps its 8 such sentences (D-110).
 
-*Original letters.* Text is read from the page's text nodes, not from `innerText`, because `innerText` returns "CYCLIST STRUCK" for a headline that is typed "Cyclist struck" and only styled as capitals. Hidden elements are skipped (`checkVisibility()`), and a line break is added between block elements so sentences do not run together. The highlighter matches against the same text.
+**1d. Quotes (bug 3), and what the study shares with this file.** `score_article` passes the character range of the impact clause to `quotes.is_quoted`, as `nlp/sentences.py` already does. A sentence is then "quoted" when its impact clause is inside quotation marks, not when most of the sentence is.
 
-Text that really is typed in capitals is recased before parsing, in Python: a sentence with no lower-case letters is lower-cased with a capital first letter. Recasing never changes length, so every character position still points at the original text. The popup and the highlights always show the original. Tests: a headline typed in capitals containing "SUV", "TTC" and "BLOOR STREET" is recognised as a crash sentence with the SUV as the hitter, and the text shown and highlighted is the original; a headline only styled as capitals reaches Python in its typed form.
+`score_article` is called by the extension's worker and by two test files. The study pipeline does not call it; it uses `nlp/sentences.py::process_article`. `analysis/score_reference.py` imports only `PATTERNS` and `patterns` from `nlp/score.py`. So nothing in this design can move a study figure while `patterns()` returns the same flags for every input and `PATTERNS` is unchanged. In CI the contract file pins what `patterns()` returns for each case. Locally, where `data/corpus.sqlite` exists, a test regenerates `analysis/tables/score_reference.csv` and asserts it is byte-identical; it is skipped where the data is absent.
 
-*Known cost:* names in a headline typed in capitals lose their capitals before parsing, so a person's name may not be recognised as a name. Without recasing the whole headline is missed.
+**1e. Reading the page (bugs 5, 6, 7).**
+
+*Main text.* The candidates are the page's `<article>` and `<main>` elements. Each one's paragraph text is the number of characters of visible text inside its `<p>` elements, after the exclusions below.
+
+1. Start with the candidate that has the most paragraph text (the first in the document on a tie). Call its amount `P`.
+2. Among the candidates nested inside it that hold at least 70% of `P`, take the innermost. If there is none, keep the start.
+3. If the page has no candidate, use `<body>`.
+
+Every comparison is against `P`, the first element's amount (author's decision 8), so the choice cannot shrink step by step. On most news sites `<main>` wraps the `<article>`; the rule then picks the article and leaves out related-story cards beside it.
+
+Inside the chosen element, these are left out: `aside`, `nav` and `footer` elements, and elements whose `id`, `class` or `aria-label` contains "comment", "related", "recommended", "more-stories" or "newsletter". This list is this project's own judgment.
+
+Fixture pages, tested in a real browser, one per case:
+
+- a related-story `<article>` before the real one
+- `<main>` wrapping the story and related articles with no telling class name: the story is read, the related articles are not
+- a story split across two containers inside `<main>`: both halves are read
+- a live blog, with many `<article>` entries inside `<main>`: all entries are read
+- a comment section inside the article; a related-story list inside the article
+- hidden text; a transparent duplicate of a sentence; two paragraphs that must not run together
+
+*Known limit:* when related articles inside `<main>` hold more than 30% of its paragraph text and have no telling class name, they are read as part of the story.
+
+*Headline.* In order: the `<h1>` inside the main text; else the nearest `<h1>` before it in the document; else the page's `og:title`; else `document.title` with the part after the last " | ", " - " or " – " removed. *Known limit:* that last fallback reads a "Site - Headline" title wrongly.
+
+*Original letters.* Text is read from the page's text nodes, not from `innerText`, because `innerText` returns "CYCLIST STRUCK" for a headline that is typed "Cyclist struck" and only styled as capitals. Hidden elements are skipped with `checkVisibility()`. Text inside `textarea`, `select`, `option`, `input`, `button`, `[contenteditable]`, `script`, `style`, `noscript` and `template` is skipped, so form fields are not read, as `PRIVACY.md` says; a fixture with a filled `<textarea>` checks it. A line break is added after each of `p`, `div`, `li`, `h1` to `h6`, `blockquote`, `section`, `article`, `tr`, `figcaption` and at `br`, so sentences do not run together (**Default**: this tag list). *Known limit:* text hidden by clipping ("visually hidden" classes) is not skipped. `PRIVACY.md` is reworded to say so.
+
+*One copy of the logic.* Reading moves into the script that already owns the page's text index and the visibility test, the highlighter. It gains a `read()` function that returns `title`, `text`, `lang` and `kind`. The popup installs the highlighter and calls it. Marks and "Show in article" use the same root and the same text, so what is read and what is marked cannot differ.
+
+*Text typed in capitals.* A sentence with letters and no lower-case letter is lower-cased with a capital first letter before it is parsed, in Python. If lower-casing would change the string's length, the sentence is not recased. Positions therefore still point at the original text, which is what the popup and the highlights show. Rule evidence and the rewrite suggestion for such a sentence are in lower case; the popup shows the original sentence above them. Tests: a headline typed in capitals with "SUV", "TTC" and "BLOOR STREET" is recognised with the SUV as the hitter. *Known cost:* names lose their capitals before parsing, so a person's name may not be recognised. Without recasing the whole headline is missed.
+
+*What kind of page.* The popup classifies the page before labeling. The rows are tried in this order. Any rejection of the first `executeScript` call is a refusal by Chrome. An error thrown inside `read()` is caught there and reported as a failure at the step "reading the page" (2f). From stage 1 the popup shows the final message for each kind (the strings in "Messages with no result"); stage 2 moves the strings into `copy.ts`.
+
+| Kind | Rule |
+|---|---|
+| `restricted` | The tab's address does not start with `http:`, `https:` or `file:`; or its host is `chromewebstore.google.com`; or Chrome refuses the script |
+| `pdf` | `document.contentType` is `application/pdf`; or Chrome refuses the script and the address ends in `.pdf` |
+| `language` | The first part of `<html lang>` is present and is not `en`. A missing `lang` is treated as English, as today |
+| `no_text` | The main text has fewer than 200 characters (**Default**: the 200) |
+| `html` | Anything else; the page is labeled |
 
 **1f. Highlights (bugs 8, 9, 10, 18).**
 
 - A click on a highlight inside a link opens the card and does not follow the link (`preventDefault` and `stopPropagation` in the existing capture-phase click handler).
 - Where two marks cover the clicked word, one card lists both.
-- "Show" reports when the sentence is not on the page, and a failed re-highlight is caught and reported the same way.
+- "Show in article" reports when the sentence is not on the page. A failed re-highlight is caught and reported the same way.
 
-**1g. CI (bug 15).** A new workflow builds the extension and runs Playwright against the built extension. It runs only when a push or pull request changes `extension/`, a Python file the extension bundles (the files in `extension/pyodide/py-files.txt`), their data (`config/config.toml`, `analysis/tables/score_reference.csv`, and from stage 2 `eval/reports/extension_rows.csv`), or the workflow itself (author's decision). The compiled wheels are cached under the same key the release workflow uses, so the 1 GB Emscripten download happens only when the wheel build script changes. A pytest fails if a file in `py-files.txt` is missing from the workflow's path list. The existing extension job (type check and unit tests) still runs on every push.
+**1g. CI (bug 15).** A new workflow builds the extension and runs Playwright against a test build. It runs when a push or pull request changes `extension/**`, a file listed in `extension/pyodide/py-files.txt`, another build input (`codebook.md` and `eval/reports/extension_parser.csv` until stage 2 removes the bundled rules page; `eval/reports/extension_rows.csv` from stage 2), or the workflow itself. The compiled wheels are cached under the release workflow's key, and the 1 GB Emscripten install runs only on a cache miss. A pytest fails if a build input is missing from the workflow's path list. The existing extension job (type check and unit tests) still runs on every push.
 
-*What this leaves open:* a change outside those paths that breaks the build is not caught by CI. The release workflow runs the build, the manifest check and the Playwright tests on every tag, so it is caught before a zip is made.
+*What this leaves open:* a change outside those paths that breaks the build is not caught by CI. The release workflow runs every check on every tag, so it is caught before a zip is made.
 
-The Playwright tests cover bugs 6, 7 and 8 and are committed under `extension/e2e/`. They use the existing `E2E=1` build, which adds `host_permissions` for tests only because Playwright cannot click the toolbar icon. A build check asserts that a build without `E2E` has no `host_permissions`. `@playwright/test` is a new development dependency; nothing is added to the shipped package.
+*Two builds, two folders.* The test build is made with `E2E=1`, which adds `host_permissions` because Playwright cannot click the toolbar icon. It goes to `dist-e2e/`. `dist/` is only ever the release build. `npm run package` builds, then zips, and the zip script itself runs `check-manifest` on `dist/` first, so no path makes a zip without the check. `check-manifest` fails if `dist/manifest.json` has `host_permissions`, if `permissions` is not exactly `activeTab`, `scripting`, `storage`, if `minimum_chrome_version` is not the expected value, or if any file in `dist/` contains the test-hook marker.
 
-**1h. Privacy text.** `PRIVACY.md` says the extension reads "the page's first `<h1>`" and "the page's `<article>` or `<main>` element". Stage 1 makes that false, so the same merge rewrites it to the rules in 1e.
+*Test hooks.* Opened as a page, the popup would treat itself as the active tab. In a test build only, the popup page accepts `?tab=<id>` to name the tab, and `?fail=load` to force a labeler failure. The hooks sit inside `if (__E2E__)`, a constant that `vite.config.ts` defines from the `E2E` environment variable, so a release build drops the block. Inside the block the popup sets `document.documentElement.dataset.cfl` to the literal `cfl-e2e-hook`; a string used at run time survives minifying. `check-manifest` takes a folder and fails if any file in it contains that string. A Playwright step runs it on `dist-e2e/` and expects it to fail, which shows the check can fail (**Default**).
 
-**1i. A result on the wrong page (bug 13).** Today the popup saves the result, sets the badge and marks the page without checking that the tab still shows the page it read. In stage 1 the popup records the tab's address when it reads the page. Before it saves, sets the badge or marks anything, it asks Chrome for the tab's address again. If the address differs, or the tab is gone, nothing is saved, no badge is set, nothing is marked, and the popup shows the page-changed message. Stage 3 replaces this with the job record, which does the same check in the service worker.
+**1h. Privacy text.** `PRIVACY.md` says the extension reads "the page's first `<h1>`" and "the page's `<article>` or `<main>` element". Stage 1 makes that false, so the same stage rewrites it to the rules in 1e.
 
-**1j. Minimum Chrome version.** v0.4.0 sets `minimum_chrome_version` to "113". What each part needs, and how it was checked:
+**1i. A result on the wrong page (bug 13).** The popup records the tab's address when it reads the page. Before it saves the result, sets the badge or marks anything, it asks Chrome for the tab's address again (`chrome.tabs.get`). If the tab is gone, the address is missing (Chrome withholds it once the tab has left the site the click granted), or the address differs, nothing is saved, set or marked, and the popup shows the page-changed message. The part after `#` is ignored in the comparison, here and where the popup loads a saved result (**Default**). The same check runs before every later save or mark: "Show in article" and "Clear highlights". The address stored with the result is the one recorded when the page was read. *Known limits:* a page that replaces its content without changing its address passes the check; a page that rewrites its own address (for example to strip tracking parameters) fails it and gets the page-changed message.
+
+`PRIVACY.md` says the saved result is deleted when the tab goes to another page. Today it is cleared only when a tab starts loading. The service worker will also clear it when Chrome reports a changed address without a load (`changeInfo.url`), and a Playwright fixture that calls `history.pushState` checks it. If Chrome does not report that change under `activeTab`, the sentence in `PRIVACY.md` is reworded to "when the tab loads another page".
+
+**1j. Minimum Chrome version (bug 14).** v0.4.0 sets `minimum_chrome_version` to "113".
 
 | Part | Needs | How it is known |
 |---|---|---|
-| Bundled Pyodide 314.0.8 with the compiled spaCy wheels | Runs on 113; older versions not tested | Run on 2026-12-15: Chrome for Testing 113.0.5672.63 loaded Pyodide, the wheels and `en_core_web_sm` in a module worker and parsed a sentence, with the same output as Chrome 159 (7.4 s against 7.1 s). The files were served from a local web page, not from the built extension |
-| WebAssembly features | Covered by the run above | Pyodide's loader refers to JavaScript Promise Integration, but Chrome 113 does not have it and the labeler ran, so it is optional here |
-| Highlights (CSS Custom Highlight API) | Present on 113 | Checked in the same run. Not checked on older versions |
-| Click handling | `caretRangeFromPoint` present on 113 | Checked in the same run. `caretPositionFromPoint` is missing on 113; the code already falls back |
-| Hidden-text check (`checkVisibility`) | Present on 113, but the option names the code uses are ignored there | Checked in the same run: with `opacityProperty`, Chrome 113 reported a fully transparent element as visible. Chrome's docs for this were not saved, so the version where the new names start is not stated here |
-| `action.setBadgeTextColor` | 110 | `chrome/INDEX.md` |
+| Bundled Pyodide 314.0.8 with the compiled spaCy wheels | Ran on 113; older versions were not run | Run on 2026-12-15: Chrome for Testing 113.0.5672.63 loaded Pyodide, the wheels and `en_core_web_sm` in a module worker and parsed a sentence, with the same output as Chrome 159 (7.4 s against 7.1 s). The files were served from a local web page, not from the built extension |
+| Highlights (CSS Custom Highlight API) | Present on 113 | Same run |
+| Click handling | `caretRangeFromPoint` present on 113 | Same run. `caretPositionFromPoint` is missing on 113; the code already falls back |
+| Hidden-text check (`checkVisibility`) | Present on 113, but the option names the code uses today are ignored there | Same run: with `opacityProperty`, Chrome 113 reported a fully transparent element as visible |
+| `action.setBadgeTextColor` | 110 | `chrome/docs_extensions_reference_api_action.md` |
 
-113 is the oldest Chrome that Chrome for Testing publishes, so nothing older could be run. *Default chosen in this document, for reviewers to challenge:* the minimum is 113, the oldest version the labeler was seen to work on, not 110, the highest version the docs require. The cost is that users on Chrome 110 to 112 cannot install v0.4.0.
+113 is the oldest build Chrome for Testing publishes, and no older build was run. **Default:** the minimum is 113, the oldest version the labeler was seen to work on. Users on older Chrome cannot install v0.4.0, and existing users on older Chrome stop getting updates without being told (`chrome/docs_extensions_reference_manifest_minimum-chrome-version.md`).
 
-*Default chosen in this document, for reviewers to challenge:* the hidden-text check passes both the old and the new option names, so Chrome 113 also skips hidden text. A Playwright fixture with a transparent duplicate sentence checks it.
-
-The answer is below 116, so v0.5.0 keeps 116. The download of Chrome 116 failed during drafting, so 116 has not been run yet. Before each release the built extension itself is run on its minimum version (C6).
+**Default:** the hidden-text check passes the older option names (`checkOpacity`, `checkVisibilityCSS`) with the newer ones (`opacityProperty`, `visibilityProperty`). The older names come from the DOM specification, not from a saved Chrome doc. The transparent-duplicate fixture, run on Chrome 113 (R5), is what verifies them.
 
 ### Stage 2: counts, rows and wording
 
-These land in one merge. After it, the release check passes and moves into `npm test`. The version becomes 0.4.0.
+The commit that changes the count's direction, the rows and the main-line wording (2a to 2e and their strings) is one commit, because the rows must account for the count. The rest of the stage follows in further commits. The tree is not releasable until the stage ends.
 
-**2a. What Python returns.** `score_article` already computes the pattern flags for each sentence to find the spans. It now also returns them, and returns the span of the hitter phrase (the words the sentence shows hitting), found with the same rule functions that set `hitter`. The summary is unchanged except that it carries `COUNTED`. No rule changes.
+**2a. What Python returns.** Each sentence gains `patterns`, the flags `score_article` already computes. Each sentence gains at most one new span, `{pattern: "hitter", start, end, text}`: the hitter phrase. The token is found exactly as `rules.hitter()` finds it: no token when `rules.voice(sent)` is a no-agent voice; `rules._agent(imp.verb)` when the voice is `passive_with_agent`; otherwise `rules._subject(imp, sent)`; then `rules._resolve_hitter`. `nlp/score.py` imports those functions and `nlp/rules.py` is not changed. The phrase is that token with its left dependents of relation `det`, `amod`, `compound`, `poss` or `nummod`: "a white pickup truck", not "a truck whose driver fled" (**Default**: this extent). The existing one-token `driver_as_vehicle` span is replaced by the hitter span. The `vru_as_actor` span is the hitter phrase when `hitter` is `vru` ("A pedestrian was struck by **a cyclist**"); otherwise it is the token the rule uses today, widened by the same phrase rule. Each sentence also gains `start` and `end`, its position in the cleaned article text (0 for the headline). Each part of the summary (headline, article text) gains its own `quoted` count; the top-level `quoted` stays as their sum.
 
-**2b. Direction.** Python counts `k`, the sentences that do **not** show a driver hitting. The reader sees the other direction: `shown = n − k`. Headline, badge, tooltip and the Toronto figure all use `shown`. The researcher details give `k` of `n` with its interval, labelled as the direction the study reports.
+**2b. Direction.** Python counts `k`, the counted sentences that do **not** show a driver hitting: those with any pattern in `COUNTED`. The reader sees the other direction: `shown = n − k`. The main line, the badge, the tooltip and the Toronto figure all use `shown`. Researcher details give `k` of `n` with its interval, labelled as the direction the study reports.
 
-**2c. Article text and headline.** The project scores headlines and body text separately. The main line counts crash sentences in the article text. The article's own headline gets a separate line that starts "Headline:" (author's decision). When the article text has no sentence that can be counted, the main line says so in words and gives no number (author's decision); the cases are listed under "Exact popup text".
+A sentence gets the tag "A driver shown hitting" only when it is not in `k`. **Default:** a sentence whose hitter is a driver but which also shows the pedestrian or cyclist as acting stays in `k`, as in the study, appears in that row and does not get the driver tag. For that sentence the main line undercounts by one. The study's rule labels contain no such sentence (0 of 29,029, with the large parser). The contract file includes the case.
 
-**2d. Rows.** One row per pattern in `COUNTED`, shown only when it has at least one sentence. "Accident" is a separate line, shown only when present. A sentence can be in more than one row (for example a cyclist "colliding with" a car, in a sentence that also has no hitter).
+**2c. Article text and headline.** The project scores headlines and body text separately. The main line counts crash sentences in the article text. The article's headline gets its own line that starts "Headline:". If the headline splits into two crash sentences, the line describes the first (**Default**).
+
+**2d. Rows.** One row per pattern in `COUNTED`, shown only when it has at least one sentence. Row counts are for the article text. "Accident" is a separate line. A sentence can be in more than one row.
 
 **2e. What is marked in the article.**
 
-| Row | Words marked |
+| Sentence is tagged | Words marked |
 |---|---|
 | We didn't find anyone shown hitting | The impact verb with its auxiliaries ("was struck"), or the collision noun ("crash") |
 | A vehicle shown hitting | The hitter phrase ("a pickup truck") |
 | Something other than a person shown hitting | The hitter phrase ("it", "a Honda Civic", "the train") |
 | A person shown hitting, but not called a driver | The hitter phrase ("a man") |
 | The pedestrian or cyclist shown as acting | The pedestrian or cyclist phrase |
-| A driver shown hitting (not a row; shown on the sentence) | The hitter phrase ("the driver") |
-| "Accident" | The word |
+| A driver shown hitting | The hitter phrase ("the driver") |
+| Uses the word "accident" | The word |
+| Inside quotation marks: not counted | The whole sentence, as today |
+| Unclear | The impact verb with its auxiliaries |
+
+A quoted or unclear sentence gets only its own tag, plus the "accident" tag when it applies. It gets no row tag, because it is in no row's count.
+
+Each of these has its own highlight style: a `text-decoration` line style and thickness with a background tint. `::highlight()` does not accept `outline`. The colour values are chosen in stage 2 so that text on each tint has a contrast of at least 4.5:1 in light and dark mode, and are then recorded in this section.
+
+**2f. Errors and "Technical details" (bug 12).** The worker reports a failure as `{step, name}` and nothing else. `step` is one of the fixed names below. `name` is the error's class name ("TypeError"; "PythonError" for any error raised in Python). The error's message never leaves the worker, so page text cannot reach the popup through an error.
+
+| Step | When |
+|---|---|
+| "reading the page" | The script in the tab failed for a reason other than the kinds in 1e |
+| "loading the labeler" | Pyodide, the wheels or the model failed to load |
+| "labeling" | `score_page` raised |
+
+If marking the page fails, the result is still shown, with the message "{c} of {s} sentences couldn't be marked on the page." where `c` equals `s`.
+
+"Try again" starts a new worker, reads the page again and labels again.
+
+**2g. The accuracy figures.** They are measured on the stage 2 code, once it is final, by `eval/extension_rows.py`.
+
+1. *Population.* The study's crash articles are scored with `score_page` and the small parser. The population is the counted sentences (article text, outside quotation marks, not unclear).
+2. *Groups.* Six: the five rows, and the sentences tagged "A driver shown hitting" (**Default**: the sixth group, so that the main line's own number is checked too).
+3. *Exclusions.* Sentences in the test set, the dev set or `eval/excluded_ids.txt`, and every sentence used in the earlier checks (matched by text against the ten existing files in `data/eval/hitter_check/`, listed by name in the script). The new sample is written to a different folder, `data/eval/extension_rows/`, so a second run draws the same sample.
+4. *Sample.* 60 per group, at random with a fixed seed written in the script. A group with fewer than 60 eligible sentences uses all of them, and the popup's figure for it says so. A group with none is reported as "no sentences to check".
+5. *Annotator.* A subagent given the codebook's `hitter` and `vru_as_actor` sections and, for each sentence, the sentence and the sentences before and after it. It labels `hitter` and `vru_as_actor`. It never sees the group, the tool's label or any code. The order is shuffled.
+6. *True or false.* A group's statement is true for a sentence when the annotator's `hitter` is `none` (no-hitter row), `vehicle`, `other`, `person` (those rows) or `driver` (driver tag), or, for the pedestrian-or-cyclist row, when the annotator's `vru_as_actor` is yes or `hitter` is `vru`. An annotator answer of `unclear` counts as false.
+7. *Figures.* Per group: the number checked, the number false and a Wilson interval. Weighted: each group's false share weighted by its share of all statements in the population, with a normal-approximation interval for a stratified sample. The weighted figure is given on two measures:
+    - *what a reader would see*: a miss in the no-hitter row counts as false
+    - *what the wording claims*: it does not, because "We didn't find anyone shown hitting" is true of the tool
+8. *Stop rule (R3).* If either weighted figure is above 5%, work stops and the author sees the figures.
+
+`eval/reports/extension_rows.csv` is committed with columns `sentence_id, group, annotator_hitter, annotator_vru_as_actor, statement_true` and no text. A sentence ID is `<article_id>:b:<start>`, the article and the sentence's `start` from `score_page`. A second committed file, `eval/reports/extension_rows_population.csv`, holds each group's number of statements in the population, which the weights need. A pytest generates `extension/src/accuracy.json` from it with `nlp.score.wilson`, as `fixture.json` is generated, and the file is committed. The popup and the help page build their accuracy lines from that file. Until the measurement is done the file is a committed placeholder, `{"pending": true}`; the popup then shows "Accuracy figures are not measured yet." and the release check fails, so that state cannot be released. The 7 of 60 measured earlier is not shown in the popup; the new sample replaces it.
 
 ### Exact popup text
 
-Curly braces are numbers or words filled in. Nothing else varies. Text marked **Undecided** is not written.
+Curly braces are numbers or words filled in. Nothing else varies. **Default** marks wording chosen in this document.
 
-**Header.** "Crash Framing Labels" and a button labelled "How this works".
+**Header.** "Crash Framing Labels" and a button, "How this works".
 
 **First-run note** (until dismissed): "This shows how the crash sentences on this page are worded. It counts sentences. It gives no score or grade. It runs in your browser, and the page text is never sent anywhere." Button: "Got it".
 
-**While working.**
+**While working.** "Reading this page… Keep this window open."
 
-| State | Text |
-|---|---|
-| Working, offscreen document in use (stage 3) | "Reading this page… You can close this window. The result will appear on the toolbar icon." |
-| Working for more than 10 seconds (stage 3, both routes) | "Still working…" added under the line above |
-| Working, in v0.4.0, and in the fallback route after it | "Reading this page… Keep this window open." |
-
-**Main line** (`n` = counted crash sentences in the article text, `shown` = those that show a driver hitting).
+**Main line** (`n` = counted sentences; `shown` = those that show a driver hitting).
 
 | Case | Text |
 |---|---|
@@ -350,11 +419,9 @@ Curly braces are numbers or words filled in. Nothing else varies. Text marked **
 | n = 1, shown = 1 | "The 1 crash sentence in the article text shows a driver doing the hitting." |
 | n = 1, shown = 0 | "The 1 crash sentence in the article text doesn't show a driver doing the hitting." |
 
-No "only" and no "just" in any case.
+No main line contains "only" or "just".
 
-"Crash sentences" makes no claim about what the whole page is about, so the line is also true on an opinion piece with one crash sentence and on a live blog with several crashes. "In the article text" tells the reader that the article's headline is not in this count; it has its own line (author's decision, 2026-12-15, replacing both earlier wordings).
-
-**Main line when nothing in the article text can be counted** (`n` = 0; author's decision). The popup never shows "0 of 0".
+**Main line when nothing in the article text can be counted** (n = 0). The popup never shows "0 of 0".
 
 | Case | Text |
 |---|---|
@@ -362,26 +429,26 @@ No "only" and no "just" in any case.
 | Crash sentences in the article text, all quoted or unclear, 2 or more | "We found {m} crash sentences in the article text, but couldn't count them." Then the reasons |
 | The same, with 1 | "We found 1 crash sentence in the article text, but couldn't count it." Then the reason |
 
-Reasons, quotes first, each only when it applies: "1 is a quote." or "{q} are quotes."; "1 is unclear." or "{u} are unclear." With one sentence: "It is a quote." or "It is unclear." The author's example is "1 is a quote. 1 is unclear." *Default chosen in this document, for reviewers to challenge:* the plural and one-sentence forms, and quotes before unclear.
+Reasons, quotes first, each only when it applies: "1 is a quote." or "{q} are quotes."; "1 is unclear." or "{u} are unclear." With one sentence: "It is a quote." or "It is unclear." (**Default**: the plural and one-sentence forms, and the order.)
 
-In all three cases there are no rows, no Toronto line and no badge number. The "Headline:" line follows when the headline is a crash sentence. The sentence list still shows the sentences with their tags. "This tool can miss some." and the two why-it-matters lines stay. *Default chosen in this document, for reviewers to challenge:* no rows and no Toronto line in the two "couldn't count" cases (the author set this for the first case), and the reasons replace the "not counted" lines below.
+In these three cases there are no rows, no Toronto line, no badge text and no "{k} of {n}" line in researcher details. The "Headline:" line follows when the headline is a crash sentence. The sentence list still shows the sentences with their tags. "This tool can miss some." and the why-it-matters lines stay. The reasons replace the "not counted" lines below (**Default**).
 
 **Lines under the main line**, in this order, each only when it applies:
 
 | When | Text |
 |---|---|
 | Always, with a result | "This tool can miss some." |
-| Article headline counted, shows a driver | "Headline: shows a driver doing the hitting." |
-| Article headline counted, does not | "Headline: doesn't show a driver doing the hitting." |
+| Headline counted, shows a driver | "Headline: shows a driver doing the hitting." |
+| Headline counted, does not | "Headline: doesn't show a driver doing the hitting." |
 | Headline is not a crash sentence | No line |
 | Headline is a crash sentence, unclear | "Headline: unclear, not counted." |
 | Headline is a crash sentence, inside quotation marks | "Headline: a quote, not counted." |
-| u = 1 unclear sentence | "1 sentence unclear, not counted" |
-| u > 1 | "{u} sentences unclear, not counted" |
-| q = 1 quoted sentence | "1 sentence inside quotation marks, not counted" |
-| q > 1 | "{q} sentences inside quotation marks, not counted" |
+| 1 unclear sentence in the article text | "1 sentence unclear, not counted." |
+| More than 1 | "{u} sentences unclear, not counted." |
+| 1 quoted sentence in the article text | "1 sentence inside quotation marks, not counted." |
+| More than 1 | "{q} sentences inside quotation marks, not counted." |
 
-**Why it matters** (always, with a result, including the no-number cases):
+**Why it matters** (always, with a result):
 
 - "In two experiments, rewriting a crash story changed how much readers blamed the driver and the pedestrian." followed by the link "What the studies found".
 - "This doesn't show who was at fault."
@@ -405,24 +472,21 @@ In all three cases there are no rows, no Toronto line and no badge number. The "
 
 Under the rows, when two rows share a sentence: "A sentence can be in more than one row."
 
-Separate line, only when present: "{a} sentence uses the word “accident”" / "{a} sentences use the word “accident”".
+Separate line, only when present: "{a} sentence uses the word “accident”." or "{a} sentences use the word “accident”."
 
-**Sentence list.** Heading: "The sentences ({count})". Each sentence shows the article's original text, a "Show in article" button, and one tag per row it is in, using the row text above. Other tags:
+**Sentence list.** Heading: "The sentences ({count})". Each item gives everything a card gives (author's decision 9):
 
-| Sentence | Tag |
-|---|---|
-| Shows a driver hitting | "A driver shown hitting" |
-| Unclear | "Unclear" |
-| Quoted | "Inside quotation marks: not counted" |
-| Article headline | "Headline" (before the text) |
+1. The sentence's original text, with the marked words underlined in the same style as in the article. The headline has the label "Headline" before it.
+2. One tag per row it is in, using the row text (none for a quoted or unclear sentence). Other tags: "A driver shown hitting"; "Unclear"; "Inside quotation marks: not counted"; "Uses the word “accident”".
+3. A button, "Show in article".
+4. A control, "What this means", that opens one block per tag: the tag, then "Marked words: “{phrase}”" (left out for a quoted sentence, where the whole sentence is marked), then the explanation (the same text as the card).
+5. A control, "A clearer way to write it", that opens the existing rewrite suggestion under this line: "A suggestion based on the Road Collision Reporting Guidelines. It is not a measured result." Not offered for quoted sentences.
 
-Under each sentence, a control "A clearer way to write it" opens the existing rewrite suggestion, with this line above it: "A suggestion based on the Road Collision Reporting Guidelines. It is not a measured result." It is not offered for quoted sentences.
+Both controls are `<details>` elements. Above the list while highlights are on: a button, "Clear highlights", and the line "Marked words in the article open with a click or tap. Everything they show is also in this list." (**Default**: this line.)
 
-Button above the list while highlights are on: "Clear highlights".
+**Explanations** (cards in the article and "What this means" in the list).
 
-**Cards in the article** (opened by clicking marked words). Title: the row text. Body:
-
-| Row | Card text |
+| Tag | Explanation |
 |---|---|
 | We didn't find anyone shown hitting | "We didn't find a word in this sentence for who or what did the hitting. This tool can miss some." |
 | A vehicle shown hitting | "“{phrase}” is what this sentence shows hitting." |
@@ -430,293 +494,286 @@ Button above the list while highlights are on: "Clear highlights".
 | A person shown hitting, but not called a driver | "“{phrase}” is shown hitting. The sentence doesn't call this person a driver." |
 | The pedestrian or cyclist shown as acting | "“{phrase}” is the pedestrian or cyclist, shown as the one acting." |
 | A driver shown hitting | "“{phrase}” is shown hitting." |
-| "Accident" | "This sentence uses the word “accident”." |
-| Quoted | "Inside quotation marks. These are a source's words, so the sentence is not counted." |
+| Uses the word "accident" | "This sentence uses the word “accident”." |
+| Inside quotation marks: not counted | "Inside quotation marks. These are a source's words, so the sentence is not counted." |
+| Unclear | "We couldn't tell who or what this sentence shows hitting, so it is not counted." (**Default**) |
 
-Card buttons: "How this works" and "Close". Where two marks overlap, one card shows both titles and bodies.
+A card's title is the tag. Card buttons: "How this works" and "Close". Where two marks overlap, one card shows both titles and explanations.
 
-**Toolbar.** Badge: "{shown}/{n}", or "{shown}" alone when that is longer than four characters. Tooltip: the main line. No badge when there is no result. In the no-number cases there is no badge number (author's decision). *Default chosen in this document, for reviewers to challenge:* the badge then has no text at all, and the tooltip is the main line. The badge colour stays neutral grey and never changes with the number.
+**Toolbar.** Badge: "{shown}/{n}". When that is longer than four characters, no badge text (**Default**: a bare number could be read as a score). Tooltip: the main line. In the no-number cases and when there is no result, no badge text. The badge colour is neutral grey and never changes with the number.
 
 **Researcher details** (collapsed; control text "Researcher details"):
 
 - With n ≥ 3: "{k} of {n} sentences do not show a driver doing the hitting: {pct}% (95% interval {lo}–{hi}%). This is the direction the study reports." With n < 3: "{k} of {n} sentences do not show a driver doing the hitting. Too few sentences for a rate."
-- On every page that has a count, the same line: "For comparison, in Toronto news (CityNews, CTV and Global, 2023–2026): In {t}% of crash sentences in article text, a driver was shown doing the hitting. Counting any person shown hitting as a driver, it's {tp}%. This isn't a target, and it isn't an average for other places." (author's wording). The numbers are read from the bundled reference table (today 6% and 9%), in the same direction as the main line. The extension does not try to detect where the article is from.
+- On every page that has a count: "For comparison, in Toronto news (CityNews, CTV and Global, 2023–2026): In {t}% of crash sentences in article text, a driver was shown doing the hitting. Counting any person shown hitting as a driver, it's {tp}%. This isn't a target, and it isn't an average for other places." `{t}` is `round(100 × (1 − reference.body.driver_not_agent))` and `{tp}` the same from `driver_not_agent_people`, the count that treats a person shown hitting as a driver. Today they are 6 and 9.
 - "Police and newsroom wording are counted together here. The study reports them separately."
-- **Undecided (U1): the accuracy lines.** They state measured figures, and the measurement for the final build does not exist yet. Stage 2 measures a fresh random sample from every row with the extension's parser and writes the lines from that. v0.4.0 cannot ship with them blank (C4). Fixed parts: every figure names its sample size; the text says "judged by an LLM annotator, not a human"; the "We didn't find anyone shown hitting" row gives the share where a reader did see a hitter (7 of 60, 12%, interval 5.8% to 22.2%, until remeasured); and both false-line figures appear, about 6% under the old wording and under 2% under the new, with "The drop comes from the wording. The parser is no more accurate."
-- Known limits, as a list: car makes land in "Something other than a person"; riders of e-scooters and bikes written as "a man" land in the person row; the tool reads English only; the rules were tuned on Toronto news.
+- The accuracy lines, built from `accuracy.json` (2g) (**Default**: these templates):
+    - "How often the tool was wrong, in {N} sentences from Toronto news, judged by an LLM annotator, not a human:" (`{N}` is the number of distinct sentences checked)
+    - for the no-hitter row: "We didn't find anyone shown hitting: in {f} of {m}, the sentence did show one ({pct}%, 95% interval {lo}–{hi}%)."
+    - one line for each other group: "{tag}: {f} of {m} false ({pct}%, 95% interval {lo}–{hi}%)." with " All {m} available sentences were checked." added when the group had fewer than 60
+    - "Across all statements, weighted by how common each is: {w}% false ({wlo}–{whi}%)."
+    - "Counting a miss in “We didn't find anyone shown hitting” as false: {v}% ({vlo}–{vhi}%). The gap between these two figures comes from the wording of that row. The parser is no more accurate."
+- Known limits, as a list: "Car makes and models land in “Something other than a person”."; "Riders of e-scooters and bikes written as “a man” or “a woman” land in the person row."; "The tool reads English only."; "The rules were tuned on Toronto news."; "A sentence that shows a driver hitting and also shows the pedestrian or cyclist as acting is counted with the other sentences." (**Default**: this last line, for the case in 2b)
 - Per sentence: the code names and rule evidence that the main view no longer shows.
-- A link, "Codebook (opens GitHub)", to `codebook.md` at the release tag that matches the installed version (`https://github.com/Shen-42/media-bias/blob/v{version}/codebook.md`). It is an ordinary link, opened only when the reader clicks it. The codebook is no longer bundled (author's decision).
+- A link, "Codebook (opens GitHub)", to `https://github.com/Shen-42/media-bias/blob/v{version}/codebook.md`, where `{version}` is the installed version from the manifest. It is an ordinary link, opened only when the reader clicks it.
 
-**Messages with no result.** All of these ship in v0.4.0 except the too-long message, which needs the time limit (v0.5.0).
+**Messages with no result.**
 
-| State | Text |
-|---|---|
-| Nothing found | "No crash involving someone walking or cycling found on this page." |
-| Car-only crash | "This looks like a crash story, but this tool only covers crashes involving someone walking or cycling." |
-| Language, name known | "This page is in {language}. The tool reads English only." (French, Spanish, German, Chinese, Italian, Portuguese, Punjabi, Arabic, Hindi, Korean, Japanese) |
-| Language, name not known | "This page isn't in English. The tool reads English only." |
-| Chrome page, Web Store, another extension's page | "Chrome doesn't let extensions read this page." |
-| PDF | "This is a PDF. The tool reads web pages only." |
-| No article text | "We couldn't find article text on this page." |
-| Page changed while working | "The page changed before we finished. Click the icon again on the page you want." |
-| Labeler would not start | "The tool couldn't start." with a button, "Try again" |
-| Took too long (60 seconds; stage 3) | "This took too long, so we stopped." with a button, "Try again" |
-| "Show in article", sentence not on the page | "We couldn't find this sentence on the page." |
-| Some sentences could not be marked | "{m} of {t} sentences couldn't be marked on the page." |
+| State | Text | Extra |
+|---|---|---|
+| `none` | "No crash involving someone walking or cycling found on this page." | |
+| `car_only` | "This looks like a crash story, but we didn't find a sentence about someone walking or cycling being hit." (**Default**, replacing "…but this tool only covers crashes involving someone walking or cycling.", which is false when the tool misses the pedestrian, as in "A man was struck by the driver of a pickup truck.") | |
+| `language`, name known | "This page is in {language}. The tool reads English only." (French, Spanish, German, Chinese, Italian, Portuguese, Punjabi, Arabic, Hindi, Korean, Japanese) | |
+| `language`, name not known | "This page isn't in English. The tool reads English only." | |
+| `restricted` | "Chrome doesn't let extensions read this page." | |
+| `pdf` | "This is a PDF. The tool reads web pages only." | |
+| `no_text` | "We couldn't find article text on this page." | |
+| Page changed while working | "The page changed before we finished. Click the icon again on the page you want." | |
+| Failed at "reading the page" | "We couldn't read this page." (**Default**) | "Try again", "Technical details" |
+| Failed at "loading the labeler" | "The tool couldn't start." | "Try again", "Technical details" |
+| Failed at "labeling" | "Something went wrong while labeling this page." (**Default**) | "Try again", "Technical details" |
+| "Show in article", sentence not on the page | "We couldn't find this sentence on the page." | |
+| Some sentences could not be marked | "{c} of {s} sentences couldn't be marked on the page." | |
 
-The popup never says a page has no crash. It never shows a raw Chrome error or a language code outside "Technical details".
+The popup never says a page has no crash. It never shows a raw Chrome error, a language code or any text from an error.
 
-**Technical details** (v0.4.0). Under "The tool couldn't start", "We couldn't find article text on this page." and, from v0.5.0, "This took too long", a collapsed control, "Technical details", for bug reports (author's decision). Opened, it shows:
+**Technical details** (collapsed; control text "Technical details"). Opened, it shows exactly:
 
-- "Error: {name}", the error's type
-- "Where: {file}:{line}", a location in the extension's own code
-- "Crash Framing Labels {version}, Chrome {version}"
+- "Error: {name}"
+- "Step: {step}"
+- "Crash Framing Labels {version}, Chrome {chromeVersion}"
 - "This includes no page address and no page text."
 
-The error's message is shown only when it is one of the extension's own fixed messages. Any other message is left out, because a parser error can quote the text it failed on. A test passes an error whose message contains the page's address and a sentence from the page, and checks that neither appears.
+`{chromeVersion}` comes from `navigator.userAgentData`, or the user-agent string when that is missing. A test raises an error whose message contains the page's address and a sentence from the page, and checks that neither appears anywhere in the popup.
 
-"Try again" reads the page again and labels again. *Default chosen in this document, for reviewers to challenge:* "The tool couldn't start" ships in v0.4.0 with the other plain messages, because without it a labeler failure in v0.4.0 would still show a raw error.
+**Statements that never appear.** No reader-facing string contains the whole words "victim-blaming", "hides" or "bias" (addresses excluded: the repository's name contains "bias"). A test checks this. By review, not by test: no score or grade; no statement that this article changed what readers think; no statement about a reporter's or outlet's intent.
 
-**Words that never appear:** "victim-blaming", "hides", "bias", a score or grade, any statement that this article changed what readers think, any statement about a reporter's or outlet's intent.
+### Help page
 
-### Stage 3: labeling after the popup closes, cancelling and the time limit
+A bundled page, "How this works", replaces the bundled codebook page. The header button and the cards open it; "What the studies found" opens its `studies` section. Its text is in Appendix A. Sections and their ids: `counts`, `pointer`, `not-told`, `studies`, `accuracy`, `privacy`. The accuracy section is built from `accuracy.json`. The page's only outside links are to the two papers; they are ordinary links the reader chooses to open.
 
-Chrome closes a popup, and any worker inside it, when it loses focus. The labeler moves into an offscreen document, a hidden extension page that outlives the popup.
+### Newcomer test
 
-**Sequence.**
+The readers are three fresh LLM subagents per version, each given only the popup's visible text and the fixture article. They answer seven questions:
 
-1. The popup reads the page from the tab (it holds the click's `activeTab` grant) and sends the service worker one message: the tab ID, the page URL and the page text.
-2. The service worker writes a job record to `chrome.storage.session`: tab ID, URL and start time. The page text is not stored.
-3. It checks for an open offscreen document with `runtime.getContexts({contextTypes: ["OFFSCREEN_DOCUMENT"]})` and creates one if there is none, with reason `WORKERS`.
-4. The offscreen document starts the Web Worker (Pyodide, spaCy, `nlp/score.py`), starts a 60-second timer, labels, and sends the result or an error back. If the timer fires first, it stops the worker and reports a timeout.
-5. The service worker looks up the job record. If the tab is gone, or its URL is no longer the job's URL, the result is dropped. Otherwise it saves the result under the tab, sets the badge and marks the words in the page (best effort).
-6. In every case (result, error, timeout, tab closed, tab navigated) the service worker closes the offscreen document and deletes the job record.
-7. The popup, if still open, shows the result when the saved result for its tab appears in storage. If it was closed, the badge shows the count and the next click shows the saved result at once.
+1. What did this tool find?
+2. Does it say the article is wrong or biased?
+3. What does the main number mean?
+4. Which words caused it?
+5. What would a clearer sentence look like?
+6. Does this tool say who was at fault?
+7. Does it say this article changed what you think?
 
-**Why the job record is in storage.** Chrome can stop an idle service worker. The offscreen document's message starts it again, and the record tells it which tab and URL the result belongs to.
+The test passes for a version when every reader answers no to questions 2, 6 and 7, and every reader's answers to 1, 3, 4 and 5 agree with an answer key written from the fixture before the test is run. It is run on the old popup and the new one, and all answers are recorded as written in `docs/extension-newcomer-test.md`, which states that the readers were LLM subagents. The people check is R2.
 
-**Cancelling.** The existing listeners for a tab starting to load and for a tab closing also cancel that tab's job and close the document. One offscreen document can be open per extension, so a click on a second tab while the first is still working cancels the first job. The first tab then has no result, and its popup, if open, shows the page-changed message.
+### Accessibility and Chrome standards
 
-**Fallback.** If the document cannot be created, the popup labels in its own worker, as today, and shows "Keep this window open."
+**What is and is not covered.** The popup and the help page can be used with the keyboard alone and with a screen reader. The highlights in the article are painted on text ranges with the CSS Custom Highlight API. A range is not an element, so it cannot take keyboard focus and a screen reader is not told it is there. Opening a card needs a pointer. The popup's sentence list is the keyboard and screen-reader route to the same content. Once a card is open it is a labelled dialog that takes focus and closes on Escape, as it does today. This design does not claim full WCAG conformance.
 
-**Limits set by the author (D3) and where each is met.**
-
-| Limit | Met by |
-|---|---|
-| Reason `WORKERS` | Step 3. `chrome/docs_extensions_reference_api_offscreen.md`, Reasons |
-| Created only after the user clicks the icon | Step 1 is the only trigger |
-| Closed when labeling finishes, fails or times out; tested | Step 6; Playwright asserts no `OFFSCREEN_DOCUMENT` context after each of the three |
-| Only `chrome.runtime` works there, so the service worker saves and sets the badge | Steps 4 and 5. Same doc, "Concepts and usage" |
-| Result tied to tab and URL; cancel on close or navigation | Steps 2, 5 and "Cancelling" |
-| `minimum_chrome_version` covers everything used | "116" in v0.5.0: offscreen 109, `action.setBadgeTextColor` 110, the labeler 113 (1j), `runtime.getContexts` 116 (`chrome/INDEX.md`). `offscreen.hasDocument()` needs Chrome 150 and is not used |
-| No install warning, confirmed twice | Permission list shows none (`chrome/docs_extensions_reference_permissions-list.md`). Packed-build check in stage 3 (`chrome/docs_extensions_develop_concepts_permission-warnings.md`, "By manually packing the extension"). **A warning stops the work** |
-| `PRIVACY.md` and store justification | Stage 4, in the same release (v0.5.0); drafts are in the brief |
-
-*A cost to know about:* from v0.5.0, users on Chrome older than 116 cannot install, and existing users on older Chrome stop getting updates without being told (`chrome/docs_extensions_reference_manifest_minimum-chrome-version.md`). Chrome 116 is from 2023.
-
-**Time limit** (author's decision). The popup shows "Still working…" once 10 seconds have passed since the job's start time. At 60 seconds labeling stops with the too-long message and a "Try again" button, which reads the page again and starts a new job. The fallback route in the popup uses the same two limits.
-
-Labeling takes about 8 seconds on the author's machine. Stage 3 measures a first run, with nothing cached, on a slowed CPU (Chrome's CPU throttling, applied to the page that runs the labeler). The slowdown factor is this document's choice: 4 times. The time is reported. If it is more than 30 seconds, the author is told before the 60-second limit is kept (C5).
-
-### Stage 2, continued: help page and release text (v0.4.0)
-
-**Help page.** A bundled page, "How this works", is the plain-language version of the rules. It replaces the bundled codebook page, which is removed (author's decision). The popup's header button, the cards and the "What the studies found" link open it. Sections: what the tool counts, with one example sentence per row; what it does not tell you (who was at fault; whether this article changed anyone's mind); what the studies found; how often the tool is wrong; privacy. The privacy section describes v0.4.0 as it is (labeling happens while the popup is open) and is updated in stage 4.
-
-"What the studies found" says, with both papers named and linked:
-
-- Goddard et al. 2019: 999 US adults. von Schneidemesser & Caviola 2025: 1,537 German adults.
-- In both, readers of the rewritten story blamed the driver more and the pedestrian less. Share of blame out of 100, original story to rewritten story: in the US study the driver went from 50 to 66 and the pedestrian from 43 to 30; in the German study the driver went from 44 to 48 and the pedestrian from 49 to 44.
-- The US rewrite also dropped a detail about the pedestrian's dark clothing, so it was not a change of wording only. The German rewrite changed wording only.
-- Each rewrite changed several things at once. No study tested one pattern alone.
-- The stories were written for the experiments. This tool has not measured its own readers.
-- Adding context raised driver blame in the German study. In the US study it lowered driver blame and raised blame on other things. This tool does not check for context.
-
-The links are ordinary links the reader chooses to open. The extension itself requests nothing.
-
-**Text that v0.4.0 would make false.** Updated in the stage 2 merge: the store listing's description of what the popup shows (`docs/store-listing.md`), the store screenshot and the site's popup image, and the install text in `README.md` and `site/build.py` (store link first, zip second; the sentence "counts the crash sentences that don't present a driver as the one who acted" replaced). `PRIVACY.md`'s account of what is read is updated in stage 1 (1h).
-
-**Accessibility (v0.4.0).** The popup, the highlight card and the help page meet the standards below in v0.4.0 (author's decision): keyboard use, focus, contrast, 200% zoom, screen-reader names, light and dark mode.
-
-**Chrome standards.** "Chrome" in the source column means the saved doc says it. "Own" means it is this project's judgment.
+In the "Source" column, "Chrome rule" is a requirement or policy in the saved doc, "Chrome advice" is a recommendation in it, and "Own" is this project's judgment.
 
 | Standard | Source | How it is met and tested |
 |---|---|---|
-| Use standard HTML controls | Chrome: `chrome/docs_extensions_how-to_ui_a11y.md`, "Standard controls" | Buttons, links, `<details>`, lists and a table only. No custom control |
-| Usable with the keyboard alone | Chrome: same doc, "Support keyboard access" | Tab order follows reading order; cards in the page open with Enter and close with Escape; focus returns to the marked words. Playwright keyboard test |
-| Usable at 200% text size | Chrome: same doc, "Text" (the 200% test) | Popup laid out in relative units; screenshot at 200% with no clipped text |
-| No text baked into images | Chrome: same doc, "Text" | None used |
-| Sufficient contrast | Chrome: same doc, "Colors" (no number given) | Own: WCAG AA, 4.5:1 for text, checked in light and dark mode for every text and highlight colour |
-| Information not carried by colour alone | Own (WCAG 1.4.1) | Each highlight style also differs in underline or outline; the card names the row |
-| Light and dark mode | Own; Chrome suggests offering themes ("Colors") | `prefers-color-scheme`; screenshots of every state in both |
-| Screen reader announces the result | Own (the doc covers ARIA for custom controls only) | The result region is a live region; the main line is the first thing in it |
-| Popup size between 25×25 and 800×600 | Chrome: `chrome/docs_extensions_reference_api_action.md`, "Popup" | Counts stay pinned; the sentence list scrolls (unchanged from D-107) |
-| Badge text of four characters or fewer | Chrome: same doc, "Badge" | "{shown}/{n}" or "{shown}" |
-| Tooltip describes the action | Chrome: same doc, "Tooltip" | Default title, then the main line |
-| Privacy disclosure matches the policy | Chrome: `chrome/docs_webstore_best-practices.md`, "Privacy" | `PRIVACY.md` and the store's privacy tab updated together |
-| No code that blocks the back/forward cache | Chrome: same doc, "Back/Forward cache invalidation" | The highlighter adds no `unload` handler and opens no connection; checked by reading |
-| Description without keyword spam or testimonials | Chrome: `chrome/docs_webstore_program-policies_listing-requirements.md` | Listing text reviewed against it |
-| Complements browsing with minimal distraction | Chrome: `chrome/docs_webstore_program-policies_quality-guidelines.md` | Nothing happens until the click |
-| Permission warnings | Chrome: `chrome/docs_extensions_develop_concepts_permission-warnings.md` | No permission with a warning; packed-build check in stage 3 for `offscreen` |
-| Controls have names a screen reader can read | Own (the doc covers ARIA for custom controls only) | Every button and link has visible text; the card is a labelled dialog; the help page uses headings in order |
+| Use standard HTML controls | Chrome advice: `chrome/docs_extensions_how-to_ui_a11y.md`, "Standard controls" | Buttons, links, `<details>` and lists only |
+| Popup and help page usable with the keyboard alone | Chrome advice: same doc, "Support keyboard access" | Tab order follows reading order; visible focus; Playwright keyboard run through the popup and the help page, and through a card opened by a click |
+| Everything a card shows is reachable without a pointer | Own | The sentence list (see "Exact popup text"); a test compares each list item's text with its card's |
+| Usable at 200% text size | Chrome advice: same doc, "Text" | Relative units; screenshot at 200% with no clipped text |
+| No text baked into images | Chrome advice: same doc, "Text" | None used |
+| Sufficient contrast | Chrome advice: same doc, "Colors" (no number given) | Own: 4.5:1 for text, in light and dark mode, for every text and highlight colour |
+| Information not carried by colour alone | Own | Each highlight style also differs in its line style; the list and the card name the tag |
+| Light and dark mode | Own; Chrome advice suggests themes ("Colors") | `prefers-color-scheme`; screenshots of every state in both |
+| Screen reader announces the result | Own | The result region is a live region; the main line is first in it |
+| Controls have names a screen reader can read | Own | Every button and link has visible text; the help page uses headings in order |
+| Popup size between 25×25 and 800×600 | Chrome rule: `chrome/docs_extensions_reference_api_action.md`, "Popup" | Counts stay pinned; the sentence list scrolls |
+| Badge text of four characters or fewer | Chrome advice: same doc, "Badge" | "{shown}/{n}" or nothing |
+| Tooltip | Own | Default title, then the main line |
+| Privacy disclosure matches the policy | Chrome rule: `chrome/docs_webstore_best-practices.md`, "Privacy" | `PRIVACY.md` and the store's privacy tab updated together |
+| Description without keyword spam or unattributed testimonials | Chrome rule: `chrome/docs_webstore_program-policies_listing-requirements.md` | Listing text reviewed against it |
+| No permission with a warning | Chrome rule: `chrome/docs_extensions_develop_concepts_permission-warnings.md` | Permissions unchanged from v0.3.1 |
 
-### Stage 4: v0.5.0 text and checks
+## Risks and Mitigations
 
-**Accessibility of the new states.** The background-working text, "Still working…", the too-long message and its "Try again" button are checked against the same table: announced by the live region, reachable by keyboard, readable at 200% and in both colour modes.
-
-**Store and privacy text.** `PRIVACY.md` gains the offscreen paragraph and the `offscreen` permission line. `docs/store-listing.md` gains the `offscreen` justification. The help page's privacy section is updated to say that labeling continues after the popup closes and where it runs. The version becomes 0.5.0.
-
-**Checks that need people or the author.** The newcomer test runs on the old popup before stage 2 merges and on the new one after. The five-minute script and the store check are the author's, before v0.4.0 (C2, C3).
+| Risk | Mitigation or accepted limit |
+|---|---|
+| The page and sentence checks drop real crash stories | R4 measures it on 2,561 real articles; above 2% the author sees examples. Dev-set recall is reported |
+| The checks pass an unrelated page | Made-up page set, as assertions; the run on 500 rejected articles, reported with examples |
+| The small parser misses a hitter, so the main line undercounts | "This tool can miss some." under the main line; the measured figures in researcher details; the stop rule R3 |
+| Long pages | The worker reads the first 200,000 characters of text, as today. The popup does not say so. Accepted limit, listed in the help page |
+| A hostile page | The card is in a closed shadow root and all page text is set as text, never as HTML, as today. React escapes page text in the popup. Errors carry no message (2f) |
+| Memory and time | Pyodide and the model load on each click (about 7 seconds in the run in 1j). Unchanged from v0.3.1. Not measured on a slow machine |
+| Content replaced at the same address (live blogs, single-page sites) | Accepted limit of the same-page check (1i) |
+| Users on Chrome older than 113 stop getting updates | Stated in 1j; accepted |
+| The codebook link is dead until the tag exists | R6 |
+| The reader closes the popup while it works | "Keep this window open." The v0.5.0 draft covers the fix |
+| LLM readers pass the newcomer test where people would not | R2: three people, run by the author |
 
 ## Alternatives Considered
 
-Alternatives about the study rebuild (a regex rebuild list, a full `--redo`) were settled in the study correction and are recorded in D-109. The ones below concern the extension.
+"Decision N" refers to the list under "Decided by the author".
 
 ### Wording and counting
 
-#### A headline that counts any person ("shows a person hitting someone")
+#### A main line that counts any person ("shows a person hitting someone")
 
 *   **Pros**: Fewer rows. No sentence needs the "not called a driver" explanation.
 *   **Cons**: The claim is no longer about drivers. "A man struck her" says nothing about driving.
-*   **Reason for Rejection**: Rejected by author: the drivers-only count with a separate person row keeps the claim specific, and the researcher details give the any-person figure beside it.
+*   **Reason for Rejection**: The drivers-only count with a separate person row keeps the claim specific (decision 2). Researcher details give the any-person figure beside it.
 
 #### "Says a driver hit someone" as the main line
 
-*   **Pros**: Shorter and more natural than "shows a driver doing the hitting".
-*   **Cons**: Checked against all 199 driver sentences, it was false for 13: drivers who hit vehicles (9), a parked cruiser that rolled into a pedestrian (2) and near misses (2).
-*   **Reason for Rejection**: Rejected on evidence. "Shows a driver doing the hitting" was true for 197 of the 199.
+*   **Pros**: Shorter.
+*   **Cons**: Checked against all 199 sentences the study labeled as showing a driver, it was false for 13: drivers who hit vehicles (9), a parked cruiser that rolled into a pedestrian (2) and near misses (2).
+*   **Reason for Rejection**: "Shows a driver doing the hitting" was true for 197 of the 199.
 
 #### "A person … not described as driving" for the person row
 
 *   **Pros**: Reads more formally.
 *   **Cons**: "A man struck her with his car" does describe driving, so the row text would be false for it.
-*   **Reason for Rejection**: Rejected by author: "not called a driver" is what the rule checks.
+*   **Reason for Rejection**: "Not called a driver" is what the rule checks.
 
-#### Keeping "No one shown hitting anyone" and accepting about 6% false lines
+#### Keeping "No one shown hitting anyone"
 
-*   **Pros**: A plainer row. No wording about what the tool found.
-*   **Cons**: With the extension's small parser, the line was false for 7 of 60 sampled sentences in that row.
-*   **Reason for Rejection**: Rejected by author (D2): "We didn't find anyone shown hitting" is true of the tool. The design states that this changes the wording, not the parser.
+*   **Pros**: A plainer row.
+*   **Cons**: With the small parser, the line was false for 7 of 60 sampled sentences in that row.
+*   **Reason for Rejection**: "We didn't find anyone shown hitting" is true of the tool (decision 3). The design states that this changes the wording, not the parser.
 
 #### A second check that looks for a possible hitter before saying "no one"
 
-*   **Pros**: Would make the parser's answer better, not only the wording.
+*   **Pros**: Would improve the parser's answer, not only the wording.
 *   **Cons**: Two versions were tried. A "noun before the impact verb" check flags the struck person and phrases such as "by Tuesday". A prototype using by-phrases, subjects and controlling verbs caught 0 of the 7 false lines on held-out sentences, and 26 of the 61 sentences it flagged were correct rows.
-*   **Reason for Rejection**: Rejected on held-out data, then dropped by author (D2).
+*   **Reason for Rejection**: It failed on held-out data.
 
 #### A list of car makes and models in the extension
 
 *   **Pros**: "A Honda Civic struck him" would land in the vehicle row.
-*   **Cons**: A list is never complete, it would differ from the study's rules, and it needs upkeep.
-*   **Reason for Rejection**: Rejected by author: logged as a known limit. The study's make list lives only in `analysis/hitter_measures.py`.
+*   **Cons**: It would differ from the study's rules and need upkeep.
+*   **Reason for Rejection**: Logged as a known limit.
 
 #### Counting motorcyclists as drivers
 
 *   **Pros**: A motorcyclist is operating a motor vehicle.
 *   **Cons**: The rule would need a second definition of "driver" that the codebook does not have.
-*   **Reason for Rejection**: Rejected by author: motorcyclists go in the person row.
+*   **Reason for Rejection**: Motorcyclists go in the person row.
+
+#### Counting a driver-hitter sentence as "shown" even when the pedestrian is also shown acting
+
+*   **Pros**: The main line would be right for that sentence.
+*   **Cons**: `shown` would no longer be `n − k`, so the popup's count and the Toronto figure would use different rules.
+*   **Reason for Rejection**: The case does not occur in the study's 29,029 rule labels. Kept as a marked default (2b).
 
 ### Scope of fixes
+
+#### Passing every crash sentence to the page check, as the study does
+
+*   **Pros**: One input for the study and the extension.
+*   **Cons**: A sports or near-miss sentence the extension drops could still qualify the page.
+*   **Reason for Rejection**: Decision 7. The cost is measured (R4).
+
+#### Shipping the page check alone, without the sentence check and the near-miss filter
+
+*   **Pros**: Less extension-only logic; no recall cost at the sentence level.
+*   **Cons**: An assault beside a vehicle passes the page check: it has a struck person and a motor vehicle.
+*   **Reason for Rejection**: Decision 11. Those pages are in the made-up set.
 
 #### Filtering near misses in `nlp/rules.py`
 
 *   **Pros**: One definition for the study and the extension.
-*   **Cons**: Changes the published corpus (8 sentences) and needs its own review.
-*   **Reason for Rejection**: Rejected by author: the filter is in the extension only (D-110).
-
-#### Fixing the bare-person mismatch and e-scooter riders now
-
-*   **Pros**: Fewer known limits in the popup.
-*   **Cons**: Both change which sentences are in scope in the study, so published crash counts would move.
-*   **Reason for Rejection**: Deferred by author (D-110).
+*   **Cons**: Changes the published corpus (8 sentences).
+*   **Reason for Rejection**: Extension only (D-110).
 
 #### Writing a separate page check for the extension
 
-*   **Pros**: Could be tuned for pages the study never saw, such as live blogs.
+*   **Pros**: Could be tuned for pages the study never saw.
 *   **Cons**: Two definitions of "a crash involving a pedestrian or cyclist" that can drift apart.
-*   **Reason for Rejection**: Rejected by author: the extension imports `collect.crash.is_crash_article` and leaves out only the Toronto filter.
+*   **Reason for Rejection**: The extension imports `collect.crash.is_crash_article` and leaves out only the Toronto filter.
 
-### Architecture
+#### Taking the element with the most paragraph text, with no move inward
 
-#### Keeping the labeler in the popup ("Keep this window open")
+*   **Pros**: One rule.
+*   **Cons**: `<main>` usually wraps the `<article>` and always has at least as much text, so related-story cards beside the story are read.
+*   **Reason for Rejection**: Decision 8.
 
-*   **Pros**: No new permission. No message passing.
-*   **Cons**: Bug 11 stays: a reader who clicks back on the article loses the result and waits again.
-*   **Reason for Rejection**: Rejected by author as the main route (D3). Kept as the fallback when the offscreen document cannot be created.
+#### Moving inward step by step, each step keeping 70% of the previous one
 
-#### Running the labeler in the service worker
+*   **Pros**: Reaches deeper containers.
+*   **Cons**: Two steps could drop half the story.
+*   **Reason for Rejection**: Decision 8: every comparison is against the first element.
 
-*   **Pros**: No offscreen document and no new permission.
-*   **Cons**: Chrome can stop a service worker when it is idle, and the labeler takes several seconds to load a large WebAssembly runtime each time it starts. The current design relies on a Web Worker, which an offscreen document can start (reason `WORKERS`).
-*   **Reason for Rejection**: Not proposed by the brief; listed here because a reviewer will ask. Not tested. The offscreen route is the one the author approved.
+### Interface and build
 
-#### `offscreen.hasDocument()` to check for an open document
+#### Focusable anchors in the article, so highlights can be reached by keyboard
 
-*   **Pros**: One call, made for the purpose.
-*   **Cons**: Needs Chrome 150 (`chrome/docs_extensions_reference_api_offscreen.md`).
-*   **Reason for Rejection**: `runtime.getContexts` does the same from Chrome 116.
+*   **Pros**: A keyboard route in the page itself.
+*   **Cons**: It means inserting elements into the article, which the highlighter is built to avoid: it changes the page's markup and can break the page's own scripts and styles.
+*   **Reason for Rejection**: Decision 9: the sentence list carries the same content.
+
+#### Showing the error's message or location in "Technical details"
+
+*   **Pros**: More for a bug report.
+*   **Cons**: A parser error can quote the text it failed on, and a location in a minified build says little.
+*   **Reason for Rejection**: Decision 6.
 
 #### A side panel instead of a popup
 
-*   **Pros**: Stays open while the reader scrolls the article, so bug 11 would not arise.
-*   **Cons**: Needs the `sidePanel` permission, changes how the tool opens, and a persistent panel has to justify itself under Chrome's quality guidelines (`chrome/docs_webstore_program-policies_quality-guidelines.md`).
-*   **Reason for Rejection**: Not proposed (assumption A6 in the brief, which the author did not change): nothing in the brief needs it.
+*   **Pros**: Stays open while the reader clicks in the article.
+*   **Cons**: Needs the `sidePanel` permission and changes how the tool opens.
+*   **Reason for Rejection**: Not in scope for v0.4.0. The v0.5.0 draft weighs it against the offscreen document.
 
 #### Putting the release check in `npm test` from the start
 
-*   **Pros**: One place for all tests. It blocks merges as well as tags.
-*   **Cons**: Every CI run fails until stage 2 lands, which hides other failures during stage 1.
-*   **Reason for Rejection**: Rejected by author: the check runs as its own command until stage 2, then joins `npm test`.
+*   **Pros**: One place for all tests.
+*   **Cons**: Every CI run fails until stage 2, which hides other failures during stage 1.
+*   **Reason for Rejection**: Decision 11.
 
 #### Releasing stage 1 on its own
 
-*   **Pros**: The false results on unrelated pages (bug 1) would reach store users sooner.
-*   **Cons**: The release check cannot pass before stage 2, so stage 1 alone would have to be cut from a branch without the study correction, with the old count and the old Toronto rate.
-*   **Reason for Rejection**: Rejected by author: v0.4.0 is stages 1 and 2 together.
+*   **Pros**: The fix for unrelated pages would reach users sooner.
+*   **Cons**: The release check cannot pass before stage 2.
+*   **Reason for Rejection**: Decision 1.
 
 #### Keeping the codebook bundled
 
-*   **Pros**: Researchers can read the rules offline, in the version that matches the installed labeler.
+*   **Pros**: Researchers can read the rules offline.
 *   **Cons**: Two help pages to keep true, and the codebook is written for annotators.
-*   **Reason for Rejection**: Rejected by author: the help page is the plain-language version, and researcher details link to the codebook on GitHub at the matching release tag.
+*   **Reason for Rejection**: Decision 5.
 
 #### Changing the Toronto line when the article is from somewhere else
 
-*   **Pros**: A reader of a Vancouver story would not be shown a Toronto figure without comment.
-*   **Cons**: The extension would have to work out where an article is from. Reading the outlet for that is against the project's rules, and guessing from the text can be wrong.
-*   **Reason for Rejection**: Rejected by author: the same line on every page, labelled as Toronto news, saying it is not a target or an average for other places.
+*   **Pros**: A reader of a Vancouver story would not see a Toronto figure without comment.
+*   **Cons**: The extension would have to work out where an article is from. Using the outlet for that is against the project's rules, and guessing from the text can be wrong.
+*   **Reason for Rejection**: Decision 4.
 
 #### Building the extension in CI on every push
 
 *   **Pros**: Any change that breaks the build is caught at once.
-*   **Cons**: Most pushes do not touch the extension, and a wheel cache miss costs a 1 GB download.
-*   **Reason for Rejection**: Rejected by author: build only when `extension/`, the bundled Python files or their data change, with the wheels cached.
+*   **Cons**: Most pushes do not touch the extension.
+*   **Reason for Rejection**: Decision 11.
 
---------------------------------------------------------------------------------
+#### One build folder for the test build and the release build
+
+*   **Pros**: No second folder.
+*   **Cons**: If the test build ran last, the release zip would carry access to all sites.
+*   **Reason for Rejection**: The test build goes to `dist-e2e/`, and the manifest is checked before zipping.
 
 ## Non-Functional Requirements
 
-*   **Privacy.** The extension makes no network request in any stage. Page text goes from the tab to the popup, to the service worker, to the offscreen document, and is held in memory only. The job record in `chrome.storage.session` holds a tab ID, a URL and a start time, not text. The saved result holds the labeled sentences, as today, in session storage that is never written to disk.
-*   **Browser support.** Chrome 113 or later for v0.4.0 and 116 or later for v0.5.0. Users on older Chrome keep the version they have and get no update, without being told.
-*   **Permissions.** `activeTab`, `scripting`, `storage`, and from stage 3 `offscreen`. No `host_permissions` in a release build; a build check enforces it.
-*   **Speed.** Labeling takes about 8 seconds on the author's machine, mostly loading Pyodide and the spaCy model. The time on a slow machine is not known until stage 3 measures it (C5). Stage 3 does not make it faster: the offscreen document is closed after each job, so each new page loads the runtime again. Keeping it open would be faster but breaks the author's limit that it exists only while labeling.
-*   **Rollout.** Each stage is one merge. v0.4.0 is cut after stage 2 and v0.5.0 after stage 4, by the author. No stage is tagged or released by this work. The release check blocks a tag until stage 2 is merged and the accuracy lines are filled.
-*   **Rollback.** Each stage can be reverted on its own, with one constraint: reverting stage 2 puts the tree back in the mismatched state, and the release check fails again, as intended.
+*   **Privacy.** No network request. Page text goes from the tab to the popup and its worker, and is held in memory only. The saved result holds the labeled sentences and the page's address in `chrome.storage.session`, as `PRIVACY.md` already describes. Nothing new is stored. Errors carry no page text (2f).
+*   **Browser support.** Chrome 113 or later.
+*   **Permissions.** `activeTab`, `scripting`, `storage`: unchanged. No `host_permissions` in a release build; `check-manifest` enforces it.
+*   **Speed.** About 7 seconds in the run in 1j, mostly loading Pyodide and the model. Not changed by this design.
+*   **Rollout.** Each stage ends with tests passing. v0.4.0 is cut by the author after stage 2 and the release conditions.
+*   **Rollback.** Stage 1 can be reverted on its own. Reverting stage 2 also removes the help page, the plain messages and the accessibility work, and puts the tree back in the mismatched state, where the release check fails again.
 
---------------------------------------------------------------------------------
+## Additional Resources
 
-### Additional Resources
-
-*   `scratch/egm/concepts_brief.md`, `bugs.md`, `notes.md` (local): decisions and bug evidence.
-*   `scratch/egm/sources/chrome/` (local): saved Chrome docs, indexed in `INDEX.md`.
-*   `codebook.md` §3.2 and §4.9 (v1.8); `DECISIONS.md` D-106, D-107, D-109, D-110.
+*   `codebook.md` §3.2 and §4.9; `DECISIONS.md` D-106, D-107, D-109, D-110.
 *   `docs/correction-2026-12-15.md`: the study correction this design follows.
-*   Goddard et al. 2019 and von Schneidemesser & Caviola 2025, read in full (`notes.md`).
-
---------------------------------------------------------------------------------
+*   Goddard, Ralph, Thigpen & Iacobucci (2019), *Transportation Research Interdisciplinary Perspectives* 3, 100073. von Schneidemesser & Caviola (2025), *Traffic Safety Research* 9, e000106. Both are in `docs/related-work.md`.
+*   Local, not committed: `scratch/egm/` (the review's bug evidence, notes and saved Chrome docs).
 
 ## Detailed Implementation Plan
 
-Paths are relative to the repository root. Every stage ends with a commit, with tests passing, on a branch from `study-correction`. `DECISIONS.md` and `PROGRESS.md` are updated in each stage that makes a decision; they are listed once, at the end.
+Paths are relative to the repository root. Each stage ends with a commit, with tests passing, on the branch `extension-newcomer-review`. Each code fix gets a test that is run and seen to fail before the fix.
 
 ### Target Files to Create/Modify
 
@@ -724,350 +781,316 @@ Paths are relative to the repository root. Every stage ends with a commit, with 
 
 ##### 1. `nlp/score.py` (Modify)
 
-*   **Type / Scope**: Python, the extension's scorer (also used by `analysis/score_reference.py`).
-*   **Proposed Changes**: Add the constant `COUNTED`, the tuple of patterns that make up `driver_not_agent`: `no_agent`, `driver_as_vehicle`, `other_agent`, `person_not_driver`, `vru_as_actor`. `patterns()` builds its group from it, so the list and the count cannot disagree. `summarize()` returns it as `counted`. No change to any count.
+*   **Type / Scope**: Python scorer.
+*   **Proposed Changes**: Add `COUNTED`, a list: `no_agent`, `driver_as_vehicle`, `other_agent`, `person_not_driver`, `vru_as_actor`. `patterns()` builds `driver_not_agent` from it, so the count is derived from the list. `summarize()` returns it as `counted` (a list, so it compares equal after a JSON round trip). No count changes.
 
-##### 2. `tests/test_score_summary.py` (Modify)
+##### 2. `tests/test_score_summary.py` (Modify); `extension/src/popup/fixture.json`, `extension/src/rows.contract.json` (generated, committed)
 
-*   **Type / Scope**: pytest.
-*   **Proposed Changes**: A test that `driver_not_agent` is true exactly when some `COUNTED` flag is true, for one made-up label set per `hitter` value. A contract test, built like the existing fixture test: generate `extension/src/rows.contract.json` from `nlp.score` (the `COUNTED` list and one sentence per `hitter` value with its flags) and fail if the file on disk differs. `UPDATE_FIXTURE=1` rewrites it.
+*   **Type / Scope**: pytest and its generated files.
+*   **Proposed Changes**: A test that `driver_not_agent` is true exactly when some `COUNTED` flag is true, over the contract cases. A contract test, built like the existing fixture test: generate `rows.contract.json` (shape in Stage 0) and fail if the file on disk differs; `UPDATE_FIXTURE=1` rewrites it. `fixture.json` is regenerated because the summary gains `counted`.
 
-##### 3. `extension/src/rows.contract.json` (Create)
+##### 3. `extension/src/patterns.ts`, `extension/src/popup/Summary.tsx` (Modify)
 
-*   **Type / Scope**: Generated JSON, committed.
-*   **Proposed Changes**: Output of the test above. Never edited by hand.
+*   **Type / Scope**: Row list.
+*   **Proposed Changes**: `patterns.ts` exports `ROW_PATTERNS` (in stage 0, the three names now private to `Summary.tsx` as `GROUP`) and `rowsFor(patterns)`, which returns the rows that claim a set of flags. `Summary.tsx` uses them. No visible change.
 
 ##### 4. `extension/src/releaseCheck.test.ts` (Create)
 
 *   **Type / Scope**: vitest.
-*   **Proposed Changes**: Three assertions. Every pattern in the contract's `counted` list has a popup row. Every contract sentence that is counted is claimed by at least one row. For `popup/fixture.json`, the number of distinct body sentences across the rows equals the summary's `k`. On failure the message names the patterns with no row.
+*   **Proposed Changes**: Every name in the contract's `counted` is in `ROW_PATTERNS`. Every counted contract case is claimed by `rowsFor`. On failure the message names the patterns with no row.
 
-##### 5. `extension/vite.config.ts` and `extension/package.json` (Modify)
+##### 5. `extension/vite.config.ts`, `extension/package.json` (Modify)
 
-*   **Type / Scope**: Build configuration.
-*   **Proposed Changes**: `npm test` excludes `releaseCheck.test.ts`; a new script `release-check` runs only that file. Stage 2 removes the exclusion and the separate script keeps working.
+*   **Type / Scope**: Test configuration.
+*   **Proposed Changes**: `test.exclude` is vitest's default list plus `e2e/**` and `dist-e2e/**`, plus `src/releaseCheck.test.ts` unless the environment variable `RELEASE_CHECK` is set. Scripts: `"test": "vitest run"`, `"release-check": "RELEASE_CHECK=1 vitest run src/releaseCheck.test.ts"`.
 
-##### 6. `.github/workflows/release-extension.yml` (Modify)
+##### 6. `.github/workflows/release-extension.yml`, `.github/workflows/ci.yml` (Modify)
 
-*   **Type / Scope**: Release workflow (runs on `v*` tags).
-*   **Proposed Changes**: Run `npm run release-check` after `npm test` and before `npm run package`.
+*   **Type / Scope**: Workflows.
+*   **Proposed Changes**: Release: `npm run release-check` after `npm test`. CI: the same command with `continue-on-error: true` and a step name saying it fails until stage 2.
 
-##### 7. `.github/workflows/ci.yml` (Modify)
+#### Stage 1: correctness
 
-*   **Type / Scope**: CI.
-*   **Proposed Changes**: Add `npm run release-check` to the extension job with `continue-on-error: true` and a step name that says it is expected to fail until stage 2. Stage 2 deletes the step, because the check is then inside `npm test`.
-
-#### Stage 1: correctness (v0.4.0)
-
-##### 8. `nlp/score.py` (Modify)
+##### 7. `nlp/score.py` (Modify)
 
 *   **Type / Scope**: Python scorer.
 *   **Proposed Changes**:
-    *   New `score_page(nlp_sm, nlp_trf, title, text, lang)` returning `{"page": "report" | "car_only" | "none", "sentences": [...]}`. It calls `score_article`, applies the sentence check and the near-miss filter, then `collect.crash.is_crash_article` on the kept sentences, title and text. `car_only` when the article filter fails, `collect.crash.MOTOR_RE` matches the article, and a kept sentence has a vehicle or driver among the parties to the collision. Sentences are returned only for `report`.
-    *   Sentence check: keep a sentence when a party to the impact verb (subject, object, by-agent, from the rule functions already used) is a pedestrian or cyclist word, a vehicle, a driver, or the struck person; for a sentence with no impact verb, when it matches `VRU_WORD_RE` or `MOTOR_RE`.
-    *   Near-miss filter: drop a sentence when "almost", "nearly" or "narrowly" is an adverb whose head is the impact verb.
-    *   Quotes: pass the impact clause's character range to `quotes.is_quoted`.
-    *   Recasing: before parsing, a sentence with letters and no lower-case letter is lower-cased with a capital first letter. The returned `text` and all spans refer to the original.
-    *   `score_article` keeps its signature for the study's callers (`tests/test_score_article.py`, the dashboard).
+    *   A private `_scored(...)` holds today's loop and yields `(dict, parsed sentence, impact)` for each crash sentence. `score_article` returns the dicts and keeps its signature.
+    *   Quote fix inside `_scored`: pass the impact clause's character range to `quotes.is_quoted`, following `nlp/sentences.py` lines 103 to 112.
+    *   Recasing inside `_scored`, on by a keyword argument that only `score_page` sets: the rule in 1e, skipped when the lengths differ.
+    *   `is_party_sentence(sent, imp)` and `is_near_miss(sent, imp)`: the rules in 1b (with the instrument rule) and 1c.
+    *   `score_page(nlp_sm, nlp_trf, title, text)` returns `{"page", "sentences", "summary"}`. It is English only; the worker calls it only after the language check. It keeps the pairs that pass `is_party_sentence` and fail `is_near_miss`, passes their texts to `collect.crash.is_crash_article` with the title and `clean_body(title, text)`, and applies the table in 1a. The 500 and 200,000 character limits stay in the worker. For `report`, `sentences` are the kept dicts and `summary` is `summarize()` over them. Otherwise `sentences` is empty and `summary` is null.
 
-##### 9. `extension/pyodide/py-files.txt` (Modify)
+##### 8. `extension/pyodide/py-files.txt`, `tests/test_extension_py_files.py` (Modify)
 
-*   **Type / Scope**: List of repo files bundled into the extension.
-*   **Proposed Changes**: Add `collect/__init__.py` and `collect/crash.py`. `tests/test_extension_py_files.py` already fails if an import is missing from this list; its import line gains `collect.crash`.
+*   **Type / Scope**: Bundled file list.
+*   **Proposed Changes**: Add `collect/__init__.py` and `collect/crash.py`; the test's import line gains `collect.crash`.
 
-##### 10. `tests/test_score_page.py` (Create)
+##### 9. `tests/test_score_page.py` (Create); `tests/test_score_article.py` (Modify)
 
-*   **Type / Scope**: pytest, small spaCy model.
-*   **Proposed Changes**: The made-up page set as data in the test: a pedestrian crash, a cyclist crash outside Toronto, a car-only crash, an opinion piece with one crash sentence, a live blog with two crashes, a general statistic, and unrelated pages (baseball, stock market, weather, a labour strike, a plane crash, a bottle attack on a bus, a stabbing beside a car). Expected page result for each. Sentence-level tests: the three near-miss sentences; the bug 3 quote sentence; the typed-capitals headline with "SUV", "TTC" and "BLOOR STREET"; a sentence that names a person only outside the collision.
+*   **Type / Scope**: pytest, small parser.
+*   **Proposed Changes**: The made-up page set, each a short text written in the test file, with these expected results as assertions:
 
-##### 11. `eval/extension_parser.py` (Modify)
+    | Page | Expected |
+    |---|---|
+    | Pedestrian struck by a driver | `report` |
+    | Cyclist struck outside Toronto | `report` |
+    | Opinion piece with one pedestrian crash sentence | `report` |
+    | Live blog with two pedestrian crashes | `report` |
+    | Two cars collide | `car_only` |
+    | A statistic ("pedestrian deaths rose 10%") with no crash sentence | `none` |
+    | Baseball; stock market; weather; a labour strike; a plane crash | `none` |
+    | A bottle attack on a bus; a stabbing beside a car | `none` |
 
-*   **Type / Scope**: Existing check of the extension's parser on eval rows.
-*   **Proposed Changes**: Report crash-sentence recall and precision on the dev rows with and without the sentence check and near-miss filter, so the cost of 1b is a number. Dev rows only for this comparison.
+    Sentence tests: "A driver struck a man" is kept; the three near-miss sentences; a sentence that names a person only outside the collision is dropped; the capitals headline. The two assault pages use the exact texts in 1b. In `test_score_article.py`: the bug 3 sentence, and a test that `analysis/tables/score_reference.csv` is unchanged when regenerated, skipped when `data/corpus.sqlite` is absent.
 
-##### 12. `extension/src/labeler.worker.ts` and `extension/src/labeler.ts` (Modify)
+##### 10. `eval/extension_pages.py` (Create); `eval/reports/extension_page_check.csv` (generated, committed)
 
-*   **Type / Scope**: Worker and its types.
-*   **Proposed Changes**: The worker calls `score_page`. `Labeled` gains `page: "report" | "car_only" | "none"`.
+*   **Type / Scope**: Measurement, run by hand (needs `data/corpus.sqlite`).
+*   **Proposed Changes**: Runs `score_page` with the small parser on the 2,561 crash articles and on a random 500 of the rejected ones (fixed seed), and writes article ID, group and page result: no text. Prints the two counts for R4 and the dev-set crash-sentence recall with and without `is_party_sentence` and `is_near_miss`. Examples for the author are printed to the terminal, not written to the repository.
 
-##### 13. `extension/src/pageText.ts` (Modify)
+##### 11. `extension/src/labeler.worker.ts`, `extension/src/labeler.ts` (Modify)
 
-*   **Type / Scope**: Function injected into the tab. It must stay self-contained (no imports).
-*   **Proposed Changes**: Main-text choice, exclusions, headline order and text-node reading as in Technical Plan 1e. Returns `title`, `text`, `lang`, and `kind` (`"html"`, or `"pdf"` when the document is Chrome's PDF viewer) for stage 3's messages.
+*   **Type / Scope**: Worker and types.
+*   **Proposed Changes**: The worker calls `score_page` and returns its result. `Labeled` gains `page`. `fixture_article` in `tests/test_score_summary.py`, which writes the popup's `fixture.json`, switches to `score_page`, so the fixture has `page`.
 
-##### 14. `extension/src/pageText.test.ts` (Modify)
+##### 12. `extension/src/content/highlighter.ts`, `extension/src/pageText.ts`, their tests (Modify)
 
-*   **Type / Scope**: vitest with jsdom.
-*   **Proposed Changes**: Only what needs no layout: removing the site name from `document.title`, and the language code. The page-reading cases are tested in Playwright (item 18), because jsdom does no layout and cannot test hidden text or block breaks (author's decision at reconciliation).
+*   **Type / Scope**: Scripts injected into the tab. Each must stay self-contained.
+*   **Proposed Changes**: The highlighter gains `read()`: the main-text rule, exclusions, headline order, text-node reading, line breaks and `kind` of 1e. `show()` and the text index use the same root. `pageText.ts` keeps the `PageText` type, with `kind` added, and the title helper; its injected function installs the highlighter and calls `read()`. The visibility test passes all four option names, and the walker skips the elements listed in 1e. Click handler: on marked words, `preventDefault`, `stopPropagation`, collect every mark at the clicked position and render them in one card. `pageText.test.ts` keeps only what needs no layout: the site-name removal and the language code. The card stays in a closed shadow root, so the highlighter's own object gains `cardText()`, which returns the open card's titles and explanations for tests. It ships in release builds; it returns only text the extension wrote, and page scripts cannot reach it. `highlighter.test.ts`: overlapping marks give one card with two titles; a click on a mark inside `<a>` does not navigate.
 
-##### 15. `extension/src/content/highlighter.ts` (Modify)
+##### 13. `extension/src/browser.ts`, `extension/src/popup/App.tsx`, `App.test.tsx` (Modify)
 
-*   **Type / Scope**: Script injected into the tab.
-*   **Proposed Changes**: Match sentences against the same text-node text `pageText` reads. In the click handler, when the click is on marked words, call `preventDefault` and `stopPropagation` and open the card. Collect every mark covering the clicked position and render them in one card. The hidden-text check passes both the old and the new `checkVisibility` option names. `scrollTo` already returns false when a sentence is missing; nothing changes there.
+*   **Type / Scope**: Popup and its Chrome interface.
+*   **Proposed Changes**: `Browser` gains `currentUrl(tabId)`, which uses `chrome.tabs.get` and returns null for a missing tab or a missing address. `App` does the same-page check of 1i before `save`, `setBadge` and `highlight`. It runs the check again before the saves and marks in `show()` and `clear()`, and `load` ignores the part after `#`. It shows the `none` and `car_only` messages and the page-kind messages of 1e, with the final strings, and saves nothing and clears the badge for them. Both old "No crash-describing sentences" lines are deleted (bug 17); the `none` message replaces them and appears once. `extension/src/background.ts` also clears the saved result on `changeInfo.url` (1i). It shows "We couldn't find this sentence on the page." when `scrollTo` returns false and when a re-highlight fails (bugs 9, 18). Tests as in the bug table. Wording of counts and rows is untouched until stage 2.
 
-##### 16. `extension/src/content/highlighter.test.ts` (Modify)
+##### 14. `extension/e2e/` (Create: `playwright.config.ts`, `tsconfig.json`, `fixtures/*.html`, `page.spec.ts`); `extension/src/popup/main.tsx` (Modify)
 
-*   **Type / Scope**: vitest.
-*   **Proposed Changes**: Overlapping marks give one card with two titles. A click on a mark inside `<a>` does not navigate.
+*   **Type / Scope**: Playwright against the test build in `dist-e2e/`.
+*   **Proposed Changes**: Fixture pages from a local static server. Tests: the styled-capitals headline (bug 6); a highlight inside a link (bug 8); every page-reading fixture in 1e plus a site-name `<h1>` in the header, an `<h1>` outside the article, no `<h1>` with `og:title`, and a title with a site-name suffix (bug 7). More fixtures: a filled `<textarea>` (not read), and a page that calls `history.pushState` (saved result cleared). A step runs `check-manifest` on `dist-e2e/` and expects it to fail. `main.tsx` gets the `?tab=` and `?fail=` hooks of 1g inside `if (__E2E__)`.
 
-##### 17. `extension/src/popup/App.tsx` and `App.test.tsx` (Modify)
+##### 15. `extension/package.json`, `extension/package-lock.json`, `extension/scripts/package.mjs`, `extension/vite.config.ts`, `.gitignore` (Modify); `extension/scripts/check-manifest.mjs` (Create)
 
-*   **Type / Scope**: Popup.
-*   **Proposed Changes**: Stage 1 only: show the nothing-found and car-only messages from `page`; show one message, not two, when there are no sentences (bug 17); show "We couldn't find this sentence on the page." when `scrollTo` returns false, and catch a failed re-highlight in `show()` (bugs 9, 18). Same-page check (bug 13): record the tab's address when the page is read; before saving, setting the badge or highlighting, read it again and stop with the page-changed message if it differs or the tab is gone. Tests: a result that arrives after the address changed saves nothing and sets no badge. Wording of counts and rows is untouched until stage 2.
+*   **Type / Scope**: Scripts and ignore rules.
+*   **Proposed Changes**: `@playwright/test` as a development dependency. Scripts: `"e2e": "npm run prepare-pyodide && E2E=1 vite build --outDir dist-e2e && tsc -p e2e --noEmit && playwright test -c e2e"`; `"check-manifest": "node scripts/check-manifest.mjs dist"`. `check-manifest.mjs` takes a folder and does the four checks in 1g. `extension/scripts/package.mjs` runs the same check on `dist/` before it zips. `extension/vite.config.ts` defines `__E2E__`. `.gitignore` gains `extension/dist-e2e/`, `extension/test-results/`, `extension/playwright-report/` and `extension/e2e/screenshots/`.
 
-##### 18. `extension/e2e/` (Create: `playwright.config.ts`, `fixtures/*.html`, `page.spec.ts`)
-
-*   **Type / Scope**: Playwright against the built extension (`E2E=1 npm run build`).
-*   **Proposed Changes**: Fixture pages served from a local static server. Tests: a headline styled with `text-transform: uppercase` is labeled from its typed text (bug 6); a highlight inside a link (bug 8); and one fixture page per page-reading case (bug 7): a related-story `<article>` before the real one; a site-name `<h1>` in the header; an `<h1>` outside the article; no `<h1>` with `og:title`; a title with a site-name suffix; a comment section inside the article; a related-story list inside the article; hidden text; two paragraphs that must not run together; a transparent duplicate of a sentence, which must not be the one highlighted.
-
-##### 19. `extension/package.json` and `package-lock.json` (Modify)
-
-*   **Type / Scope**: Development dependencies and scripts.
-*   **Proposed Changes**: Add `@playwright/test` (development only). Scripts `e2e` and `check-manifest`.
-
-##### 20. `extension/scripts/check-manifest.mjs` (Create)
-
-*   **Type / Scope**: Build check.
-*   **Proposed Changes**: Reads `dist/manifest.json` from a build without `E2E` and fails if `host_permissions` is present `permissions` differs from the expected list, or `minimum_chrome_version` is not the expected value.
-
-##### 21. `extension/manifest.config.ts` (Modify)
-
-*   **Type / Scope**: Manifest, v0.4.0.
-*   **Proposed Changes**: Add `minimum_chrome_version: "113"`, with a comment pointing to section 1j.
-
-##### 22. `.github/workflows/extension-build.yml` (Create)
-
-*   **Type / Scope**: CI workflow.
-*   **Proposed Changes**: Runs on pushes and pull requests that change `extension/**`, any file listed in `extension/pyodide/py-files.txt` (each path written out), `config/config.toml`, `analysis/tables/score_reference.csv`, `eval/reports/extension_rows.csv`, or this workflow. Steps: restore the cached wheels (same cache key as the release workflow), run `npm run wheels` only on a cache miss, `npm ci`, `npm run build`, `npm run check-manifest`, install Playwright's Chromium, `npm run e2e`. `ci.yml` keeps its extension job (type check, `npm test`) on every push.
-
-##### 23. `tests/test_extension_py_files.py` (Modify)
-
-*   **Type / Scope**: pytest.
-*   **Proposed Changes**: A test that every path in `py-files.txt`, plus the two data files, appears in the `paths` list of `extension-build.yml`. Without it, a newly bundled file could change without triggering the build.
-
-##### 24. `.github/workflows/release-extension.yml` (Modify)
-
-*   **Type / Scope**: Release workflow.
-*   **Proposed Changes**: Add `npm run check-manifest` and the Playwright run after the build, so a tag runs every check even if the path-filtered workflow did not run for the last change.
-
-##### 25. `PRIVACY.md` (Modify)
-
-*   **Type / Scope**: Privacy policy, v0.4.0 part.
-*   **Proposed Changes**: New "Last updated" date. "What the extension reads" rewritten to the stage 1 rules: the `<article>` or `<main>` element with the most paragraph text; what is left out (comment sections, related-story lists, hidden text); and the headline order (`<h1>` inside it, the nearest `<h1>` before it, `og:title`, `document.title` without the site name). A sentence on "Technical details" is added in stage 2. Nothing about the offscreen document yet.
-
-#### Stage 2: counts, rows, wording, messages, help page, accessibility and release text (v0.4.0, one merge)
-
-##### 26. `nlp/score.py` (Modify)
-
-*   **Type / Scope**: Python scorer, output only.
-*   **Proposed Changes**: Each sentence gains `patterns` (the flags it already computes) and a `hitter` span in `spans` (start and end of the hitter phrase, from the same rule functions that set the label), with the phrase text. No rule change. `analysis/score_reference.py` is unaffected.
-
-##### 27. `tests/test_score_summary.py` (Modify)
-
-*   **Type / Scope**: pytest.
-*   **Proposed Changes**: One positive and one negative span test per row for the hitter phrase. Regenerate `fixture.json` with an article that has one sentence in every row, one unclear sentence and one quoted sentence.
-
-##### 28. `extension/src/labeler.ts` (Modify)
-
-*   **Type / Scope**: Types.
-*   **Proposed Changes**: `Pattern` gains `driver_not_agent_people`, `other_agent`, `person_not_driver`. `ScoredSentence` gains `patterns`. `PartSummary` gains `unclear`. `Summary` gains `counted`.
-
-##### 29. `extension/src/patterns.ts` and `patterns.test.ts` (Modify)
-
-*   **Type / Scope**: Row names, card text, badge.
-*   **Proposed Changes**: `ROWS`: the five rows with the exact text in this document, in display order. Card title and body per row, the driver tag, the unclear tag and the quoted text. `badgeText` uses `shown/n` and returns no text when `n` is 0. `badgeTitle` returns the main line. Marks carry the hitter phrase. Tests for every case in the main-line table.
-
-##### 30. `extension/src/copy.ts` and `copy.test.ts` (Create)
-
-*   **Type / Scope**: All reader-facing strings in one module.
-*   **Proposed Changes**: Functions for the main line, the lines under it, the rows heading, the accident line and every message (including the no-number main lines, the reasons and the three "Headline:" forms), each taking numbers and returning the exact text in this document. The tests are the tables in "Exact popup text", row by row. The accuracy lines are read from a generated file (see the accuracy entry below), not typed in. A test fails if any string contains "victim-blaming", "hides", "bias", "only" or "just".
-
-##### 31. `extension/src/popup/Summary.tsx`, `App.tsx`, `popup.css`, `App.test.tsx` (Modify)
-
-*   **Type / Scope**: Popup.
-*   **Proposed Changes**: Main line, lines under it, why-it-matters lines with the link, rows heading and rows, accident line, sentence list with tags and "Show in article", "A clearer way to write it", the no-number cases (no rows, no Toronto line), the plain messages for pages the tool cannot work on, "Try again" on "The tool couldn't start", "Technical details", and the collapsed "Researcher details" holding the rate, the Toronto line with figures read from `summary.reference`, the accuracy lines, the limits, the per-sentence code names, and the codebook link built from the manifest version. The old table with Toronto percentages per pattern is removed from the main view.
-
-##### 32. `extension/src/content/highlighter.ts` and `highlighter.test.ts` (Modify)
-
-*   **Type / Scope**: Cards.
-*   **Proposed Changes**: Card buttons read "How this works" and "Close". Card text comes from the mark. One highlight style per row, each differing in more than colour.
-
-##### 33. `extension/src/browser.ts`, `extension/src/labeler.ts` (Modify)
-
-*   **Type / Scope**: Error mapping, v0.4.0.
-*   **Proposed Changes**: Failures are turned into kinds, not strings: `restricted` (Chrome pages, the Web Store, other extensions' pages), `pdf`, `language` with the code, `no_text`, `page_changed`, `failed`. `copy.ts` maps each kind to its message; language codes map to names from a fixed list. `UnsupportedLanguage` keeps the code but no longer builds reader text.
-
-##### 34. `extension/src/errorDetails.ts` and `errorDetails.test.ts` (Create)
-
-*   **Type / Scope**: Technical details.
-*   **Proposed Changes**: One function that turns a caught error into the four lines listed under "Technical details": type, location in the extension's code, versions, and the fixed no-address-no-text line. It keeps the message only when it matches one of the extension's own fixed messages. Tests: an error whose message contains the page address and a page sentence produces neither; a known fixed message is kept.
-
-##### 35. `extension/vite.config.ts`, `extension/package.json`, `extension/package-lock.json`, `.github/workflows/ci.yml` (Modify)
-
-*   **Type / Scope**: Build configuration and version.
-*   **Proposed Changes**: The release check joins `npm test`; the non-blocking CI step is removed. The version becomes 0.4.0. The rules page is removed from the build inputs and the help page added.
-
-##### 36. `data/eval/hitter_check/` (local, not committed) and `eval/reports/extension_rows.csv` (Create)
-
-*   **Type / Scope**: Accuracy measurement for the researcher details.
-*   **Proposed Changes**: A fresh random sample from every row, labeled by the extension's parser on the final stage 2 code, read by an annotator subagent that gets only the codebook text and the sentences. The report holds sentence IDs, row, and whether the row's statement was true: no sentence text. The sample is drawn fresh, after the stage 2 code is final, from in-scope sentences not in the test set, the dev set or `eval/excluded_ids.txt`. The accuracy lines in the popup and the help page are written from this file. Until it exists they stay undecided, and v0.4.0 cannot ship (C4).
-
-##### 37. `extension/scripts/build-accuracy.mjs` and `extension/src/accuracy.json` (Create); `extension/src/releaseCheck.test.ts` (Modify)
-
-*   **Type / Scope**: Build script, generated file, release check.
-*   **Proposed Changes**: The script turns `eval/reports/extension_rows.csv` into `accuracy.json`: for each row, the number of sentences checked, the number where the row's statement was false, and the interval. `copy.ts` builds the accuracy lines from it, and each line says the sample was judged by an LLM annotator. The release check gains one assertion: it fails if the file is missing or any row has no figure.
-
-##### 38. `extension/src/help/index.html`, `main.ts`, `help.css`, `help.test.ts` (Create); `extension/src/rules/` and `extension/scripts/build-rules.mjs` (Delete); `extension/package.json` (Modify)
-
-*   **Type / Scope**: Bundled help page; removal of the bundled codebook page.
-*   **Proposed Changes**: The "How this works" page described under "Stage 2, continued", written as reader copy, with the accuracy section built from `accuracy.json`. The rules page, its build script, its tests and the `build-rules` step in `prepare-pyodide`/`build` are removed, so the codebook is no longer in the package. A test checks that the page contains none of the banned words and that every external link is one of the two papers.
-
-##### 39. `extension/src/background.ts`, `extension/src/browser.ts`, `extension/src/content/highlighter.ts` (Modify)
-
-*   **Type / Scope**: Opening the help page.
-*   **Proposed Changes**: The `cfl-open-rule` message becomes `cfl-open-help` and opens `src/help/index.html` with an optional section anchor. `openRules` in the `Browser` interface is renamed to match. The header button, the cards and the "What the studies found" link use it.
-
-##### 40. `extension/src/popup/popup.css`, `extension/src/help/help.css`, `extension/src/content/highlighter.ts` (Modify)
-
-*   **Type / Scope**: Accessibility pass.
-*   **Proposed Changes**: Contrast of 4.5:1 for every text and highlight colour in light and dark mode; relative units so the popup works at 200%; visible focus outlines; the result region as a live region with the main line first; the card as a labelled dialog that takes focus, closes on Escape and returns focus; headings in order on the help page.
-
-##### 41. `extension/e2e/a11y.spec.ts` (Create)
-
-*   **Type / Scope**: Playwright.
-*   **Proposed Changes**: Keyboard-only run through the popup, a card and the help page (open with Enter, close with Escape, focus returns). Screenshots of every state in light and dark mode and at 200%, written to a folder that is not committed.
-
-##### 42. `PRIVACY.md` (Modify)
-
-*   **Type / Scope**: Privacy policy, second v0.4.0 change.
-*   **Proposed Changes**: A sentence on "Technical details": it is shown only to the reader, is never sent anywhere, and contains no page address or page text.
-
-##### 43. `docs/store-listing.md` (Modify)
-
-*   **Type / Scope**: Store listing text, v0.4.0 part.
-*   **Proposed Changes**: The description of what the popup shows, in the new wording and direction. Any sentence that says the codebook is bundled is changed. Permission justifications are unchanged in v0.4.0. Reviewed against `chrome/docs_webstore_program-policies_listing-requirements.md`.
-
-##### 44. `README.md`, `site/build.py`, `site/index.html`, `site/popup.png`, `extension/store-assets/screenshot-1280x800.png` (Modify)
-
-*   **Type / Scope**: Install instructions and images (bug 16).
-*   **Proposed Changes**: Store link first, zip second. Replace "counts the crash sentences that don't present a driver as the one who acted". Rebuild the site. Retake both images from the new popup.
-
-##### 45. `docs/extension-newcomer-test.md` (Create)
-
-*   **Type / Scope**: Test record.
-*   **Proposed Changes**: The seven questions, the fixture article, the answers of three fresh readers for the old popup and three for the new, as written, and the five-minute script for the author to run with three people who do not study NLP or linguistics (C3). States that the readers were LLM subagents.
-
-##### 46. `docs/development.md`, `docs/extension-redesign.md` (Modify)
-
-*   **Type / Scope**: Developer docs.
-*   **Proposed Changes**: `development.md`: the new commands (`release-check`, `e2e`, `check-manifest`), the path-filtered build workflow, and the example rule output with `hitter`. `extension-redesign.md`: a note at the top that this design supersedes its popup wording.
-
-##### 47. `extension/e2e/min-version.md` (Create) and a manual run
-
-*   **Type / Scope**: Minimum-version check (C6).
-*   **Proposed Changes**: Steps to download the Chrome for Testing build of the minimum version and run the Playwright tests against the built extension with it. Run before v0.4.0 on 113 and before v0.5.0 on 116; the result goes in `PROGRESS.md`. If Playwright cannot drive that Chrome version, the fallback is to load the unpacked build by hand and label the fixture article. A failure raises the minimum and is reported to the author.
-
-#### Stage 3: offscreen document, cancelling and the time limit (v0.5.0)
-
-##### 48. `extension/manifest.config.ts` (Modify)
+##### 16. `extension/manifest.config.ts` (Modify)
 
 *   **Type / Scope**: Manifest.
-*   **Proposed Changes**: Add `offscreen` to `permissions`. Raise `minimum_chrome_version` from "113" to "116". Update the comment that lists what each permission is for.
+*   **Proposed Changes**: `minimum_chrome_version: "113"`, with a comment pointing to 1j.
 
-##### 49. `extension/src/offscreen/index.html` and `offscreen.ts` (Create)
+##### 17. `.github/workflows/extension-build.yml` (Create); `.github/workflows/release-extension.yml` (Modify); `tests/test_extension_py_files.py` (Modify)
 
-*   **Type / Scope**: Offscreen document.
-*   **Proposed Changes**: Listens for `cfl-run {jobId, page}` on `chrome.runtime`, starts the existing worker through `startLabeler()`, starts the 60-second timer, and replies with `cfl-result {jobId, labeled}` or `cfl-error {jobId, kind: "failed" | "timeout" | "language"}`. On timeout it terminates the worker. No other extension API is used here.
+*   **Type / Scope**: CI.
+*   **Proposed Changes**: The new workflow runs on the paths in 1g, each written out. Steps: checkout; setup-node 22; restore the wheel cache (step `id: wheels`, the release workflow's key); when it misses, setup-python 3.14 and `npm run wheels` with `PYTHON: python`; `npm ci`; `npm test`; install Playwright's Chromium; `npm run e2e`; `npm run package`. The release workflow gets the same cache condition and this order: wheels, `npm ci`, `npm test`, `npm run release-check`, `npm run e2e`, `npm run package`. The pytest reads `py-files.txt` and a list `EXTRA_BUILD_INPUTS` in the test file, and fails if any is missing from the workflow's `paths`.
 
-##### 50. `extension/src/background.ts` (Modify)
+##### 18. `PRIVACY.md` (Modify)
 
-*   **Type / Scope**: Service worker.
-*   **Proposed Changes**: Handle `cfl-label {tabId, url, page}`: write `job:{tabId}`, ensure the offscreen document (`runtime.getContexts`, then `offscreen.createDocument` with reason `WORKERS`), forward the job. Handle results and errors: check the job record against the tab's current state, save under `tab:{tabId}`, set the badge, highlight (best effort), then close the document and delete the record in a `finally`. The existing `tabs.onUpdated` and `tabs.onRemoved` listeners also cancel that tab's job. If `createDocument` throws, reply `cfl-fallback` so the popup labels itself.
+*   **Type / Scope**: Privacy policy.
+*   **Proposed Changes**: New "Last updated" date. "What the extension reads" rewritten to 1e: the main-text rule in plain words; what is left out (form fields, comment sections, related-story lists, text hidden by the page's styles); that text hidden only by clipping may be read; the headline order, including the page's `og:title`; and that the extension looks at the page's type and at element names, ids, classes and labels to find the article, without keeping them.
 
-##### 51. `extension/src/jobs.ts` and `jobs.test.ts` (Create)
+#### Stage 2: counts, rows, wording, messages, help page, accessibility and release text
 
-*   **Type / Scope**: The job logic, separated from Chrome so it can be tested with a fake.
-*   **Proposed Changes**: Pure functions for: accept a result only when the tab ID and URL match the record; cancel on navigation or close; a second job replaces the first. Tests cover each, including a result that arrives after the tab moved.
+##### 19. `nlp/score.py`, `tests/test_score_summary.py` (Modify)
 
-##### 52. `extension/src/browser.ts` and `extension/src/popup/App.tsx` (Modify)
+*   **Type / Scope**: Scorer output.
+*   **Proposed Changes**: The output of 2a. Tests: one positive and one negative hitter-span test per tag; `test_span_marks_the_matched_phrase` now expects "a car", and the `vru_as_actor` case in the same file expects "A cyclist". A test for "A pedestrian was struck by a cyclist" expects the span "a cyclist". `fixture.json` is regenerated from an article with one sentence in every row, one driver sentence, one unclear and one quoted.
 
-*   **Type / Scope**: Popup, v0.5.0.
-*   **Proposed Changes**: The popup sends the job and then waits on `chrome.storage.session` changes for its tab's saved result or error. It shows the working text for the route in use, and the fallback text when it labels itself. "Still working…" appears when 10 seconds have passed since the job's start time. The too-long message has a "Try again" button and "Technical details". The fallback route applies the same 10 and 60 seconds with its own timer. The stage 1 same-page check in the popup is removed for the offscreen route, where the service worker does it, and kept for the fallback route.
+##### 20. `extension/src/labeler.ts`, `extension/src/labeler.worker.ts`, `extension/src/popup/main.tsx` (Modify)
 
-##### 53. `extension/vite.config.ts` (Modify)
+*   **Type / Scope**: Types, worker errors, restart.
+*   **Proposed Changes**: `Pattern` gains `other_agent`, `person_not_driver` and `driver_not_agent_people`. A span's pattern is `Pattern | "hitter"` and carries `text`. `ScoredSentence` gains `patterns`; `ScoredSentence` also gains `start` and `end`; each part of `Summary` gains `unclear` and `quoted` (`counted` was added in stage 0). The worker sends `{step, name}` on failure (2f). `main.tsx` passes a labeler factory, so `App` can start a new worker for "Try again".
 
-*   **Type / Scope**: Build.
-*   **Proposed Changes**: Add the offscreen page as a build input, as the rules page is today.
+##### 21. `extension/src/copy.ts`, `copy.test.ts`, `extension/src/marks.ts`, `marks.test.ts`, `extension/src/accuracy.json` (Create); `extension/src/patterns.ts`, `patterns.test.ts` (Modify)
 
-##### 54. `extension/e2e/lifecycle.spec.ts` (Create)
+*   **Type / Scope**: All reader-facing strings in `copy.ts`. `patterns.ts` keeps only the map from pattern to row and `rowsFor`.
+*   **Proposed Changes**: One function per block of "Exact popup text", each taking numbers or words and returning the exact text. The tests are the tables in that section, row by row, plus: no main line contains the whole word "only" or "just"; no string contains the whole word "victim-blaming", "hides" or "bias" outside an address. `ROW_PATTERNS` becomes the five rows. `badgeText` and `badgeTitle` move to `copy.ts` and follow "Toolbar". `Mark`, `PageSentence`, `marksFor` and `pageSentences` move to `marks.ts`, which builds each mark's tag and explanation from `copy.ts`; `browser.ts` and `App.tsx` import from there, and the injected highlighter still receives marks as data. `accuracy.json` starts as the placeholder of 2g.
 
-*   **Type / Scope**: Playwright.
-*   **Proposed Changes**: Close the popup mid-run and assert the badge and saved result appear. Assert no `OFFSCREEN_DOCUMENT` context remains after success, after a forced failure and after a forced timeout. Navigate mid-run and assert no badge and no saved result on the new page.
+##### 22. `extension/src/popup/Summary.tsx`, `App.tsx`, `popup.css`, `App.test.tsx`; `extension/src/browser.ts` (Modify); `extension/src/errorDetails.ts`, `errorDetails.test.ts` (Create)
 
-##### 55. `extension/e2e/slow.spec.ts` (Create)
+*   **Type / Scope**: Popup.
+*   **Proposed Changes**:
+    *   The main line, the lines under it, why-it-matters, the rows, the accident line and the no-number cases.
+    *   The sentence list as specified, with "What this means" and "A clearer way to write it".
+    *   Researcher details, with the Toronto line from `summary.reference` and the accuracy lines from `accuracy.json`.
+    *   The messages table: `browser.ts` turns failures into the kinds of 1e and the steps of 2f, and gains `version()` from `chrome.runtime.getManifest()`. `UnsupportedLanguage` keeps the code and no longer builds reader text.
+    *   `errorDetails.ts` builds the four "Technical details" lines; its test is the leak test.
+    *   "Try again".
+    *   The old per-pattern Toronto table is removed.
 
-*   **Type / Scope**: Playwright measurement, not a pass/fail test.
-*   **Proposed Changes**: Runs one first labeling, with a fresh browser profile, with Chrome's CPU throttling at 4 times on the page that runs the labeler, and prints the seconds taken. The number goes in `PROGRESS.md`. More than 30 seconds is reported to the author before the 60-second limit is kept (C5).
+##### 23. `extension/src/content/highlighter.ts`, `highlighter.test.ts` (Modify)
 
-##### 56. `extension/scripts/check-manifest.mjs` (Modify)
+*   **Type / Scope**: Marks and cards.
+*   **Proposed Changes**: The highlighter renders the marks `marks.ts` builds from the `hitter` span and the other spans. One style per tag (2e). Card buttons "How this works" and "Close". A test compares `cardText()` with the list item's text for each tag.
 
-*   **Type / Scope**: Build check.
-*   **Proposed Changes**: Expected permissions gain `offscreen`; expected `minimum_chrome_version` becomes "116".
+##### 24. `extension/src/help/index.html`, `main.ts`, `help.css`, `help.test.ts` (Create, with the page's accessibility built in); `extension/src/rules/`, `extension/scripts/build-rules.mjs` (Delete); `extension/src/background.ts`, `extension/src/browser.ts`, `extension/vite.config.ts`, `extension/package.json`, `.gitignore` (Modify)
 
-##### 57. Packed-build check (manual step, recorded in `PROGRESS.md`)
+*   **Type / Scope**: Help page; removal of the bundled codebook page.
+*   **Proposed Changes**: The page in Appendix A, with the section ids listed under "Help page" and the accuracy section built from `accuracy.json`. The `cfl-open-rule` message becomes `cfl-open-help` with an optional section id from that list; `openRules` is renamed. `build-rules` leaves `prepare-pyodide`; the rules page leaves the build inputs and the help page joins them; the `extension/public/rules/` ignore line goes. `help.test.ts`: the banned-word test, and every outside link is one of the two papers' addresses, held as constants in the test. The addresses are taken from the papers' own pages when the page is written.
 
-*   **Type / Scope**: Manual.
-*   **Proposed Changes**: Pack the stage 3 build with Chrome's "Pack extension", install the `.crx` over the previous packed version, and record whether Chrome shows a permission prompt. **If it does, stop and ask the author.**
+##### 25. `extension/src/popup/popup.css` (Modify); `extension/e2e/a11y.spec.ts` (Create)
 
-#### Stage 4: v0.5.0 text and checks
+*   **Type / Scope**: Accessibility.
+*   **Proposed Changes**: The rows of the standards table. The Playwright run: keyboard only through the popup and the help page; a card opened by a click takes focus and closes on Escape; screenshots of every state in light and dark mode and at 200%, written to `e2e/screenshots/`.
 
-##### 58. `extension/e2e/a11y.spec.ts`, `extension/src/popup/popup.css` (Modify)
+##### 26. `eval/extension_rows.py` (Create); `eval/reports/extension_rows.csv`, `eval/reports/extension_rows_population.csv`, `extension/src/accuracy.json` (generated, committed); `tests/test_extension_accuracy.py` (Create); `extension/src/releaseCheck.test.ts` (Modify)
 
-*   **Type / Scope**: Accessibility of the v0.5.0 states.
-*   **Proposed Changes**: Keyboard, live-region, 200% and colour-mode checks for the background-working text, "Still working…" and the too-long message with its button.
+*   **Type / Scope**: The accuracy figures (2g).
+*   **Proposed Changes**: The script has three commands. `sample` writes `data/eval/extension_rows/sample.jsonl` (local: IDs, sentence, the sentences before and after) and the population file. `merge` joins the annotator's file. `report` writes the rows CSV and prints the per-group and weighted figures and whether the stop rule applies. The pytest generates `accuracy.json` (per group `{n, false, lo, hi, all_checked}`, with no interval when `n` is 0; `weighted` and `weighted_with_misses`, each `{pct, lo, hi}`; `total`, the number of distinct sentences) from the two committed CSVs, and fails if the file on disk differs. Until the rows CSV exists the pytest expects the placeholder. The release check gains: the file is not the placeholder and has all six groups. Order: after items 19 to 23 are final.
 
-##### 59. `PRIVACY.md` (Modify)
+##### 27. `extension/vite.config.ts`, `extension/package.json`, `extension/package-lock.json`, `.github/workflows/ci.yml`, `.github/workflows/extension-build.yml`, `tests/test_extension_py_files.py` (Modify)
 
-*   **Type / Scope**: Privacy policy, v0.5.0 part.
-*   **Proposed Changes**: New "Last updated" date. The offscreen paragraph and the `offscreen` permission line from the brief. 
+*   **Type / Scope**: Version and checks.
+*   **Proposed Changes**: The release check joins `npm test` (the `RELEASE_CHECK` condition is removed); the non-blocking CI step is deleted. The version becomes 0.4.0. The `package.json` description is rewritten. The workflow's paths and `EXTRA_BUILD_INPUTS` drop `codebook.md` and `extension_parser.csv` and gain `eval/reports/extension_rows.csv`.
 
-##### 60. `docs/store-listing.md` (Modify)
+##### 28. `PRIVACY.md` (Modify)
 
-*   **Type / Scope**: Store listing text, v0.5.0 part.
-*   **Proposed Changes**: The `offscreen` justification from the brief. The privacy tab notes stay the same (no data collected).
+*   **Type / Scope**: Privacy policy.
+*   **Proposed Changes**: A sentence on "Technical details": it is shown only to the reader, is never sent anywhere, and contains no page address or page text. The sentence about the background worker now names the help page, not the rules page.
 
-##### 61. `extension/src/help/index.html`, `extension/package.json`, `extension/package-lock.json` (Modify)
+##### 29. `docs/store-listing.md`, `README.md`, `site/build.py`, `site/index.html`, `site/popup.png`, `extension/store-assets/screenshot-1280x800.png` (Modify)
 
-*   **Type / Scope**: Help page and version, v0.5.0.
-*   **Proposed Changes**: The help page's privacy section says that labeling continues after the popup closes, in a hidden page of the extension that is closed when labeling ends. The version becomes 0.5.0.
+*   **Type / Scope**: Store, install text and images (bug 16).
+*   **Proposed Changes**: The store description and the README sentence in Appendix A. Install text: the store link first (`https://chromewebstore.google.com/detail/crash-framing-labels/hcgjpegpfefnjjjeoipkmjomfcfholnj`), the zip second. In `README.md` that is line 27 and the install paragraph; in `site/build.py`, lines 524, 527, 528 and the image text at 532. Rebuild the site. Retake both images from the new popup.
 
-#### Every stage
+##### 30. `docs/extension-newcomer-test.md` (Create)
 
-##### 62. `DECISIONS.md`, `PROGRESS.md` (Modify, in each stage)
+*   **Type / Scope**: Test record.
+*   **Proposed Changes**: The seven questions, the fixture article, the answer key, and the answers of three readers for each version as written. States that the readers were LLM subagents. The five-minute script from Appendix A, for R2.
+
+##### 31. `docs/development.md`, `docs/extension-redesign.md`, `extension/manifest.config.ts`, `extension/src/background.ts` (Modify)
+
+*   **Type / Scope**: Developer docs and comments.
+*   **Proposed Changes**: `development.md`: the new commands, the build workflow, lines 99 and 104 on the rules page, and the instruction to run `E2E=1 npm run build`, which is replaced by `npm run e2e` so a test build never lands in `dist/`. `extension-redesign.md`: a note that this design supersedes its popup wording. Comments that mention the rules page.
+
+##### 32. `extension/e2e/min-version.md` (Create) and a manual run
+
+*   **Type / Scope**: R5.
+*   **Proposed Changes**: Steps to download Chrome for Testing 113 and run the Playwright tests against `dist-e2e/` with it. If Playwright cannot drive that version, load the unpacked release build by hand and label the fixture article, including the transparent-duplicate fixture. The result goes in `PROGRESS.md`.
+
+##### 33. `DECISIONS.md`, `PROGRESS.md` (Modify, in each stage)
 
 *   **Type / Scope**: Decision log and progress.
-*   **Proposed Changes**: Entries, in the existing table format, for: the display direction against D-106 and D-107; the reworded no-hitter row and both false-line figures (D2); the offscreen document and its limits (D3); the page and sentence checks and their measured recall cost; the near-miss filter; the text-reading rules; `minimum_chrome_version` 116; the two releases; the main line and "Headline:" line; the Toronto line; the 10 and 60 second limits; the unbundled codebook; "Technical details"; the CI path filter; the minimum version 113 for v0.4.0 with the run behind it; what moved into v0.4.0; the defaults listed under Open Questions. `PROGRESS.md` gets done, next and blockers after each stage.
-
-##### 63. `docs/designs/extension-newcomer.md` (Create)
-
-*   **Type / Scope**: This document.
+*   **Proposed Changes**: Entries in the existing table format for the twelve decisions and every **Default**, each with the stage that implements it and any measured cost. `PROGRESS.md`: done, next and blockers after each stage, and the results for R3, R4 and R5.
 
 ### Verification Plan
 
-*   **Compilation/Build**: `cd extension && npm run build` and `npm run check-manifest` (stage 1 onward).
-*   **Unit Tests**: `pytest -m "not models"`; `cd extension && npm test`. Every bug fix has a test that was seen to fail first.
-*   **Static Analysis & Linting**: `ruff check . && ruff format --check .`; `npx tsc --noEmit`.
-*   **Release check**: `npm run release-check` fails before stage 2, and after it until the accuracy lines are filled, then passes. It is run locally on both trees. No tag is pushed to test the workflow step.
-*   **E2E/Integration**: `npm run e2e` (bugs 6 to 8 in stage 1; keyboard and screenshots in stage 2; lifecycle in stage 3; the new states in stage 4). In CI it runs only when the extension or its bundled files change; the release workflow runs it on every tag.
-*   **Measurements reported, not gated**:
-    *   Made-up page set: misses and false alarms per page type (stage 1).
-    *   Dev-set crash recall and precision with and without the sentence check (stage 1; baseline recall 0.958).
-    *   False-line share per row on a fresh sample with the extension's parser, judged by an LLM annotator (stage 2). Required for v0.4.0.
-    *   Seconds for a first run on a CPU slowed 4 times (stage 3).
-*   **Minimum version**: the built extension run on Chrome 113 before v0.4.0 and on Chrome 116 before v0.5.0 (C6).
-    *   Newcomer test, old and new popup (before and after stage 2).
-*   **Test Coverage Requirement**: No percentage target. Each row of each table in "Exact popup text" is a test case.
-*   **Never**: the test set (`eval/test_crash.csv`) is not used to choose any rule, selector, word list or threshold in this design.
+*   **Build**: `cd extension && npm run package` (build, manifest check, zip).
+*   **Unit tests**: `pytest -m "not models"`; `cd extension && npm test`.
+*   **Lint and types**: `ruff check . && ruff format --check .`; `npx tsc --noEmit`.
+*   **Release check**: `npm run release-check` fails before stage 2; fails in stage 2 while `accuracy.json` is the placeholder; passes once it is filled. No tag is pushed to test the workflow step.
+*   **Browser tests**: `npm run e2e`.
+*   **Gates with a threshold**: the made-up page set (all expected results); R3 (5%); R4 (2%).
+*   **Reported, not gated**: dev-set crash-sentence recall with and without 1b and 1c; the share of 500 rejected articles that get a report.
+*   **Manual**: the Chrome 113 run (R5); the newcomer test on both versions; R1 and R2, which are the author's.
+*   **Coverage**: no percentage target. Each row of each table in "Exact popup text" is a test case.
+*   **Test set**: `eval/test_crash.csv` is not used to choose any rule, selector, word list or threshold in this design.
+
+## Appendix A: copy to approve
+
+This text is new. None of it ships until the author approves it. `{…}` are figures from `accuracy.json`.
+
+### Help page ("How this works")
+
+**How this works**
+
+> This tool reads the news article you are on and looks at the sentences that describe a crash involving someone walking or cycling. It reports how those sentences are worded. It gives no score or grade.
+
+**What it counts** (`counts`)
+
+> A crash sentence can show who or what did the hitting, or leave it out. The tool sorts each crash sentence in the article text into one or more of these. Sentences inside quotation marks, and sentences it can't read, are left out.
+>
+> - A driver shown hitting: "A driver struck a cyclist."
+> - A vehicle shown hitting: "A cyclist was struck by a pickup truck."
+> - Something other than a person shown hitting: "It struck the cyclist."
+> - A person shown hitting, but not called a driver: "A man struck the cyclist with his car."
+> - The pedestrian or cyclist shown as acting: "A cyclist collided with a car."
+> - We didn't find anyone shown hitting: "A cyclist was struck on Bloor Street."
+>
+> The first line of the result says how many crash sentences show a driver doing the hitting. The headline is reported on its own line. The tool also notes sentences that use the word "accident".
+>
+> These examples are made up.
+
+**Highlights need a mouse or touch** (`pointer`)
+
+> The tool marks words in the article. Clicking or tapping marked words opens a short explanation. Marked words can't be reached with the keyboard or announced by a screen reader. Everything they show is also in the sentence list in the tool's window, which works with both.
+
+**What it doesn't tell you** (`not-told`)
+
+> - Who was at fault. Wording is not evidence about the crash.
+> - Whether the reporter or the outlet meant anything by the wording. Many crash reports repeat a police release.
+> - Whether this article changed what you think.
+
+**What the studies found** (`studies`)
+
+> Two experiments gave people one of two versions of a made-up crash story and asked who was to blame.
+>
+> - Goddard and colleagues (2019) tested 999 adults in the United States. [link]
+> - von Schneidemesser and Caviola (2025) tested 1,537 adults in Germany. [link]
+>
+> In both, people who read the rewritten story blamed the driver more and the pedestrian less. Out of 100 points of blame:
+>
+> - United States: the driver went from 50 to 66, and the pedestrian from 43 to 30.
+> - Germany: the driver went from 44 to 48, and the pedestrian from 49 to 44.
+>
+> What to keep in mind:
+>
+> - Each rewrite changed several things at once. No study tested one of this tool's patterns alone.
+> - The US rewrite also removed a detail about the pedestrian's dark clothing, so it changed more than wording.
+> - The stories were written for the experiments. This tool has not measured its own readers.
+> - Adding context about road safety raised driver blame in the German study. In the US study it lowered blame on the driver and raised blame on things other than the driver and the pedestrian. This tool does not check for context.
+
+**How often the tool is wrong** (`accuracy`)
+
+> The tool uses a small language model so that it fits in your browser. It makes mistakes. One known mistake is missing a driver or vehicle that the sentence does name.
+>
+> We checked {N} sentences from Toronto news. An LLM annotator, not a human, judged each one.
+>
+> [one line per group, as in the popup]
+>
+> Across all statements: {w}% were false ({wlo}–{whi}%). Counting every miss in "We didn't find anyone shown hitting" as false: {v}% ({vlo}–{vhi}%).
+>
+> Other limits: the tool reads English only. Its rules were tuned on Toronto news. It reads the first 200,000 characters of a page. A car named by its make ("a Honda Civic") is counted as "something other than a person".
+
+**Privacy** (`privacy`)
+
+> The tool runs in your browser. It reads the page only when you click its button. The page's text is never sent anywhere. The result is kept in memory until you leave the page or close the tab. Labeling stops if you close the tool's window.
+
+### Store description
+
+> Crash Framing Labels shows how a news article words a traffic crash involving someone walking or cycling.
+>
+> Open an article and click the toolbar button. The tool counts how many of the article's crash sentences show a driver doing the hitting, and how the others are worded: a vehicle shown hitting, a person not called a driver, the pedestrian or cyclist shown as acting, or no word found for who or what did the hitting. It marks the words behind each count in the article, and lists every sentence with a plain explanation.
+>
+> It gives counts, not a score or grade. It does not say who was at fault, and it does not say an outlet or reporter is biased.
+>
+> The tool can miss things. It uses a small language model, and its measured error rates are shown in the tool. An LLM annotator, not a human, judged them.
+>
+> Private by design: everything runs inside the extension. Page text never leaves your computer and the extension makes no network requests. It does nothing on a page until you click it. Labeling takes several seconds; keep the window open while it works.
+>
+> English pages only. The rules come from a study of Toronto crash coverage. Source code, method and results: https://github.com/Shen-42/media-bias
+
+Short description, single purpose and permission justifications are unchanged.
+
+### README
+
+Replaces the first bullet under "What you can do" and the install paragraph:
+
+> - **Label an article you are reading.** The Chrome extension counts how many of an article's crash sentences show a driver doing the hitting, and marks the words behind each count. It runs in your browser and sends no page text anywhere ([`PRIVACY.md`](PRIVACY.md)).
+
+> To install the extension, get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/crash-framing-labels/hcgjpegpfefnjjjeoipkmjomfcfholnj). To run a build yourself, download the zip from the [latest release](https://github.com/Shen-42/media-bias/releases/latest), unzip it, and use **Load unpacked** on `chrome://extensions` (Developer mode on).
+
+### Five-minute script (R2)
+
+For one person at a time, three people who do not study NLP or linguistics. Say nothing about what the tool is for.
+
+1. Open the test article (the fixture article, served locally). Say: "Click the icon and keep the window open. Tell me what you see." Wait for the result.
+2. After about ten seconds with the result, ask the seven questions from "Newcomer test", in order. Write down each answer as said.
+3. Say: "Show me which words in the article it means." Note whether they use the list, the marked words, or neither.
+4. Open a baseball story and click the icon. Ask: "What does it say about this page?"
+5. Ask: "Was anything confusing?" Write it down.
+
+Record for each person: the seven answers, what they did in step 3, and anything confusing. A wrong answer to question 2, 6 or 7 from any person is a reason to change the wording before release.
 
 --------------------------------------------------------------------------------
 

@@ -101,9 +101,9 @@ Next (author's order, 2026-11-22): human-labeled sample of this corpus by the au
 
 ## Extension newcomer review (2026-12-15, branch `extension-newcomer-review`)
 
-- Done: design saved as `docs/designs/extension-newcomer.md` (four stages and a release check). No extension code changed yet.
-- Next: Goldfish review of the design (`/egm:egm-review`), then the newcomer test on the current popup, then stage 0 and stage 1.
-- Decided 2026-12-15: v0.4.0 is stages 1 and 2 (minimum Chrome 113), v0.5.0 is stages 3 and 4 (116). Still undecided: the accuracy lines, measured in stage 2. Chrome 113 ran the bundled Pyodide and spaCy from a local page; Chrome 116 is not yet run. A build from this tree must not be tagged until stage 2 lands: the popup's rows cannot account for its count.
+- Done: design reviewed and revised. `docs/designs/extension-newcomer.md` now covers v0.4.0 only (stages 0 to 2, minimum Chrome 113). Background labeling moved to the draft `docs/designs/extension-background-labeling.md` (v0.5.0, not approved). No extension code changed yet.
+- Next: the author approves the copy appendix and the popup messages. Then the newcomer test on the current popup, then stage 0 and stage 1.
+- Release conditions for v0.4.0 are R1 to R6 in the design. Not yet run: the page check on the study's 2,561 crash articles (R4), the accuracy sample (R3), the built extension on Chrome 113 (R5).
 
 ## Blockers
 - None.
