@@ -99,5 +99,11 @@ Next (author's order, 2026-11-22): human-labeled sample of this corpus by the au
 - The extension on the Chrome Web Store still uses the old rules and Toronto rate until its next update. The extension source now ships the new count but the old popup wording; the new popup is on branch `extension-newcomer-review`.
 - Logged, not fixed: near misses, e-scooter riders as plain persons, the bare-person crash-sentence mismatch (D-110); `analysis/aggregate.py` `excerpts()` has no fixed row order; "semi-tractor" is not a vehicle word.
 
+## Extension newcomer review (2026-12-15, branch `extension-newcomer-review`)
+
+- Done: design saved as `docs/designs/extension-newcomer.md` (four stages and a release check). No extension code changed yet.
+- Next: Goldfish review of the design (`/egm:egm-review`), then the newcomer test on the current popup, then stage 0 and stage 1.
+- Open: the design's Q1–Q9. A build from this tree must not be tagged until stage 2 lands: the popup's rows cannot account for its count.
+
 ## Blockers
 - None.
