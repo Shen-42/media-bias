@@ -16,7 +16,7 @@ The extension reads nothing until you click its toolbar button. When you do, it 
 Inside the article text it leaves out:
 
 - form fields and editable boxes: `textarea`, `input`, `select`, `button` and anything marked `contenteditable`
-- `aside`, `nav` and `footer` elements, and comment sections, related-story lists and newsletter boxes, which it recognises by a word in the element's `id`, `class` or label
+- `aside`, `nav` and `footer` elements, and comment sections, related-story lists and newsletter boxes, which it recognises by a word in the element's `id`, `class` or label. An element that holds most of the page's paragraph text is never left out
 - text the page hides with its styles (`display: none`, `visibility: hidden`, zero opacity)
 
 Text that a page hides only by clipping it (a "visually hidden" class) may be read. To find the article, the extension looks at element names, ids, classes and labels. It does not keep them.

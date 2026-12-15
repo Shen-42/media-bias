@@ -101,9 +101,11 @@ Next (author's order, 2026-11-22): human-labeled sample of this corpus by the au
 
 ## Extension newcomer review (2026-12-15, branch `extension-newcomer-review`)
 
-- Done: design reviewed and revised. `docs/designs/extension-newcomer.md` now covers v0.4.0 only (stages 0 to 2, minimum Chrome 113). Background labeling moved to the draft `docs/designs/extension-background-labeling.md` (v0.5.0, not approved). No extension code changed yet.
-- Next: the author approves the copy appendix and the popup messages. Then the newcomer test on the current popup, then stage 0 and stage 1.
-- Release conditions for v0.4.0 are R1 to R6 in the design. Not yet run: the page check on the study's 2,561 crash articles (R4), the accuracy sample (R3), the built extension on Chrome 113 (R5).
+- Done: design approved by the author 2026-12-16 (`docs/designs/extension-newcomer.md`, v0.4.0 only). Stage 0 (release check) and stage 1 (correctness) are implemented and committed: page check and sentence check in `nlp/score.py`, page reading in the highlighter, plain messages, same-page check, test build with Playwright (`npm run e2e`), manifest check, CI build workflow, minimum Chrome 113, privacy text. D-111 to D-114.
+- Page check (R4): 98 of 2,561 study crash articles get no report (3.8%), above the 2% line; examples shown to the author. 1 of 500 rejected articles gets a report. Dev crash recall 0.917.
+- Waiting on the author: review of stage 1; whether to widen the sentence check (named victims, "a group of pedestrians", relative clauses); the two study findings in D-113.
+- Next: stage 2 (counts, rows, wording, help page, accessibility, accuracy sample R3), only after the author says so. Not yet run: R3, the built extension on Chrome 113 (R5), the newcomer test.
+- `npm run release-check` fails on purpose until stage 2.
 
 ## Blockers
 - None.
