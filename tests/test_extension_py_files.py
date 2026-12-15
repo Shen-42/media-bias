@@ -26,7 +26,8 @@ def test_listed_files_are_enough_to_import_the_scorer(tmp_path):
         (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / f, tmp_path / f)
     code = NO_EDITABLE + (
-        "sys.path.insert(0, sys.argv[1]); import nlp.score, common.config;"
+        "sys.path.insert(0, sys.argv[1]); import nlp.score, common.config, collect.crash;"
+        "assert collect.crash.__file__.startswith(sys.argv[1]);"
         "assert nlp.score.__file__.startswith(sys.argv[1]);"
         "assert common.config.load()['models']['spacy']['fast'] == 'en_core_web_sm';"
         "assert nlp.score.load_reference()['body']['driver_not_agent'] > 0"

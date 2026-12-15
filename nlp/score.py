@@ -10,6 +10,7 @@ import csv
 import math
 import re
 
+from collect import crash
 from common import config
 from nlp import lexicons, quotes, rewrite, rules, rules_fr
 from nlp.sentences import CANDIDATE_RE, clean_body, split
@@ -35,23 +36,51 @@ PATTERNS = (
 COUNTED = ["no_agent", "driver_as_vehicle", "other_agent", "person_not_driver", "vru_as_actor"]
 
 
-def score_article(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en") -> list[dict]:
+# Extension-only checks (docs/designs/extension-newcomer.md 1a to 1e). The study pipeline
+# does not call anything below `_scored`; it uses nlp/sentences.py.
+NEAR_MISS = {"almost", "nearly", "narrowly"}
+WEAPON_VERBS = {"hit", "strike"}
+WEAPON_NOUNS = {
+    "bottle", "knife", "bat", "hammer", "rock", "brick", "stick", "pipe", "bar", "club",
+    "glass", "fist", "weapon", "object",
+}  # fmt: skip
+DRIVER_OF = re.compile(r"\bdriver(s?) of\b", re.I)
+
+
+def _recased(text: str) -> str:
+    """A sentence typed in capitals, lower-cased with a capital first letter so the parser
+    can read it. The original is returned when that would change its length."""
+    if not any(c.isalpha() for c in text) or any(c.islower() for c in text):
+        return text
+    low = text.lower()
+    i = next(k for k, c in enumerate(low) if c.isalpha())
+    out = low[:i] + low[i].upper() + low[i + 1 :]
+    return out if len(out) == len(text) else text
+
+
+def _scored(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en", recase: bool = False):
+    """Each crash sentence as (result dict, parsed sentence, impact)."""
     R, cand = (rules_fr, rules_fr.CANDIDATE_RE) if lang == "fr" else (rules, CANDIDATE_RE)
     body = clean_body(title, text)
     spans = {"headline": quotes.quote_spans(title or ""), "body": quotes.quote_spans(body)}
-    out = []
     for s in split(nlp_sm, title, body):
         if not cand.search(s["text"]):
             continue
-        sent = nlp_trf(s["text"])[:]
+        sent = nlp_trf(_recased(s["text"]) if recase else s["text"])[:]
         ok, why = R.is_crash_sentence(sent)
         if not ok:
             continue
         start, end = (0, len(s["text"])) if s["part"] == "headline" else (s["start"], s["end"])
-        quoted = quotes.is_quoted(start, end, spans[s["part"]])
+        # quoted when the impact clause is inside quotation marks, as in nlp/sentences.py (D-11)
+        imp = R.find_impact(sent)
+        impact_range = None
+        if imp.verb is not None:
+            a, b = imp.tokens[0].idx, imp.tokens[-1].idx + len(imp.tokens[-1])
+            impact_range = (start + a, start + b)
+        quoted = quotes.is_quoted(start, end, spans[s["part"]], impact_range)
         labels = {k: [str(v).lower(), ev] for k, (v, ev) in R.label_crash_sentence(sent).items()}
         flags = patterns(labels)
-        out.append(
+        yield (
             {
                 "part": s["part"],
                 "text": s["text"],
@@ -62,9 +91,82 @@ def score_article(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en") -> l
                 "suggestions": [] if quoted or lang != "en" else rewrite.suggest(sent),
                 # where each matched pattern sits in the sentence, for in-page highlights
                 "spans": phrase_spans(sent, flags) if lang == "en" else [],
-            }
+            },
+            sent,
+            imp,
         )
-    return out
+
+
+def score_article(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en") -> list[dict]:
+    return [d for d, _, _ in _scored(nlp_sm, nlp_trf, title, text, lang)]
+
+
+def is_party_sentence(sent, imp) -> bool:
+    """A road user is a party to the collision: subject, object or by-agent of the impact
+    verb. A person merely mentioned elsewhere in the sentence does not count."""
+    v = imp.verb
+    if v is None:
+        # collision noun only ("a crash on Bloor"): the sentence must name a VRU or a vehicle
+        return bool(crash.VRU_WORD_RE.search(sent.text) or crash.MOTOR_RE.search(sent.text))
+    if v.lemma_.lower() in WEAPON_VERBS:
+        for c in v.children:
+            if c.dep_ == "prep" and c.lower_ == "with":
+                if any(g.dep_ == "pobj" and g.lemma_.lower() in WEAPON_NOUNS for g in c.children):
+                    return False
+    subj = rules._subject(imp, sent)
+    parties = [*rules._parties(imp), *([subj] if subj is not None else [])]
+    if any(rules.category(t) in ("vru", "vehicle", "driver") for t in parties):
+        return True
+    # the struck person: the object, or the subject of a passive
+    struck = list(rules._objects(v))
+    if subj is not None and rules.is_passive(v, bool(struck)):
+        struck.append(subj)
+    return any(rules.category(t) in ("person", "pronoun") for t in struck)
+
+
+def is_near_miss(sent, imp) -> bool:
+    """ "Almost struck": the adverb is attached to the impact verb itself."""
+    v = imp.verb
+    return v is not None and any(c.dep_ == "advmod" and c.lower_ in NEAR_MISS for c in v.children)
+
+
+def _has_road_party(sent, imp) -> bool:
+    if imp.verb is None:
+        return bool(crash.MOTOR_RE.search(sent.text))
+    subj = rules._subject(imp, sent)
+    parties = [*rules._parties(imp), *([subj] if subj is not None else [])]
+    return any(rules.category(t) in ("vehicle", "driver") for t in parties)
+
+
+def _filter_text(d: dict) -> str:
+    """The sentence as the article filter sees it. The filter reads "driver of" as a cue
+    that the struck person was in a vehicle; when the rules show a driver doing the hitting
+    ("struck by the driver of a pickup truck"), that cue is taken out."""
+    if d["labels"].get("hitter", [""])[0] == "driver":
+        return DRIVER_OF.sub(r"motorist\1 of", d["text"])
+    return d["text"]
+
+
+def score_page(nlp_sm, nlp_trf, title: str, text: str) -> dict:
+    """What the extension reports for one page (English only).
+
+    `page` is "report" (a crash involving a pedestrian or cyclist), "car_only" (a crash
+    story with no pedestrian or cyclist found) or "none". Sentences and the summary are
+    returned only for "report".
+    """
+    kept = [
+        (d, sent, imp)
+        for d, sent, imp in _scored(nlp_sm, nlp_trf, title, text, "en", recase=True)
+        if is_party_sentence(sent, imp) and not is_near_miss(sent, imp)
+    ]
+    body = clean_body(title, text)
+    if crash.is_crash_article([_filter_text(d) for d, _, _ in kept], title, body):
+        sentences = [d for d, _, _ in kept]
+        return {"page": "report", "sentences": sentences, "summary": summarize(sentences)}
+    car_only = crash.MOTOR_RE.search(f"{title} {body}") and any(
+        _has_road_party(sent, imp) for _, sent, imp in kept
+    )
+    return {"page": "car_only" if car_only else "none", "sentences": [], "summary": None}
 
 
 def _token_span(pattern: str, toks) -> dict | None:
