@@ -41,3 +41,6 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
+      - name: Release check (expected to fail until the popup rows are rebuilt)
+        run: npm run release-check
+        continue-on-error: true

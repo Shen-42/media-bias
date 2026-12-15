@@ -41,6 +41,8 @@ jobs:
           PYTHON: python
       - run: npm ci
       - run: npm test
+      - name: Release check (rows account for the count)
+        run: npm run release-check
       - run: npm run package
       - name: Create release
         env:

@@ -11,6 +11,15 @@ export const PATTERNS: Record<Exclude<Pattern, "driver_not_agent">, { name: stri
 
 export type Shown = keyof typeof PATTERNS;
 
+// The rows under the headline count. Every pattern nlp/score.py counts (COUNTED) must have
+// a row here; releaseCheck.test.ts fails when one does not.
+export const ROW_PATTERNS: Shown[] = ["no_agent", "driver_as_vehicle", "vru_as_actor"];
+
+// The rows that claim a sentence with these pattern flags.
+export function rowsFor(flags: Record<string, boolean>): Shown[] {
+  return ROW_PATTERNS.filter((p) => flags[p]);
+}
+
 // One highlighted phrase as sent to the page: where it is and what its card says.
 export interface Mark {
   pattern: Shown | "quoted";

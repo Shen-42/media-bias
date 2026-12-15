@@ -30,6 +30,9 @@ PATTERNS = (
     "vru_as_actor",
     "accident_term",
 )
+# The patterns that make up the counted group. The popup must have a row for each
+# (extension/src/releaseCheck.test.ts).
+COUNTED = ["no_agent", "driver_as_vehicle", "other_agent", "person_not_driver", "vru_as_actor"]
 
 
 def score_article(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en") -> list[dict]:
@@ -157,7 +160,7 @@ def patterns(labels: dict) -> dict[str, bool]:
         }
         unclear = False
     # the counted group: the sentence does not show a driver doing the hitting
-    p["driver_not_agent"] = not unclear and any(p.values())
+    p["driver_not_agent"] = not unclear and any(p[name] for name in COUNTED)
     # people against objects (for comparison with earlier studies): bare persons count as drivers
     p["driver_not_agent_people"] = p["driver_not_agent"] and not (
         p["person_not_driver"] and not p["vru_as_actor"]
@@ -220,5 +223,6 @@ def summarize(sentences: list[dict], reference: dict | None = None) -> dict:
             "rate": rate,
             "unclear": len(all_flags) - n,
         }
+    out["counted"] = list(COUNTED)
     out["reference"] = load_reference() if reference is None else reference
     return out

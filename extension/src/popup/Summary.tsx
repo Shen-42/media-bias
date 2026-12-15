@@ -1,10 +1,9 @@
 import type { Summary as S } from "../labeler";
-import { PATTERNS, type Shown } from "../patterns";
+import { PATTERNS, ROW_PATTERNS as GROUP, type Shown } from "../patterns";
 
 // Sentence counts, not a score (docs/scoring.md, D-106). Each count shows its Toronto
 // reference rate so a reader can see whether the article is typical.
 type PartName = "body" | "headline";
-const GROUP: Shown[] = ["no_agent", "driver_as_vehicle", "vru_as_actor"];
 
 const pct = (x: number | undefined) => (x === undefined ? "–" : `${Math.round(x * 100)}%`);
 

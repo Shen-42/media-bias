@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import spacy
 
-from nlp.score import patterns, score_article, summarize, wilson
+from nlp.score import COUNTED, patterns, score_article, summarize, wilson
 
 
 def lab(voice="active", driver="person", actor="false", accident="false", hitter="driver") -> dict:
@@ -193,6 +193,34 @@ def test_extension_fixture_matches_python(nlp):
     if os.environ.get("UPDATE_FIXTURE"):
         FIXTURE.write_text(json.dumps(fresh, indent=1, ensure_ascii=False) + "\n")
     assert json.loads(FIXTURE.read_text()) == fresh
+
+
+# --- contract for the extension's release check ------------------------------------------
+
+CONTRACT = FIXTURE.parent.parent / "rows.contract.json"
+HITTERS = ["driver", "person", "vehicle", "vru", "other", "none", "unclear"]
+
+
+def contract() -> dict:
+    cases = [{"hitter": h, "vru_as_actor": False} for h in HITTERS]
+    cases.append({"hitter": "driver", "vru_as_actor": True})
+    for c in cases:
+        c["patterns"] = patterns(lab(hitter=c["hitter"], actor=str(c["vru_as_actor"]).lower()))
+    return {"counted": list(COUNTED), "cases": cases}
+
+
+def test_counted_group_is_built_from_the_list():
+    for c in contract()["cases"]:
+        p = c["patterns"]
+        assert p["driver_not_agent"] == (not p["unclear"] and any(p[name] for name in COUNTED))
+
+
+def test_rows_contract_matches_python():
+    # The extension's release check reads this file; regenerate with UPDATE_FIXTURE=1
+    fresh = contract()
+    if os.environ.get("UPDATE_FIXTURE"):
+        CONTRACT.write_text(json.dumps(fresh, indent=1) + "\n")
+    assert json.loads(CONTRACT.read_text()) == fresh
 
 
 # --- spans for in-page highlights: one positive and one negative per pattern -----------

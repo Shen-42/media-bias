@@ -307,6 +307,13 @@
    "rate": null,
    "unclear": 0
   },
+  "counted": [
+   "no_agent",
+   "driver_as_vehicle",
+   "other_agent",
+   "person_not_driver",
+   "vru_as_actor"
+  ],
   "reference": {
    "body": {
     "driver_not_agent": 0.87,
