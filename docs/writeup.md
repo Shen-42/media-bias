@@ -1,8 +1,10 @@
 # How Toronto news frames crashes involving pedestrians and cyclists
 
-Toronto crash coverage usually describes the impact so that it happens to the pedestrian or cyclist, with a vehicle rather than a person as the agent. In 1,684 newsroom-written crash sentences, 51% are passives with an agent ("a pedestrian was struck by a vehicle"). Where a driver or vehicle appears in the impact clause, 83% of the time it is the vehicle. The word "accident" is almost absent (under 1% of crash sentences). These patterns are close to those Ralph et al. (2019) found in US local news, except for "accident", which they found in 47% of body sentences.
+Toronto crash coverage usually describes the impact so that it happens to the pedestrian or cyclist, with a vehicle rather than a person as the agent. In 1,684 newsroom-written crash sentences, 52% are passives with an agent ("a pedestrian was struck by a vehicle"). Where a driver or vehicle appears in the impact clause, 83% of the time it is the vehicle. The word "accident" is almost absent (under 1% of crash sentences). These patterns are close to those Ralph et al. (2019) found in US local news, except for "accident", which they found in 47% of body sentences.
 
-All rates come from rule-based labels (codebook v1.1) on 979 in-scope articles (3,123 crash sentences) from CityNews Toronto, CTV News Toronto and Global News, January 2023 to October 2026. Intervals are 95% bootstrap intervals over articles. The test labels behind every accuracy figure came from an LLM annotator, not a human (see Evaluation).
+All rates come from rule-based labels (codebook v1.8) on 979 in-scope articles (3,123 crash sentences) from CityNews Toronto, CTV News Toronto and Global News, January 2023 to October 2026. Intervals are 95% bootstrap intervals over articles. The test labels behind every accuracy figure came from an LLM annotator, not a human (see Evaluation).
+
+**Correction, 15 December 2026.** This project's count of crash sentences that don't show a driver doing the hitting was 87.1% for Toronto body text. It is now 93.9% (92.7–95.1). About four points of that fix an error: the old count treated some sentences as showing a driver when "it", a car's make or an object was shown hitting. The other three points come from a stricter definition: "a man struck her" no longer counts as showing a driver. Without that change, the figure is 90.9%. Two comparisons also changed. CityNews and CTV no longer separate on the original vehicle measure. Police-matched text uses a vehicle word as the hitter less often than newsroom text, but the intervals overlap once "it" and car makes are counted. [Full correction](correction-2026-12-15.md)
 
 ## Coverage
 
@@ -43,24 +45,27 @@ Crash-sentence rates by text source (`overall_by_text_source.csv`). Quoted text 
 
 | Measure | Newsroom (n = 1,684) | Police-matched (n = 112) |
 |---|---|---|
-| Passive with agent | 51% (48–53) | 29% (20–38) |
-| Agentless passive | 12% (10–13) | 13% (8–20) |
+| Passive with agent | 52% (49–55) | 30% (21–39) |
+| Agentless passive | 11% (9–12) | 13% (7–19) |
 | Active | 11% (9–12) | 30% (22–39) |
-| Nominal ("the crash") | 23% (21–26) | 20% (12–28) |
+| Nominal ("the crash") | 23% (21–25) | 20% (12–28) |
 | Intransitive | 4% (3–5) | 8% (3–14) |
-| Driver as vehicle | 60% (58–62) | 35% (26–44) |
+| Driver as vehicle | 61% (59–64) | 36% (27–45) |
 | Driver as person | 12% (10–14) | 17% (10–25) |
-| Driver absent | 28% (26–30) | 48% (39–57) |
-| Focus on pedestrian or cyclist | 63% (60–66) | 48% (39–58) |
+| Driver absent | 27% (25–29) | 47% (38–57) |
+| Vehicle word shown hitting | 50% (47–53) | 29% (19–38) |
+| Vehicle word, "it" or car make shown hitting | 52% (49–55) | 46% (36–55) |
+| Driver shown hitting | 6% (5–7) | 9% (4–15) |
+| Focus on pedestrian or cyclist | 63% (60–65) | 48% (39–58) |
 | Pedestrian or cyclist as actor | 0.6% (0.2–1.1) | 1.8% (0–4.5) |
 | "Accident" | 0.7% (0.2–1.2) | 0% |
 
-- **Newsroom text vs police-matched text.** Sentences that closely restate a Toronto Police release use the active voice about three times as often as newsroom sentences, and name the vehicle as agent less often. The intervals do not overlap. Police-matched sentences come from 81 of the articles linked to a release, and those articles differ from unlinked ones (more fatal, more hit-and-run, more 2023; `matched_vs_unmatched.csv`), so this is a comparison within that subset.
-- **Headlines vs body.** Headlines lean further toward the pedestrian or cyclist: 65% are passives with an agent (body 49%), 81% focus on the pedestrian or cyclist (body 62%), and 3% are active (body 12%). The intervals do not overlap (`headline_vs_body.csv`).
-- **Initial reports vs follow-ups.** Follow-ups are more often active (23% vs 12%) and name the vehicle as agent less often (33% vs 58%) (`initial_vs_follow_up.csv`).
-- **Fatal vs non-fatal.** Fatal crash sentences name the vehicle as agent somewhat less often (52% vs 61%) and focus on the victim less often (55% vs 65%) (`fatal_vs_nonfatal.csv`).
+- **Newsroom text vs police-matched text.** Sentences that closely restate a Toronto Police release use the active voice about three times as often as newsroom sentences (30% against 11%; the intervals do not overlap). They use a vehicle word as the hitter less often (29% against 50%). But they call the vehicle "it" or give its make more often, and counting those the intervals overlap (46% against 52%). So the gap may reflect how often police text gives the make. This sample doesn't show a difference in how often a driver is shown doing the hitting (9% against 6%, intervals overlap, 112 police sentences). Police-matched sentences come from 81 of the articles linked to a release, and those articles differ from unlinked ones (more fatal, more hit-and-run, more 2023; `matched_vs_unmatched.csv`), so this is a comparison within that subset.
+- **Headlines vs body.** Headlines lean further toward the pedestrian or cyclist: 66% are passives with an agent (body 50%), 81% focus on the pedestrian or cyclist (body 62%), and 3% are active (body 12%). The intervals do not overlap (`headline_vs_body.csv`).
+- **Initial reports vs follow-ups.** Follow-ups are more often active (23% vs 12%) and show a vehicle doing the hitting less often: 34% (28–40) against 51% (49–54) counting a vehicle word, "it" or a car's make, and 28% (23–34) against 48% (45–51) counting vehicle words only (`initial_vs_follow_up.csv`, `hitter_measures.csv`).
+- **Fatal vs non-fatal.** Fatal crash sentences show a vehicle doing the hitting somewhat less often: 42% (37–46) against 51% (48–54) counting vehicle words only, and 46% (41–50.5) against 54% (50.6–57) counting "it" and car makes too. The intervals are separate on both measures, but by only 0.1 points on the broad one. Fatal crash sentences also focus on the victim less often (55% vs 65%) (`fatal_vs_nonfatal.csv`, `hitter_measures.csv`).
 - **Driver mentioned anywhere in the article.** 80% of articles (78–83) mention a driver in newsroom or police-matched text. Split by `driver_exceptional`: 86% (80–91) when the driver fled, was impaired or was charged, and 79% (76–82) otherwise. The intervals overlap, so this corpus does not show the "rogue driver" gap that Fevyer & Aldred (2022) describe. Counting quoted text adds under one point to each.
-- **Outlets.** In the common window, 6 of 72 outlet comparisons have intervals that do not overlap (12 grammatical measures, three outlet pairs, body and headlines; `outlet_without_wire.csv`, `outlet_headlines.csv`). All six are CityNews against CTV. In body text, CityNews named the vehicle as the striker more often (63%, 58–68, against 52%, 47–57) and used nominal sentences less often (20%, 15–25, against 31%, 27–35). In headlines, CityNews named the vehicle more often (76%, 69–81, against 57%, 51–64), named the driver as a person less often (5%, 2–8, against 15%, 10–20), and left the driver unnamed more often (95%, 92–98, against 85%, 80–90). Global overlaps both on every measure; it has only 31 articles in the window. A sixth, "accident" in body text (CityNews 0 of 404 sentences, CTV 4 of 454), does not overlap only because a bootstrap interval around zero uses is 0–0. A Wilson interval for 0 of 404 (0–0.9%) overlaps CTV's, so it is not read as a difference (D-108). An earlier version of this report said every outlet interval overlapped, which was wrong (D-103).
+- **Outlets.** In the common window, 5 of 72 outlet comparisons have intervals that do not overlap (12 grammatical measures, three outlet pairs, body and headlines; `outlet_without_wire.csv`, `outlet_headlines.csv`). All five are CityNews against CTV. In body text, CityNews used nominal sentences less often (20%, 15–25, against 31%, 27–35). An earlier version also listed the vehicle named in the impact clause (63% against 52%). After the December 2026 correction that difference no longer separates on the published measure (63%, 58–68, against 53%, 49–58). A comparison by who is shown hitting was added after that result was known, and is not one of the 72: CityNews showed a vehicle hitting more often, 55% (49–60) against 41% (36–46) counting a vehicle word, "it" or a car's make, and 51% (46–57) against 39% (34–45) counting vehicle words only (`hitter_measures.csv`). In headlines, CityNews named the vehicle more often (76%, 70–82, against 59%, 53–66), named the driver as a person less often (5%, 3–8, against 15%, 10–20), and left the driver unnamed more often (95%, 92–97, against 85%, 80–90). Global overlaps both on every measure; it has only 31 articles in the window. The fifth, "accident" in body text (CityNews 0 of 404 sentences, CTV 4 of 454), does not overlap only because a bootstrap interval around zero uses is 0–0. A Wilson interval for 0 of 404 (0–0.9%) overlaps CTV's, so it is not read as a difference (D-108). An earlier version of this report said every outlet interval overlapped, which was wrong (D-103).
 - **Bill 212.** Within CityNews and within Global, pre- and post-cutoff intervals overlap on every grammatical measure (`bill212_pre_post_by_outlet.csv`). The comparison is descriptive.
 
 **Pooled tables lean toward CityNews.** In every pooled table (text source, headline vs body, fatal vs non-fatal, initial vs follow-up, exceptional vs ordinary driver, article-level rates), CityNews supplies the most units: 48–50% of sentences and 48–49% of articles (`pooled_sample_shares.csv`). CTV supplies 26–29% and Global 23–25%. Each pooled table has a per-outlet breakdown of the same sample (`*_by_outlet.csv`). These breakdowns decompose the pooled figure; they are not outlet comparisons.
@@ -74,7 +79,7 @@ See `docs/method.md` for the full method. Points that affect how to read the res
 - **Test labels came from an LLM annotator** (a Claude Code subagent given only the codebook and the raw sentences), not a human. A second LLM annotator labeled 30 test sentences for Cohen's kappa. Accuracy figures therefore measure agreement with an LLM reading of the codebook.
 - **Scope.** An article is in scope if a crash sentence names a pedestrian or cyclist (or a person who was struck), a motor vehicle appears, and the crash is in Toronto. During evaluation the annotators found US wire stories and car-only crashes in the sample. The scope rules were tightened (D-54, D-58), which cut the corpus from 1,671 to 942 articles (979 after the 2026-11-21 collection added crash stories found under bike lane and transit URLs), and eval rows that left scope were replaced by new random draws (D-55).
 - **Police releases from the Wayback Machine.** The Toronto Police site blocks scripted access, so releases come from Wayback Machine copies. They are public government records, not commercial content, and the project publishes no release text beyond short excerpts. Wayback copies of blogTO and Toronto Today were not used: those are commercial outlets whose live sites block scripted access, and using archive copies would get around that choice. About 42% of releases in the window are archived. A release links to an article only when both name the same two streets within the date window (D-56); 218 articles are linked.
-- Grammatical labels come from dependency rules under codebook v1.1 (D-69). Two fuzzy labels come from a SetFit model trained on Snorkel labels, with thresholds tuned on dev (D-71). Rates have 95% bootstrap intervals over articles.
+- Grammatical labels come from dependency rules under codebook v1.8 (D-69, D-109). Two fuzzy labels come from a SetFit model trained on Snorkel labels, with thresholds tuned on dev (D-71). Rates have 95% bootstrap intervals over articles.
 
 ## Evaluation
 
@@ -107,10 +112,10 @@ Ralph, Iacobucci, Thigpen & Goddard (2019) coded 200 US local news articles from
 
 | Pattern | Ralph et al. 2019 | This project | Note |
 |---|---|---|---|
-| Crash sentences with no agent | one-third (p. 667) | 39% (agentless passive + intransitive + nominal) | Similar. This project splits the no-agent cases into three classes. |
+| Crash sentences with no agent | one-third (p. 667) | 38% (agentless passive + intransitive + nominal) | Similar. This project splits the no-agent cases into three classes. |
 | Object-based reference when driver or vehicle is mentioned | 81% (p. 667) | 83% (vehicle ÷ vehicle + person) | Similar. |
 | Driver not mentioned anywhere in the article | 27% (p. 667) | 20% | Lower here; this project counts police-matched text and any driver mention. |
-| "A VRU was hit by a car" (passive, vehicle agent) | 40% of body sentences, 29% of titles (p. 667) | 51% passive with agent in body, 65% in headlines | Not the same unit: this project's figure includes passives with a person as agent. |
+| "A VRU was hit by a car" (passive, vehicle agent) | 40% of body sentences, 29% of titles (p. 667) | 52% passive with agent in body, 66% in headlines | Not the same unit: this project's figure includes passives with a person as agent. |
 | "Accident" | 47% of body sentences, 11% of titles (p. 669) | 0.7% of crash sentences, 0.1% of headlines | Large gap, checked below. |
 | Thematic elements | 16% of articles (p. 668) | 91% (not reliable) | See Evaluation. |
 | Counterfactuals (victim conduct) | one-third of articles (p. 668) | 49% (not reliable) | See Evaluation. |
@@ -149,15 +154,15 @@ Share of crash sentences with no driver named (`driver_reference` is `vehicle` o
 
 | Group | Driver not named | Vehicle named instead | Nominal voice | Articles |
 |---|---|---|---|---|
-| Toronto mainstream (CityNews, CTV, Global) | 88% (86–90) | 60% (58–63) | 22% (20–24) | 751 |
+| Toronto mainstream (CityNews, CTV, Global) | 88% (86–90) | 61% (59–64) | 22% (20–24) | 751 |
 | Canadian Cycling Magazine (Toronto) | 59% (44–72) | 18% (0–32) | 44% (29–57) | 13 |
-| Vancouver (English) | 76% (71–81) | 38% (31–44) | 35% (28–41) | 103 |
-| Montreal (English) | 85% (81–88) | 58% (53–62) | 32% (27–36) | 192 |
+| Vancouver (English) | 75% (70–81) | 39% (33–45) | 35% (28–41) | 103 |
+| Montreal (English) | 85% (81–88) | 58% (53–63) | 32% (27–36) | 192 |
 | Montreal (French, Radio-Canada) | 78% (68–86) | 51% (38–63) | 38% (25–53) | 31 |
 
 **Cycling and urbanist outlets.** Canadian Cycling Magazine's Toronto crash reports named the driver more often than the mainstream outlets did: the driver was absent from 59% of its crash sentences against 88%. That rests on 13 articles. Spacing and The Local ran no crash reports in the window; their crash mentions were in opinion and policy pieces. On bike lanes, the urbanist outlets stated positions in their own voice where the mainstream outlets did not. Among annotated sentences naming bike infrastructure, 46% (30–63) of Spacing's and 6% (4–10) of Cycling Magazine's carry the outlet's own position, against 1% (0–1) for the Toronto mainstream outlets (D-85, D-87). Opposition to bike lanes appeared at a similar rate in Cycling Magazine (19%, 14–25) and the mainstream outlets (18%, 15–22). The urbanist sentences were labeled by annotator subagents with no second annotator; Cycling Magazine's 1,156 sentences were sampled down to 300.
 
-**Comparison cities.** Vancouver coverage named the driver more often than Toronto coverage (driver absent in 76% against 88%; intervals do not overlap) and used the vehicle as the striker less (38% against 60%). Montreal English coverage was close to Toronto's. In all three other groups, more crash sentences were nominal ("a collision involving a pedestrian") than in Toronto. These are differences in what the rules measure; they were not checked by hand in the other cities.
+**Comparison cities.** Vancouver coverage named the driver more often than Toronto coverage (driver absent in 75% against 88%; intervals do not overlap) and showed a vehicle doing the hitting less often (32%, 25–39, against 54%, 51–57, counting a vehicle word, "it" or a car's make). Montreal English coverage was close to Toronto's on the measures in the table above. By who is shown hitting (`hitter_measures.csv`; vehicle words only, then with "it" and car makes): Toronto 51% (48–54) and 54% (51–57); Montreal (English) 40% (35–46) and 43% (38–48); Vancouver 29% (22–35) and 32% (25–39). The French rules have no hitter yet. The rules were tuned on Toronto text, so differences between the other cities are not reported as findings. In all three other groups, more crash sentences were nominal ("a collision involving a pedestrian") than in Toronto. These are differences in what the rules measure; they were not checked by hand in the other cities.
 
 **French.** Radio-Canada was the only French outlet that could be collected (La Presse blocks scripted access; see `docs/sources.md`). The French rules were scored on 80 annotated test sentences: crash detection precision 0.72 (0.60–0.82) and recall 0.95 (0.85–0.99); on sentences both the rules and the annotator call crash sentences, voice agreed on 0.95, driver reference 0.90 and focus 0.74 (n = 42). A second annotator agreed on all 30 shared sentences, but both are LLM annotators working from one codebook, which is a weak check. "Accident" is the standard Quebec French word for a road crash, so its rate is not compared across languages.
 

@@ -332,7 +332,6 @@ def non_overlapping(t):
 
 # The prose below names these differences; fail the build if the tables change under it.
 assert non_overlapping(ow) == {
-    ("driver_ref_vehicle", "citynews", "ctv"),
     ("voice_nominal", "citynews", "ctv"),
     ("accident_term", "citynews", "ctv"),  # zero-width bootstrap interval at 0 uses (D-108)
 }, non_overlapping(ow)
@@ -464,20 +463,21 @@ PAGE = f"""<!doctype html>
 </header>
 
 <main>
+<p class="meta"><strong>Corrected 15 December 2026.</strong> Two rule errors were fixed and the corpus was relabeled; two comparisons changed. See the {link("docs/correction-2026-12-15.md", "correction")}. The extension now on the Chrome Web Store still uses the old rules and the old Toronto rate until its next update.</p>
 <section id="forms">
   <h2>Five ways to write the same crash</h2>
   <p>The codebook sorts every crash sentence by the grammar of its impact clause. The forms differ in who acts. In the active voice a vehicle or driver is the subject that does the striking. In a passive the person struck is the subject, and the vehicle moves into a “by” phrase or drops out. Intransitive and nominal sentences describe a collision without anyone striking anyone.</p>
   {fig_voice}
   <p>Together, the three forms with no agent ({code("agentless_passive")}, {code("intransitive")}, {code("nominal")}) make up {no_agent * 100:.0f}% of newsroom crash sentences. Ralph et al. (2019) found “one-third” in US local news. The word “accident” appears in {pct(news["accident_term"]["rate"])} ({ci(news["accident_term"])}) of crash sentences, far below the 47% Ralph et al. reported. That gap was checked against the raw text: most remaining uses are charge names such as “leaving the scene of an accident.”</p>
   {fig_driver}
-  <p>Counting only sentences that name someone or something as the striker, the vehicle is named {vehicle_share * 100:.0f}% of the time. Ralph et al. found 81%. Across whole articles the driver is usually present somewhere: {pct(orda["rate"])} ({ci(orda)}) of ordinary crash reports mention a driver, and {pct(exc["rate"])} ({ci(exc)}) of reports where the driver fled, was impaired or was charged. Those intervals overlap, so this corpus does not show the “rogue driver” gap described by Fevyer and Aldred (2022).</p>
+  <p>When a driver or vehicle is mentioned in the impact clause, it is the vehicle {vehicle_share * 100:.0f}% of the time. Ralph et al. found 81%. Across whole articles the driver is usually present somewhere: {pct(orda["rate"])} ({ci(orda)}) of ordinary crash reports mention a driver, and {pct(exc["rate"])} ({ci(exc)}) of reports where the driver fled, was impaired or was charged. Those intervals overlap, so this corpus does not show the “rogue driver” gap described by Fevyer and Aldred (2022).</p>
 </section>
 
 <section id="source">
   <h2>Where the wording comes from</h2>
   <p>Every crash sentence is tagged by where its wording comes from: <em>quoted</em> (inside quotation marks), <em>police-matched</em> (close to the text of a linked Toronto Police release), or <em>newsroom</em> (everything else). The tag is assigned in that order. Quoted text is scored separately and left out of the rates above.</p>
   {fig_source}
-  <p>Police-matched sentences use the active voice about three times as often as newsroom sentences ({pct(police["voice_active"]["rate"])} against {pct(news["voice_active"]["rate"])}; the intervals do not overlap) and name the vehicle as the striker less often. One limit: only 218 articles could be linked to a release, and those articles are more often about fatal and hit-and-run crashes than the rest, so the comparison holds for that subset. Only about 42% of releases in the period survive in the Wayback Machine, so some newsroom sentences may restate releases the project could not see.</p>
+  <p>Police-matched sentences use the active voice about three times as often as newsroom sentences ({pct(police["voice_active"]["rate"])} against {pct(news["voice_active"]["rate"])}; the intervals do not overlap) and use a vehicle word as the hitter less often. They more often call the vehicle “it” or give its make, and counting those the intervals overlap, so the gap may reflect how often police text gives the make. One limit: only 218 articles could be linked to a release, and those articles are more often about fatal and hit-and-run crashes than the rest, so the comparison holds for that subset. Only about 42% of releases in the period survive in the Wayback Machine, so some newsroom sentences may restate releases the project could not see.</p>
 </section>
 
 <section id="other">
@@ -487,7 +487,7 @@ PAGE = f"""<!doctype html>
   <h3>Follow-up articles are more often active</h3>
   {fig_follow}
   <h3>Outlets overlap on most measures; CityNews and CTV differ on a few</h3>
-  <p>Of 72 outlet comparisons (12 measures, three pairs of outlets, body text and headlines), 6 have intervals that do not overlap, all CityNews against CTV. In body text, CityNews named the vehicle as the striker more often, {rc(ow[("citynews", "driver_ref_vehicle")])} against {rc(ow[("ctv", "driver_ref_vehicle")])}, and wrote fewer nominal sentences, {rc(ow[("citynews", "voice_nominal")])} against {rc(ow[("ctv", "voice_nominal")])}. In headlines, CityNews named the vehicle more often, {rc(oh[("citynews", "driver_ref_vehicle")])} against {rc(oh[("ctv", "driver_ref_vehicle")])}, and the driver as a person less often, {rc(oh[("citynews", "driver_ref_person")])} against {rc(oh[("ctv", "driver_ref_person")])}. The sixth is “accident” in body text: CityNews used it in none of 404 sentences and CTV in 4 of 454. The intervals do not overlap only because a bootstrap interval around zero uses is 0–0; a Wilson interval for 0 of 404 (0–0.9%) overlaps CTV’s, so it is not read as a difference. With this many comparisons, a few gaps can arise by chance. Global has only 31 articles in the common window, so its intervals are wide. The Toronto Sun, blogTO, Toronto Today and CBC were planned but could not be collected within their terms or robots.txt, so these outlets cover a narrow range of editorial positions.</p>
+  <p>Of 72 outlet comparisons (12 measures, three pairs of outlets, body text and headlines), 5 have intervals that do not overlap, all CityNews against CTV. In body text, CityNews wrote fewer nominal sentences, {rc(ow[("citynews", "voice_nominal")])} against {rc(ow[("ctv", "voice_nominal")])}. In headlines, CityNews named the vehicle more often, {rc(oh[("citynews", "driver_ref_vehicle")])} against {rc(oh[("ctv", "driver_ref_vehicle")])}, and the driver as a person less often, {rc(oh[("citynews", "driver_ref_person")])} against {rc(oh[("ctv", "driver_ref_person")])}. An earlier version also listed the vehicle named in body text; after the December 2026 correction those intervals overlap ({rc(ow[("citynews", "driver_ref_vehicle")])} against {rc(ow[("ctv", "driver_ref_vehicle")])}). The fifth is “accident” in body text: CityNews used it in none of 404 sentences and CTV in 4 of 454. The intervals do not overlap only because a bootstrap interval around zero uses is 0–0; a Wilson interval for 0 of 404 (0–0.9%) overlaps CTV’s, so it is not read as a difference. With this many comparisons, a few gaps can arise by chance. Global has only 31 articles in the common window, so its intervals are wide. The Toronto Sun, blogTO, Toronto Today and CBC were planned but could not be collected within their terms or robots.txt, so these outlets cover a narrow range of editorial positions.</p>
   {fig_outlets}
   <h3>Vancouver coverage leaves the driver unnamed less often</h3>
   {fig_cities}

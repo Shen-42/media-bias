@@ -12,22 +12,24 @@ Toronto crash coverage mostly describes the impact as something that happened to
 
 ## Corpus
 
-979 in-scope articles and 3,123 crash sentences (codebook v1.1). Of the articles, 218 are linked to a police release. Four planned outlets were dropped (Toronto Sun, blogTO, Toronto Today, CBC). CTV covers 2025 onward only.
+979 in-scope articles and 3,123 crash sentences (codebook v1.8). Of the articles, 218 are linked to a police release. Four planned outlets were dropped (Toronto Sun, blogTO, Toronto Today, CBC). CTV covers 2025 onward only.
 
 ## Main results (newsroom text)
 
 | Measure | Rate (95% CI) |
 |---|---|
-| Passive with agent | 51% (48–53) |
-| No agent (agentless passive, intransitive, nominal) | 39% |
-| Vehicle as agent, when a driver or vehicle is named | 83% |
+| Passive with agent | 52% (49–55) |
+| No agent (agentless passive, intransitive, nominal) | 38% |
+| Vehicle, when a driver or vehicle is mentioned in the impact clause | 83% (81–86) |
 | Focus on the pedestrian or cyclist | 63% (60–66) |
 | "Accident" | 0.7% (0.2–1.2) |
 | Articles that mention a driver (exceptional / ordinary) | 86% / 79%, intervals overlap |
 
+Corrected 15 December 2026; see the [correction](docs/correction-2026-12-15.md). The extension now on the Chrome Web Store still uses the old rules and the old Toronto rate until its next update.
+
 - Police-matched sentences use the active voice about three times as often as newsroom sentences (30% vs 11%).
 - Headlines lean further toward the victim than body text.
-- Outlets mostly overlap: 6 of 72 outlet comparisons do not, all CityNews against CTV; one of those ("accident", 0 of 404 CityNews sentences) is an artifact of a zero-width interval. CityNews names the vehicle as the striker more often, in body text (63% vs 52%) and headlines (76% vs 57%) (D-103).
+- Outlets mostly overlap: 5 of 72 outlet comparisons do not, all CityNews against CTV; one of those ("accident", 0 of 404 CityNews sentences) is an artifact of a zero-width interval. In headlines CityNews names the vehicle more often (76% vs 59%). The body-text difference (63% vs 52%) no longer separates after the December 2026 correction (D-103, D-109).
 - Against police records (City of Toronto KSI data), 26% (23–30) of pedestrian and cyclist crashes that killed or seriously injured someone got an initial report in the corpus: 53% of fatal and 21% of serious-injury crashes. On 257 linked reports, `road_users` agreed with police on 98% and `severity` on 90%; most severity disagreements are victims who died after the first report (D-95).
 
 ## Evaluation

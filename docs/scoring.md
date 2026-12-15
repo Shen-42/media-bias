@@ -2,6 +2,8 @@
 
 Status: approved 2026-11-28 (D-106). The author chose the sentence count, with `nominal` counted as "no agent" and `accident_term` on its own line. Implemented as `nlp.score.summarize`, `analysis/score_reference.py` and codebook §4.9; the group is named `driver_not_agent`.
 
+Superseded in part by codebook v1.8 (D-109, 2026-12-15): the count now uses `hitter`, who is shown hitting. Toronto body 93.9% (92.7–95.1), headlines 94.7% (92.8–96.1). The figures below are the record of the November 2026 decision and use the old count. See `docs/correction-2026-12-15.md`.
+
 ## Summary
 
 I recommend against a single 0–100 score for each article. I recommend a sentence count with a pattern breakdown instead: "3 of 4 crash sentences hide or depersonalize the driver", shown with its interval and the Toronto reference rate. Four findings support this:

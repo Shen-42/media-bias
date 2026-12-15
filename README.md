@@ -17,7 +17,7 @@ Studies in the US, UK and elsewhere found that crash reports often hide the driv
 
 In 1,684 newsroom crash sentences from CityNews, CTV and Global (2023–2026):
 
-- 51% are passives with an agent ("a pedestrian was struck by a vehicle").
+- 52% are passives with an agent ("a pedestrian was struck by a vehicle").
 - When a driver or vehicle appears in the impact clause, it is the vehicle 83% of the time.
 - "Accident" appears in 0.7% of crash sentences. Ralph et al. found it in 47%.
 - Sentences that restate a police release use the active voice about three times as often as newsroom sentences (30% vs 11%).
