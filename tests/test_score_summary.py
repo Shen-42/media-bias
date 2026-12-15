@@ -1,4 +1,4 @@
-"""Sentence counts for the extension and pipeline (docs/scoring.md, D-106).
+"""Sentence counts for the extension and pipeline (docs/scoring.md, D-106; hitter, D-109).
 
 Example sentences are taken from codebook.md sections 2.1-2.5, never from the test set.
 """
@@ -13,13 +13,16 @@ import spacy
 from nlp.score import patterns, score_article, summarize, wilson
 
 
-def lab(voice="active", driver="person", actor="false", accident="false") -> dict:
-    return {
+def lab(voice="active", driver="person", actor="false", accident="false", hitter="driver") -> dict:
+    out = {
         "voice": [voice, "ev"],
         "driver_reference": [driver, "ev"],
         "vru_as_actor": [actor, "ev"],
         "accident_term": [accident, "ev"],
     }
+    if hitter is not None:
+        out["hitter"] = [hitter, "ev"]
+    return out
 
 
 def sent(part="body", quoted=False, **kw) -> dict:
@@ -29,31 +32,49 @@ def sent(part="body", quoted=False, **kw) -> dict:
 # --- patterns: one positive and one negative per counted pattern -----------------------
 
 
-@pytest.mark.parametrize("voice", ["agentless_passive", "intransitive", "nominal"])
-def test_no_agent_positive(voice):
-    p = patterns(lab(voice=voice, driver="absent"))
-    assert p["no_agent"] and p["driver_not_agent"]
+@pytest.mark.parametrize(
+    "hitter,pattern",
+    [
+        ("none", "no_agent"),
+        ("vehicle", "driver_as_vehicle"),
+        ("other", "other_agent"),
+        ("person", "person_not_driver"),
+        ("vru", "vru_as_actor"),
+    ],
+)
+def test_each_hitter_row_is_counted(hitter, pattern):
+    p = patterns(lab(hitter=hitter))
+    assert p[pattern] and p["driver_not_agent"]
 
 
-@pytest.mark.parametrize("voice", ["active", "passive_with_agent"])
-def test_no_agent_negative(voice):
-    assert not patterns(lab(voice=voice))["no_agent"]
-
-
-def test_driver_as_vehicle():
-    assert patterns(lab(driver="vehicle"))["driver_not_agent"]
-    assert not patterns(lab(driver="person"))["driver_as_vehicle"]
-
-
-def test_vru_as_actor():
-    assert patterns(lab(actor="true"))["driver_not_agent"]
-    assert not patterns(lab(actor="false"))["vru_as_actor"]
-
-
-def test_driver_as_agent_is_not_counted():
+def test_driver_hitter_is_not_counted():
     # "A driver struck a cyclist" / "A cyclist was struck by a driver"
-    assert not patterns(lab("active", "person"))["driver_not_agent"]
-    assert not patterns(lab("passive_with_agent", "person"))["driver_not_agent"]
+    p = patterns(lab(hitter="driver"))
+    assert not p["driver_not_agent"]
+    assert not any(
+        p[k] for k in ("no_agent", "driver_as_vehicle", "other_agent", "person_not_driver")
+    )
+
+
+def test_vehicle_hitter_counts_even_with_a_driver_in_the_clause():
+    # "A cyclist was struck by a car whose driver fled": driver_reference person, hitter vehicle
+    assert patterns(lab("passive_with_agent", "person", hitter="vehicle"))["driver_not_agent"]
+
+
+def test_people_against_objects_groups_persons_with_drivers():
+    assert not patterns(lab(hitter="person"))["driver_not_agent_people"]
+    assert patterns(lab(hitter="vehicle"))["driver_not_agent_people"]
+    assert not patterns(lab(hitter="driver"))["driver_not_agent_people"]
+
+
+def test_vru_as_actor_label_still_counts():
+    assert patterns(lab(actor="true", hitter="none"))["vru_as_actor"]
+    assert not patterns(lab(actor="false", hitter="driver"))["vru_as_actor"]
+
+
+def test_unclear_is_left_out():
+    p = patterns(lab(hitter="unclear"))
+    assert p["unclear"] and not p["driver_not_agent"]
 
 
 def test_accident_term_is_not_in_the_group():
@@ -61,28 +82,37 @@ def test_accident_term_is_not_in_the_group():
     assert p["accident_term"] and not p["driver_not_agent"]
 
 
+@pytest.mark.parametrize("voice", ["agentless_passive", "intransitive", "nominal"])
+def test_without_hitter_the_v17_rule_applies(voice):
+    # the French rules have no hitter yet
+    p = patterns(lab(voice=voice, driver="absent", hitter=None))
+    assert p["no_agent"] and p["driver_not_agent"]
+    assert not patterns(lab("active", "person", hitter=None))["driver_not_agent"]
+    assert patterns(lab(driver="vehicle", hitter=None))["driver_not_agent"]
+
+
 # --- summarize ------------------------------------------------------------------------
 
 
 def test_quoted_sentences_are_not_counted():
-    s = summarize([sent(voice="agentless_passive"), sent(quoted=True, voice="nominal")], {})
+    s = summarize([sent(hitter="none"), sent(quoted=True, hitter="none")], {})
     assert s["quoted"] == 1
     assert (s["body"]["n"], s["body"]["k"]) == (1, 1)
 
 
 def test_headline_is_counted_separately():
-    s = summarize([sent("headline", driver="vehicle"), sent("body")], {})
+    s = summarize([sent("headline", hitter="vehicle"), sent("body")], {})
     assert (s["headline"]["n"], s["headline"]["k"]) == (1, 1)
     assert (s["body"]["n"], s["body"]["k"]) == (1, 0)
 
 
 def test_no_rate_below_three_sentences():
-    s = summarize([sent(driver="vehicle"), sent(driver="vehicle")], {})
+    s = summarize([sent(hitter="vehicle"), sent(hitter="vehicle")], {})
     assert s["body"]["k"] == 2 and s["body"]["rate"] is None
 
 
 def test_rate_and_interval_from_three_sentences():
-    rows = [sent(driver="vehicle")] * 3 + [sent()]
+    rows = [sent(hitter="vehicle")] * 3 + [sent()]
     r = summarize(rows, {})["body"]["rate"]
     assert r["value"] == 0.75
     assert round(r["lo"], 2) == 0.30 and round(r["hi"], 2) == 0.95
@@ -90,8 +120,13 @@ def test_rate_and_interval_from_three_sentences():
 
 def test_empty_article():
     s = summarize([], {})
-    assert s["body"] == {"n": 0, "k": 0, "counts": s["body"]["counts"], "rate": None}
+    assert s["body"] == {"n": 0, "k": 0, "counts": s["body"]["counts"], "rate": None, "unclear": 0}
     assert set(s["body"]["counts"].values()) == {0}
+
+
+def test_unclear_sentences_leave_k_and_n():
+    s = summarize([sent(hitter="unclear"), sent(hitter="none"), sent()], {})
+    assert (s["body"]["n"], s["body"]["k"], s["body"]["unclear"]) == (2, 1, 1)
 
 
 def test_wilson_bounds():

@@ -20,7 +20,16 @@ NO_AGENT = {"agentless_passive", "intransitive", "nominal"}
 # below this many sentences a rate is not shown, only the count (docs/scoring.md)
 MIN_N_FOR_RATE = 3
 HIT_AND_RUN = re.compile(r"hit[- ]and[- ]run", re.I)
-PATTERNS = ("driver_not_agent", "no_agent", "driver_as_vehicle", "vru_as_actor", "accident_term")
+PATTERNS = (
+    "driver_not_agent",
+    "driver_not_agent_people",
+    "no_agent",
+    "driver_as_vehicle",
+    "other_agent",
+    "person_not_driver",
+    "vru_as_actor",
+    "accident_term",
+)
 
 
 def score_article(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en") -> list[dict]:
@@ -118,20 +127,45 @@ def phrase_spans(sent, flags: dict[str, bool]) -> list[dict]:
 
 
 def patterns(labels: dict) -> dict[str, bool]:
-    """Pattern flags for one crash sentence, from its rule labels (value, evidence) pairs."""
+    """Pattern flags for one crash sentence, from its rule labels (value, evidence) pairs.
+
+    Keyed on `hitter` (codebook §3.2, §4.9, D-109). Sentences without a `hitter` label (the
+    French rules) use the v1.7 rule on `voice` and `driver_reference` (D-106).
+    """
 
     def val(name: str) -> str:
         return str(labels.get(name, [""])[0]).lower()
 
-    p = {
-        "no_agent": val("voice") in NO_AGENT,
-        "driver_as_vehicle": val("driver_reference") == "vehicle",
-        "vru_as_actor": val("vru_as_actor") == "true",
-    }
-    # the counted group: no human driver is presented as the one who acted
-    p["driver_not_agent"] = any(p.values())
+    actor = val("vru_as_actor") == "true"
+    h = val("hitter")
+    if h:
+        p = {
+            "no_agent": h == "none",
+            "driver_as_vehicle": h == "vehicle",
+            "other_agent": h == "other",
+            "person_not_driver": h == "person",
+            "vru_as_actor": actor or h == "vru",
+        }
+        unclear = h == "unclear"
+    else:
+        p = {
+            "no_agent": val("voice") in NO_AGENT,
+            "driver_as_vehicle": val("driver_reference") == "vehicle",
+            "other_agent": False,
+            "person_not_driver": False,
+            "vru_as_actor": actor,
+        }
+        unclear = False
+    # the counted group: the sentence does not show a driver doing the hitting
+    p["driver_not_agent"] = not unclear and any(p.values())
+    # people against objects (for comparison with earlier studies): bare persons count as drivers
+    p["driver_not_agent_people"] = p["driver_not_agent"] and not (
+        p["person_not_driver"] and not p["vru_as_actor"]
+    )
     # shown on its own line, never folded into the group (D-106)
     p["accident_term"] = val("accident_term") == "true"
+    # a hitter slot the rules could not fill: left out of k and n (§3.2)
+    p["unclear"] = unclear
     return p
 
 
@@ -163,11 +197,15 @@ def summarize(sentences: list[dict], reference: dict | None = None) -> dict:
     """Counts of crash sentences by pattern, body and headline separately, quotes excluded.
 
     No weights and no combined score. A rate and 95% Wilson interval are given only when a
-    part has at least MIN_N_FOR_RATE non-quoted crash sentences.
+    part has at least MIN_N_FOR_RATE non-quoted crash sentences. Sentences whose hitter is
+    `unclear` are left out of k and n and counted separately.
     """
     out = {"quoted": sum(1 for s in sentences if s["quoted"])}
     for part in ("body", "headline"):
-        flags = [patterns(s["labels"]) for s in sentences if s["part"] == part and not s["quoted"]]
+        all_flags = [
+            patterns(s["labels"]) for s in sentences if s["part"] == part and not s["quoted"]
+        ]
+        flags = [f for f in all_flags if not f["unclear"]]
         n = len(flags)
         counts = {name: sum(f[name] for f in flags) for name in PATTERNS}
         k = counts["driver_not_agent"]
@@ -175,6 +213,12 @@ def summarize(sentences: list[dict], reference: dict | None = None) -> dict:
         if n >= MIN_N_FOR_RATE:
             lo, hi = wilson(k, n)
             rate = {"value": k / n, "lo": lo, "hi": hi}
-        out[part] = {"n": n, "k": k, "counts": counts, "rate": rate}
+        out[part] = {
+            "n": n,
+            "k": k,
+            "counts": counts,
+            "rate": rate,
+            "unclear": len(all_flags) - n,
+        }
     out["reference"] = load_reference() if reference is None else reference
     return out

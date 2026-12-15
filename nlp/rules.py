@@ -74,7 +74,16 @@ def find_impact(sent: Span) -> Impact:
     verbs = impact_verbs(sent)
     if verbs:
         v, prt = verbs[0]
-        return Impact(v, prt, clause_tokens(v))
+        toks = clause_tokens(v)
+        if _by_agent(v) is None:
+            # "struck and killed by a bus": the agent's words join the impact clause (D-109)
+            a = _conj_agent(v)
+            if a is not None:
+                seen = {t.i for t in toks}
+                toks = sorted(
+                    [*toks, *[t for t in a.subtree if t.i not in seen]], key=lambda t: t.i
+                )
+        return Impact(v, prt, toks)
     return Impact(None, None, list(sent))
 
 
@@ -117,7 +126,38 @@ def category(t: Token) -> str | None:
         return "person"
     if w in lx.PRONOUNS:
         return "pronoun"
+    if _is_semi(t) or _is_uhaul(t):  # D-109
+        return "vehicle"
     return None
+
+
+def _tok(doc, i: int) -> Token | None:
+    return doc[i] if 0 <= i < len(doc) else None
+
+
+def _is_semi(t: Token) -> bool:
+    """'semi', 'semi-truck', 'semi-trailer'; not 'semi-final' or 'semi-automatic'."""
+    if _lower(t) not in ("semi", "semis"):
+        return False
+    d = t.doc
+    prv, nxt, nn = _tok(d, t.i - 1), _tok(d, t.i + 1), _tok(d, t.i + 2)
+    if prv is not None and prv.text == "-":
+        return False
+    if nxt is not None and nxt.text == "-":
+        return nn is not None and _lower(nn) in ("truck", "trucks", "trailer", "trailers")
+    return True
+
+
+def _is_uhaul(t: Token) -> bool:
+    d, low = t.doc, _lower(t)
+    if low in ("u-haul", "uhaul"):
+        return True
+    p1, p2, n1, n2 = _tok(d, t.i - 1), _tok(d, t.i - 2), _tok(d, t.i + 1), _tok(d, t.i + 2)
+    if low == "haul" and p1 is not None and p1.text == "-" and p2 is not None and _lower(p2) == "u":
+        return True
+    return (
+        low == "u" and n1 is not None and n1.text == "-" and n2 is not None and _lower(n2) == "haul"
+    )
 
 
 def _has_driving_modifier(t: Token) -> bool:
@@ -203,13 +243,32 @@ def _objects(v: Token) -> list[Token]:
     return objs
 
 
-def _agent(v: Token) -> Token | None:
+def _by_agent(v: Token) -> Token | None:
     for c in v.children:
         if c.dep_ == "agent" or (c.dep_ == "prep" and _lower(c) == "by"):
             for g in c.children:
                 if g.dep_ == "pobj":
                     return g
     return None
+
+
+def _conj_agent(v: Token) -> Token | None:
+    """By-agent of a bare passive conjunct with no subject of its own: in "struck and killed
+    by a bus" the parser hangs "by a bus" on "killed" (D-109)."""
+    for c in v.children:
+        if (
+            c.dep_ == "conj"
+            and c.tag_ == "VBN"
+            and not any(g.dep_ in ("nsubj", "nsubjpass") for g in c.children)
+        ):
+            a = _by_agent(c)
+            if a is not None:
+                return a
+    return None
+
+
+def _agent(v: Token) -> Token | None:
+    return _by_agent(v) or _conj_agent(v)
 
 
 def _is_user(t: Token | None) -> bool:
@@ -345,6 +404,82 @@ def accident_term(sent: Span) -> tuple[bool, str]:
     return False, "no 'accident'"
 
 
+# hitter (codebook §3.2): counted as `person` in this attribute only, never as road users
+HITTER_PERSONS = {
+    "suspect",
+    "suspects",
+    "accused",
+    "officer",
+    "officers",
+    "motorcyclist",
+    "motorcyclists",
+}
+RELATIVE = {"who", "that", "which", "whom"}
+NO_AGENT_VOICES = {"agentless_passive", "intransitive", "nominal"}
+
+
+def _person_kind(h: Token) -> str:
+    return "driver" if _has_driving_modifier(h) else "person"
+
+
+def _resolve_hitter(h: Token | None) -> tuple[Token | None, str]:
+    if h is None or h.dep_ == "expl":
+        return None, "unclear"
+    if _lower(h) in RELATIVE:
+        v = h.head
+        if (
+            v.dep_ in ("relcl", "acl")
+            and v.head is not v
+            and v.head.pos_ in ("NOUN", "PROPN", "PRON")
+        ):
+            h = v.head
+        else:
+            return h, "unclear"
+    low, cat = _lower(h), category(h)
+    if cat in ("driver", "vru", "vehicle"):
+        return h, cat
+    if cat in ("person", "pronoun"):
+        if _has_driving_modifier(h):
+            return h, "driver"
+        # a personal pronoun after a driver noun in the same sentence refers to that driver
+        if cat == "pronoun" and any(category(t) == "driver" for t in h.doc[: h.i]):
+            return h, "driver"
+        return h, "vru" if _vru_like(h) else "person"
+    if low in HITTER_PERSONS or _lemma(h) in HITTER_PERSONS:
+        return h, _person_kind(h)
+    # a named person: NER PERSON with no determiner ("Smith", not "a Toyota Sienna")
+    if h.ent_type_ == "PERSON" and not any(c.dep_ == "det" for c in h.children):
+        return h, _person_kind(h)
+    if low == "old" and any(_lower(t) == "year" for t in h.subtree):  # "a 39-year-old"
+        return h, _person_kind(h)
+    if low == "one":  # "one of the suspects"
+        for t in h.subtree:
+            if t is not h and (_lower(t) in HITTER_PERSONS or category(t) in ("person", "driver")):
+                return h, "driver" if category(t) == "driver" else "person"
+    if low == "it":
+        return h, "other"
+    if h.pos_ == "PRON":
+        return h, "unclear"
+    return h, "other"
+
+
+def hitter(sent: Span) -> tuple[str, str]:
+    """Who or what the impact clause shows hitting (codebook §3.2, D-109)."""
+    v, _ = voice(sent)
+    if v in NO_AGENT_VOICES:
+        return "none", f"no hitter in the grammar (voice {v})"
+    imp = find_impact(sent)
+    if imp.verb is None:
+        return "none", "no impact verb"
+    h = _agent(imp.verb) if v == "passive_with_agent" else _subject(imp, sent)
+    tok, kind = _resolve_hitter(h)
+    if kind == "unclear":
+        return "unclear", "hitter slot, but no hitter found" + (
+            f" ('{tok.text}')" if tok is not None else ""
+        )
+    return kind, f"'{' '.join(t.text for t in tok.subtree)}' is shown hitting"
+
+
 def label_crash_sentence(sent: Span) -> dict[str, tuple]:
     return {
         "voice": voice(sent),
@@ -352,4 +487,5 @@ def label_crash_sentence(sent: Span) -> dict[str, tuple]:
         "focus": focus(sent),
         "vru_as_actor": vru_as_actor(sent),
         "accident_term": accident_term(sent),
+        "hitter": hitter(sent),
     }

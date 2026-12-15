@@ -92,5 +92,12 @@ Next (author's order, 2026-11-22): human-labeled sample of this corpus by the au
 - Open follow-up from the live check (changes corpus labels, so it waits for the author):
   - `driver_not_agent` counts no-agent grammar even when the impact clause names a person as driver: 89 of 1,796 non-quoted body sentences in initial reports (85 nominal, 3 intransitive, 1 agentless). Matches the approved definition; excluding `driver_reference = person` is an option.
 
+## Study correction (2026-12-15, branch `study-correction`)
+- Done (D-109, D-110): codebook v1.8. New derived attribute `hitter` (who is shown hitting); `driver_not_agent` counts from it, drivers only; by-agent of a coordinated passive and "semi"/"U-Haul" fixed. Rule labels rebuilt for every English article with a crash sentence (13,563 articles in three databases); the rebuild matched a full recompute with 0 differences. Police-overlap and coreference outputs were carried over unchanged, because the Hugging Face cache is not on this machine.
+- Toronto body count 87.1% → 93.9% (90.9% with any person counted as a driver). Outlet comparisons that do not overlap: 5 of 72 (was 6). Short note in `docs/writeup.md`, full note in `docs/correction-2026-12-15.md`, hitter comparisons in `analysis/hitter_measures.py`.
+- Database backups from before the rebuild are in `data/backup/*-pre-D109.sqlite`. Keep them until the branch is merged.
+- The extension on the Chrome Web Store still uses the old rules and Toronto rate until its next update. The extension source now ships the new count but the old popup wording; the new popup is on branch `extension-newcomer-review`.
+- Logged, not fixed: near misses, e-scooter riders as plain persons, the bare-person crash-sentence mismatch (D-110); `analysis/aggregate.py` `excerpts()` has no fixed row order; "semi-tractor" is not a vehicle word.
+
 ## Blockers
 - None.
