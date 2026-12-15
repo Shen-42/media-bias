@@ -103,7 +103,7 @@ Next (author's order, 2026-11-22): human-labeled sample of this corpus by the au
 
 - Done: design saved as `docs/designs/extension-newcomer.md` (four stages and a release check). No extension code changed yet.
 - Next: Goldfish review of the design (`/egm:egm-review`), then the newcomer test on the current popup, then stage 0 and stage 1.
-- Open: the design's Q1–Q9. A build from this tree must not be tagged until stage 2 lands: the popup's rows cannot account for its count.
+- Decided 2026-12-15: v0.4.0 is stages 1 and 2, v0.5.0 is stages 3 and 4. Still undecided: U1–U4 in the design. A build from this tree must not be tagged until stage 2 lands: the popup's rows cannot account for its count.
 
 ## Blockers
 - None.
