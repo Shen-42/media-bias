@@ -62,3 +62,17 @@ def test_charge_name_is_left_alone(nlp):
 def test_intransitive_gets_a_note_without_rewrite(nlp):
     sg = R.suggest(next(nlp("A cyclist and a car collided on Queen Street.").sents))
     assert sg and all(s["rewrite"] is None for s in sg)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A man was struck and later killed by a bus.",
+        "The woman was struck on Monday and was killed by a second car.",
+    ],
+)
+def test_agent_on_a_later_verb_does_not_raise(nlp, text):
+    # the by-phrase hangs on a coordinated verb outside the verb group; in the extension an
+    # exception here failed the whole page
+    for s in R.suggest(nlp(text)[:]):
+        assert s["point"]

@@ -137,7 +137,11 @@ def passive_rewrite(sent: Span) -> str | None:
     for g in reversed(group):
         agent = rules._agent(g)
         if agent is not None:
-            by = next(c for c in g.children if c.dep_ == "agent" or c.text.lower() == "by")
+            by = next((c for c in g.children if c.dep_ == "agent" or c.text.lower() == "by"), None)
+            if by is None:
+                # the by-phrase hangs on a verb outside the group ("struck and later
+                # killed by a bus"): no safe rewrite
+                return None
             break
     if agent is not None:
         cat = rules.category(agent)
