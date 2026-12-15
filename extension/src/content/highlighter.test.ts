@@ -95,6 +95,62 @@ it("opens a card when a highlighted phrase is clicked, and Escape closes it", ()
   expect(document.getElementById("cfl-card")).toBeNull();
 });
 
+it("opens the card and does not follow the link when the phrase is inside a link (bug 8)", () => {
+  document.querySelector("article p:nth-of-type(2)")!.innerHTML = '<a href="/other">A car hit a cyclist on Bloor.</a>';
+  g.__cfl?.show(sentences);
+  const text = document.querySelector("a")!.firstChild!;
+  (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => {
+    const r = document.createRange();
+    r.setStart(text, 3);
+    return r;
+  };
+  const ev = new MouseEvent("click", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 });
+  let reachedPage = false;
+  document.querySelector("a")!.addEventListener("click", () => (reachedPage = true));
+  document.querySelector("a")!.dispatchEvent(ev);
+  expect(document.getElementById("cfl-card")).toBeTruthy();
+  expect(ev.defaultPrevented).toBe(true);
+  expect(reachedPage).toBe(false);
+});
+
+it("leaves a click on unmarked words alone", () => {
+  g.__cfl?.show(sentences);
+  (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => {
+    const r = document.createRange();
+    r.setStart(document.querySelector("h1")!.firstChild!, 1);
+    return r;
+  };
+  const ev = new MouseEvent("click", { bubbles: true, cancelable: true });
+  document.body.dispatchEvent(ev);
+  expect(ev.defaultPrevented).toBe(false);
+});
+
+it("shows every mark under the click in one card (bug 10)", () => {
+  const two: PageSentence[] = [
+    {
+      index: 0,
+      part: "body",
+      text: "A car hit a cyclist on Bloor.",
+      marks: [
+        { ...mark("driver_as_vehicle", 2, 5), title: "Vehicle named", evidence: "first" },
+        { ...mark("accident_term", 0, 9), title: "Second pattern", evidence: "second" },
+      ],
+    },
+  ];
+  g.__cfl?.show(two);
+  const text = document.querySelector("article p:nth-of-type(2)")!.firstChild!;
+  (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => {
+    const r = document.createRange();
+    r.setStart(text, 3);
+    return r;
+  };
+  document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(g.__cfl?.cardText()).toEqual([
+    { title: "Vehicle named", body: "Rule evidence: first" },
+    { title: "Second pattern", body: "Rule evidence: second" },
+  ]);
+});
+
 it("installs once", () => {
   const first = g.__cfl;
   installHighlighter();

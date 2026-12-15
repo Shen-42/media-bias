@@ -10,7 +10,8 @@ const pct = (x: number | undefined) => (x === undefined ? "–" : `${Math.round(
 export function Summary({ summary: s }: { summary: S }) {
   const { body, headline } = s;
   const ref = (part: PartName, p: keyof S["body"]["counts"]) => s.reference[part]?.[p];
-  if (!body.n && !headline.n) return <p className="muted pad">No crash-describing sentences found on this page.</p>;
+  // every crash sentence is quoted or unclear: nothing to count; the list below shows them
+  if (!body.n && !headline.n) return null;
   return (
     <section className="summary" aria-label="Counts">
       {body.n > 0 && (

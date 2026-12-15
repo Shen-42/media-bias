@@ -34,10 +34,15 @@ export interface Summary {
   reference: Partial<Record<"body" | "headline", Partial<Record<Pattern, number>>>>;
 }
 
-export interface Labeled {
+// A page with a crash that involves someone walking or cycling (nlp/score.py score_page).
+export interface Report {
+  page: "report";
   sentences: ScoredSentence[];
   summary: Summary;
 }
+
+// `car_only`: a crash story with no such sentence found. `none`: anything else.
+export type Labeled = Report | { page: "none" | "car_only"; sentences: []; summary: null };
 
 export type ToWorker = { id: number; page: PageText };
 export type FromWorker =
@@ -46,6 +51,7 @@ export type FromWorker =
   | { type: "result"; id: number; labeled?: Labeled; error?: string };
 
 export class UnsupportedLanguage extends Error {}
+export class LabelerStartError extends Error {}
 
 export interface Labeler {
   score(page: PageText): Promise<Labeled>;
@@ -62,7 +68,7 @@ export function createLabeler(worker: WorkerLike): Labeler {
     const m = e.data;
     if (m.type === "failed") {
       failed = m.error;
-      for (const p of pending.values()) p.reject(new Error(`the labeler did not start (${m.error})`));
+      for (const p of pending.values()) p.reject(new LabelerStartError(`the labeler did not start (${m.error})`));
       pending.clear();
     } else if (m.type === "result") {
       const p = pending.get(m.id);
@@ -79,7 +85,7 @@ export function createLabeler(worker: WorkerLike): Labeler {
       if (page.lang !== "en") {
         return Promise.reject(new UnsupportedLanguage(`pages in "${page.lang}" are not supported; English only`));
       }
-      if (failed) return Promise.reject(new Error(`the labeler did not start (${failed})`));
+      if (failed) return Promise.reject(new LabelerStartError(`the labeler did not start (${failed})`));
       const id = next++;
       return new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject });

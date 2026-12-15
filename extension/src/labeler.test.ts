@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { type FromWorker, type ToWorker, UnsupportedLanguage, createLabeler } from "./labeler";
+import { type FromWorker, LabelerStartError, type ToWorker, UnsupportedLanguage, createLabeler } from "./labeler";
 
 function fakeWorker() {
   const sent: ToWorker[] = [];
@@ -12,7 +12,7 @@ function fakeWorker() {
   return w;
 }
 
-const page = { title: "Cyclist struck", text: "A cyclist was struck.", lang: "en" };
+const page = { title: "Cyclist struck", text: "A cyclist was struck.", lang: "en", kind: "html" as const };
 
 it("sends the page to the worker and resolves with its sentences and summary", async () => {
   const w = fakeWorker();
@@ -37,6 +37,7 @@ it("rejects pending and later requests when the labeler fails to start", async (
   w.reply({ type: "failed", error: "no wasm" });
   await expect(p).rejects.toThrow(/did not start \(no wasm\)/);
   await expect(labeler.score(page)).rejects.toThrow(/did not start/);
+  await expect(labeler.score(page)).rejects.toBeInstanceOf(LabelerStartError);
 });
 
 it("refuses non-English pages without calling the worker", async () => {

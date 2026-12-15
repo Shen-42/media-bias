@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import spacy
 
-from nlp.score import COUNTED, patterns, score_article, summarize, wilson
+from nlp.score import COUNTED, patterns, score_article, score_page, summarize, wilson
 
 
 def lab(voice="active", driver="person", actor="false", accident="false", hitter="driver") -> dict:
@@ -183,8 +183,10 @@ def fixture_article(nlp) -> dict:
         "A cyclist was killed in an accident with a truck on Bloor.\n"
         "“A cyclist was hit,” a witness said."
     )
-    sentences = score_article(nlp, nlp, title, text)
-    return {"sentences": sentences, "summary": summarize(sentences, FIXTURE_REF)}
+    out = score_page(nlp, nlp, title, text)
+    assert out["page"] == "report"
+    # fixed reference rates, so the popup tests do not move with the study's table
+    return {**out, "summary": summarize(out["sentences"], FIXTURE_REF)}
 
 
 def test_extension_fixture_matches_python(nlp):

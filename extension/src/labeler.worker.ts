@@ -11,14 +11,14 @@ const PY_INIT = `
 import json, sys
 sys.path.insert(0, "/app")
 import spacy
-from nlp.score import score_article, summarize
+from nlp.score import score_page
 
 NLP = spacy.load("en_core_web_sm")
 
 def score(title, text):
     # same limits as the old scoring server: 500 characters of headline, 200,000 of text
-    sentences = score_article(NLP, NLP, title[:500], text[:200_000], "en")
-    return json.dumps({"sentences": sentences, "summary": summarize(sentences)})
+    # English only: the popup checks the page's language before it calls this
+    return json.dumps(score_page(NLP, NLP, title[:500], text[:200_000]))
 `;
 
 async function start() {

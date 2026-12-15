@@ -1,27 +1,24 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Browser, Saved } from "../browser";
-import type { Labeled, Labeler } from "../labeler";
+import { type Labeled, type Labeler, LabelerStartError, type Report } from "../labeler";
+import { PageError } from "../pageText";
 import { App } from "./App";
 import fixture from "./fixture.json";
 
 // fixture.json is written by tests/test_score_summary.py from nlp/score.py
-const labeled = fixture as unknown as Labeled;
+const labeled = fixture as unknown as Report;
 const tab = { id: 7, url: "https://news.example/crash" };
-const none: Labeled = {
-  sentences: [],
-  summary: {
-    quoted: 0,
-    body: { n: 0, k: 0, counts: {} as never, rate: null },
-    headline: { n: 0, k: 0, counts: {} as never, rate: null },
-    reference: {},
-  },
-};
+const none: Labeled = { page: "none", sentences: [], summary: null };
+const carOnly: Labeled = { page: "car_only", sentences: [], summary: null };
+const TEXT = "A cyclist was struck by a pickup truck on Bloor Street on Monday night. ".repeat(4);
 
 function fakeBrowser(over: Partial<Browser> = {}): Browser {
   return {
     activeTab: vi.fn(async () => tab),
-    readPage: vi.fn(async () => ({ title: "t", text: "x", lang: "en" })),
+    readPage: vi.fn(async () => ({ title: "t", text: TEXT, lang: "en", kind: "html" as const })),
+    currentUrl: vi.fn(async () => tab.url as string | null),
+    clearBadge: vi.fn(async () => {}),
     load: vi.fn(async () => null),
     save: vi.fn(async () => {}),
     setBadge: vi.fn(async () => {}),
@@ -94,20 +91,122 @@ it("reports sentences it could not find in the page", async () => {
   expect(await screen.findByText("2 of 5 sentences could not be found in the page to highlight.")).toBeTruthy();
 });
 
-it("says so when there are no crash sentences", async () => {
-  render(<App labeler={labeler(none)} browser={fakeBrowser()} />);
-  expect((await screen.findAllByText("No crash-describing sentences found on this page.")).length).toBeGreaterThan(0);
+it("says once that no crash involving someone walking or cycling was found (bugs 1, 17)", async () => {
+  const b = fakeBrowser();
+  render(<App labeler={labeler(none)} browser={b} />);
+  const msg = "No crash involving someone walking or cycling found on this page.";
+  expect(await screen.findAllByText(msg)).toHaveLength(1);
+  expect(document.body.textContent).not.toMatch(/No crash-describing sentences/);
+  expect(b.save).not.toHaveBeenCalled();
+  expect(b.setBadge).not.toHaveBeenCalled();
+  expect(b.highlight).not.toHaveBeenCalled();
+  expect(b.clearBadge).toHaveBeenCalledWith(tab);
 });
 
-it("shows the error when labeling fails", async () => {
-  render(<App labeler={labeler(new Error('pages in "fr" are not supported; English only'))} browser={fakeBrowser()} />);
-  expect(await screen.findByText(/Could not label this page: pages in "fr" are not supported/)).toBeTruthy();
+it("has its own message for a crash story with no pedestrian or cyclist found", async () => {
+  const b = fakeBrowser();
+  render(<App labeler={labeler(carOnly)} browser={b} />);
+  expect(
+    await screen.findByText(
+      "This looks like a crash story, but we didn't find a sentence about someone walking or cycling being hit.",
+    ),
+  ).toBeTruthy();
+  expect(b.save).not.toHaveBeenCalled();
 });
 
-it("shows the error when the page cannot be read", async () => {
-  const b = fakeBrowser({ readPage: vi.fn(() => Promise.reject(new Error("Cannot access a chrome:// URL"))) });
+const page = (over: object) => vi.fn(async () => ({ title: "t", text: TEXT, lang: "en", kind: "html" as const, ...over }));
+
+it.each([
+  [{ lang: "fr" }, "This page is in French. This tool reads English only."],
+  [{ lang: "xx" }, "This page isn't in English. This tool reads English only."],
+  [{ kind: "pdf" }, "This is a PDF. This tool reads web pages only."],
+  [{ text: "Too short." }, "We couldn't find article text on this page."],
+])("gives a plain message for a page it cannot work on: %o (bug 12)", async (over, message) => {
+  const l = labeler(labeled);
+  render(<App labeler={l} browser={fakeBrowser({ readPage: page(over) })} />);
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(l.score).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["restricted", "Chrome doesn't let extensions read this page."],
+  ["pdf", "This is a PDF. This tool reads web pages only."],
+  ["failed", "We couldn't read this page."],
+] as const)("gives a plain message when the page cannot be read: %s (bug 12)", async (kind, message) => {
+  const b = fakeBrowser({ readPage: vi.fn(() => Promise.reject(new PageError(kind))) });
   render(<App labeler={labeler(labeled)} browser={b} />);
-  expect(await screen.findByText(/Cannot access a chrome:\/\/ URL/)).toBeTruthy();
+  expect(await screen.findByText(message)).toBeTruthy();
+});
+
+it("never shows the text of an error (bug 12)", async () => {
+  const secret = "Cannot access https://news.example/crash: A cyclist was struck";
+  const { unmount } = render(<App labeler={labeler(new Error(secret))} browser={fakeBrowser()} />);
+  expect(await screen.findByText("Something went wrong while labeling this page.")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("news.example");
+  expect(document.body.textContent).not.toContain("A cyclist was struck");
+  unmount();
+  render(<App labeler={labeler(new LabelerStartError(secret))} browser={fakeBrowser()} />);
+  expect(await screen.findByText("This tool couldn't start.")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("news.example");
+  unmount();
+  const b = fakeBrowser({ readPage: vi.fn(() => Promise.reject(new Error(secret))) });
+  render(<App labeler={labeler(labeled)} browser={b} />);
+  expect(await screen.findByText("We couldn't read this page.")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("news.example");
+});
+
+it.each([
+  ["another address", "https://news.example/other"],
+  ["a closed tab or a withheld address", null],
+])("saves nothing when the tab shows %s by the time labeling ends (bug 13)", async (_name, now) => {
+  const b = fakeBrowser({ currentUrl: vi.fn(async () => now) });
+  render(<App labeler={labeler(labeled)} browser={b} />);
+  expect(
+    await screen.findByText("The page changed before we finished. Click the icon again on the page you want."),
+  ).toBeTruthy();
+  expect(b.save).not.toHaveBeenCalled();
+  expect(b.setBadge).not.toHaveBeenCalled();
+  expect(b.highlight).not.toHaveBeenCalled();
+});
+
+it("treats a change after # as the same page", async () => {
+  const b = fakeBrowser({ currentUrl: vi.fn(async () => `${tab.url}#comments`) });
+  render(<App labeler={labeler(labeled)} browser={b} />);
+  expect(await screen.findByText("3 of 4")).toBeTruthy();
+  expect(b.save).toHaveBeenCalledWith(tab, { url: tab.url, labeled, highlights: true });
+});
+
+it("checks the page again before putting highlights back", async () => {
+  const currentUrl = vi.fn(async () => tab.url as string | null);
+  const b = fakeBrowser({ currentUrl });
+  render(<App labeler={labeler(labeled)} browser={b} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Clear highlights" }));
+  await waitFor(() => expect(b.clearHighlights).toHaveBeenCalled());
+  const saves = vi.mocked(b.save).mock.calls.length;
+  currentUrl.mockResolvedValue("https://news.example/other");
+  fireEvent.click(screen.getAllByRole("button", { name: /^Show sentence/ })[1]);
+  expect(await screen.findByText(/The page changed before we finished/)).toBeTruthy();
+  expect(b.save).toHaveBeenCalledTimes(saves);
+  expect(b.highlight).toHaveBeenCalledTimes(1);
+});
+
+it("says so when the sentence is not on the page (bug 9)", async () => {
+  const b = fakeBrowser({ scrollTo: vi.fn(async () => false) });
+  render(<App labeler={labeler(labeled)} browser={b} />);
+  fireEvent.click((await screen.findAllByRole("button", { name: /^Show sentence/ }))[1]);
+  expect(await screen.findByText("We couldn't find this sentence on the page.")).toBeTruthy();
+});
+
+it("says so when the page cannot be marked again (bug 18)", async () => {
+  const highlight = vi.fn(async (_t: unknown, s: unknown[]) => ({ found: s.length, total: s.length }));
+  const b = fakeBrowser({ highlight });
+  render(<App labeler={labeler(labeled)} browser={b} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Clear highlights" }));
+  await waitFor(() => expect(b.clearHighlights).toHaveBeenCalled());
+  highlight.mockRejectedValue(new Error("Frame was removed"));
+  fireEvent.click(screen.getAllByRole("button", { name: /^Show sentence/ })[1]);
+  expect(await screen.findByText("We couldn't find this sentence on the page.")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("Frame was removed");
 });
 
 it("shows the first-run note once and remembers the dismissal", async () => {
