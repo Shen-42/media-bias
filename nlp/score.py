@@ -44,6 +44,8 @@ WEAPON_NOUNS = {
     "bottle", "knife", "bat", "hammer", "rock", "brick", "stick", "pipe", "bar", "club",
     "glass", "fist", "weapon", "object",
 }  # fmt: skip
+# what a collision does to the person struck: "struck and killed", "hit and dragged"
+HARM_VERBS = {"kill", "injure", "hurt", "wound", "drag", "pin", "knock", "throw", "crush", "trap"}
 DRIVER_OF = re.compile(r"\bdriver(s?) of\b", re.I)
 
 
@@ -104,14 +106,14 @@ def score_article(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en") -> l
 
 
 def _joined_verbs(v) -> list:
-    """Verbs joined to the impact verb that share its subject: "struck and killed". The
-    parser hangs the object ("a pedestrian") or the by-phrase on the last of them."""
+    """Harm verbs joined to the impact verb that share its subject: "struck and killed".
+    The parser hangs the object ("a pedestrian") or the by-phrase on the last of them."""
     out, todo = [], [v]
     while todo:
         for c in todo.pop().children:
             if (
                 c.dep_ == "conj"
-                and c.pos_ == "VERB"
+                and c.lemma_.lower() in HARM_VERBS
                 and not any(g.dep_ in ("nsubj", "nsubjpass") for g in c.children)
             ):
                 out.append(c)

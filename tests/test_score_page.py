@@ -226,3 +226,10 @@ def test_a_second_verb_with_its_own_subject_adds_no_party(nlp):
     # "the crowd cheered a cyclist" is another clause, not part of the hit
     sent = nlp("The ball hit the wall and the crowd cheered a cyclist.")[:]
     assert not is_party_sentence(sent, rules.find_impact(sent))
+
+
+def test_a_joined_verb_that_is_not_about_harm_adds_no_party(nlp):
+    # "replace them" is not part of a collision
+    sent = nlp("Lawyers asked the court to strike down parts of the law and replace them.")[:]
+    imp = rules.find_impact(sent)
+    assert imp.verb is not None and not is_party_sentence(sent, imp)
