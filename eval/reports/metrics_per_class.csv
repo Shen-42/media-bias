@@ -4,10 +4,10 @@ voice,rule,random,agentless_passive,1.0,1.0,1.0,6
 voice,rule,random,nominal,1.0,1.0,1.0,13
 voice,rule,random,passive_with_agent,1.0,1.0,1.0,29
 voice,rule,disagreement,active,1.0,0.8333333333333334,0.9090909090909091,12
-voice,rule,disagreement,agentless_passive,0.8,1.0,0.8888888888888888,4
+voice,rule,disagreement,agentless_passive,1.0,1.0,1.0,4
 voice,rule,disagreement,intransitive,0.0,0.0,0.0,0
 voice,rule,disagreement,nominal,1.0,1.0,1.0,6
-voice,rule,disagreement,passive_with_agent,1.0,0.9,0.9473684210526315,10
+voice,rule,disagreement,passive_with_agent,1.0,1.0,1.0,10
 voice,nli,random,active,0.0,0.0,0.0,4
 voice,nli,random,agentless_passive,0.5,0.16666666666666666,0.25,6
 voice,nli,random,nominal,0.26,1.0,0.4126984126984127,13
@@ -29,9 +29,9 @@ voice,qwen,disagreement,passive_with_agent,0.3333333333333333,0.4,0.363636363636
 driver_reference,rule,random,absent,0.7857142857142857,0.9166666666666666,0.8461538461538461,12
 driver_reference,rule,random,person,0.8333333333333334,0.625,0.7142857142857143,8
 driver_reference,rule,random,vehicle,1.0,0.96875,0.9841269841269841,32
-driver_reference,rule,disagreement,absent,0.375,0.6666666666666666,0.48,9
+driver_reference,rule,disagreement,absent,0.4,0.6666666666666666,0.5,9
 driver_reference,rule,disagreement,person,0.3333333333333333,0.4,0.36363636363636365,5
-driver_reference,rule,disagreement,vehicle,0.9,0.5,0.6428571428571429,18
+driver_reference,rule,disagreement,vehicle,0.9090909090909091,0.5555555555555556,0.6896551724137931,18
 driver_reference,nli,random,absent,1.0,0.25,0.4,12
 driver_reference,nli,random,person,0.5454545454545454,0.75,0.631578947368421,8
 driver_reference,nli,random,vehicle,0.7631578947368421,0.90625,0.8285714285714286,32
