@@ -142,6 +142,13 @@ def check(nlp, text: str) -> tuple[bool, bool]:
         "A woman was hit while walking with her dog.",
         "A man was struck on Bloor Street.",
         "A cyclist is in hospital after a crash on Bloor.",
+        # "struck and killed": the parser hangs the object or the by-phrase on "killed"
+        "A driver struck and killed a pedestrian.",
+        "An SUV struck and killed a cyclist.",
+        "A pedestrian was struck and killed by a bus.",
+        "He struck and killed a pedestrian.",
+        "Police say he hit and seriously injured a woman on Queen Street.",
+        "A man was struck and killed by an SUV.",
     ],
 )
 def test_sentence_is_kept(nlp, text):
@@ -203,3 +210,19 @@ def test_recasing_never_changes_length():
     assert _recased("İSTANBUL CRASH") == "İSTANBUL CRASH"  # lower-casing İ adds a character
     assert _recased("12:05") == "12:05"
     assert _recased("Ⅷ") == "Ⅷ"  # a letter whose lower case is not a letter position
+
+
+def test_struck_and_killed_with_a_pronoun_subject_gets_a_report(nlp):
+    out = score_page(
+        nlp,
+        nlp,
+        "Man charged after fatal crash",
+        "Police say he struck and killed a pedestrian on Main Street. He drove a pickup truck.",
+    )
+    assert out["page"] == "report"
+
+
+def test_a_second_verb_with_its_own_subject_adds_no_party(nlp):
+    # "the crowd cheered a cyclist" is another clause, not part of the hit
+    sent = nlp("The ball hit the wall and the crowd cheered a cyclist.")[:]
+    assert not is_party_sentence(sent, rules.find_impact(sent))

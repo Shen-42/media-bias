@@ -103,6 +103,40 @@ def score_article(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en") -> l
     return [d for d, _, _ in _scored(nlp_sm, nlp_trf, title, text, lang)]
 
 
+def _joined_verbs(v) -> list:
+    """Verbs joined to the impact verb that share its subject: "struck and killed". The
+    parser hangs the object ("a pedestrian") or the by-phrase on the last of them."""
+    out, todo = [], [v]
+    while todo:
+        for c in todo.pop().children:
+            if (
+                c.dep_ == "conj"
+                and c.pos_ == "VERB"
+                and not any(g.dep_ in ("nsubj", "nsubjpass") for g in c.children)
+            ):
+                out.append(c)
+                todo.append(c)
+    return out
+
+
+def _parties(sent, imp) -> tuple:
+    """(subject, parties to the collision, the struck). The parties are the impact verb's
+    subject, objects and by-agent, with those of the verbs joined to it. The struck are
+    the objects, and the subject of a passive."""
+    v = imp.verb
+    subj = rules._subject(imp, sent)
+    objects = list(rules._objects(v))
+    agents = []
+    for j in _joined_verbs(v):
+        objects += [c for c in j.children if c.dep_ in ("dobj", "obj", "dative")]
+        agents += [a for a in [rules._agent(j)] if a is not None]
+    parties = [*rules._parties(imp), *([subj] if subj is not None else []), *objects, *agents]
+    struck = list(objects)
+    if subj is not None and rules.is_passive(v, bool(rules._objects(v))):
+        struck.append(subj)
+    return subj, parties, struck
+
+
 def is_party_sentence(sent, imp) -> bool:
     """A road user is a party to the collision: subject, object or by-agent of the impact
     verb. A person merely mentioned elsewhere in the sentence does not count."""
@@ -115,14 +149,9 @@ def is_party_sentence(sent, imp) -> bool:
             if c.dep_ == "prep" and c.lower_ == "with":
                 if any(g.dep_ == "pobj" and g.lemma_.lower() in WEAPON_NOUNS for g in c.children):
                     return False
-    subj = rules._subject(imp, sent)
-    parties = [*rules._parties(imp), *([subj] if subj is not None else [])]
+    subj, parties, struck = _parties(sent, imp)
     if any(rules.category(t) in ("vru", "vehicle", "driver") for t in parties):
         return True
-    # the struck person: the object, or the subject of a passive
-    struck = list(rules._objects(v))
-    if subj is not None and rules.is_passive(v, bool(struck)):
-        struck.append(subj)
     return any(rules.category(t) in ("person", "pronoun") for t in struck)
 
 
@@ -135,9 +164,7 @@ def is_near_miss(sent, imp) -> bool:
 def _has_road_party(sent, imp) -> bool:
     if imp.verb is None:
         return bool(crash.MOTOR_RE.search(sent.text))
-    subj = rules._subject(imp, sent)
-    parties = [*rules._parties(imp), *([subj] if subj is not None else [])]
-    return any(rules.category(t) in ("vehicle", "driver") for t in parties)
+    return any(rules.category(t) in ("vehicle", "driver") for t in _parties(sent, imp)[1])
 
 
 def _filter_text(d: dict) -> str:
