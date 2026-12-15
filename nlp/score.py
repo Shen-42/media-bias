@@ -53,7 +53,9 @@ def _recased(text: str) -> str:
     if not any(c.isalpha() for c in text) or any(c.islower() for c in text):
         return text
     low = text.lower()
-    i = next(k for k, c in enumerate(low) if c.isalpha())
+    i = next((k for k, c in enumerate(low) if c.isalpha()), None)
+    if i is None or len(low) != len(text):
+        return text
     out = low[:i] + low[i].upper() + low[i + 1 :]
     return out if len(out) == len(text) else text
 

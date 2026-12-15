@@ -202,3 +202,4 @@ def test_recasing_never_changes_length():
     assert _recased("Cyclist struck") == "Cyclist struck"
     assert _recased("İSTANBUL CRASH") == "İSTANBUL CRASH"  # lower-casing İ adds a character
     assert _recased("12:05") == "12:05"
+    assert _recased("Ⅷ") == "Ⅷ"  # a letter whose lower case is not a letter position
