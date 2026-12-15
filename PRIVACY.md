@@ -1,6 +1,6 @@
 # Privacy policy: Crash Framing Labels extension
 
-Last updated: 2026-11-28
+Last updated: 2026-12-16
 
 Crash Framing Labels does not collect, send, sell or share any data. It has no server, no accounts, no analytics, no cookies and no tracking. Everything it does happens inside your browser.
 
@@ -8,12 +8,20 @@ Crash Framing Labels does not collect, send, sell or share any data. It has no s
 
 The extension reads nothing until you click its toolbar button. When you do, it reads these things from the tab you are viewing:
 
-- the headline (the page's first `<h1>`, or the page title if there is none)
-- the visible text of the article (the page's `<article>` or `<main>` element, or the whole page if neither exists)
-- the page's language code (for example `en`)
-- the page address, only to tell whether a saved result (below) belongs to the page you are on
+- the article text. Among the page's `<article>` and `<main>` elements, it takes the one with the most paragraph text, then the innermost one inside it that still holds at least 70% of that text. If the page has neither element, it uses the whole page.
+- the headline: the `<h1>` inside that text; if there is none, the nearest `<h1>` before it; if there is none, the page's `og:title`; if there is none, the page title with the site name removed
+- the page's language code (for example `en`) and whether the page is a PDF
+- the page address, only to tell whether the tab still shows the page that was read and whether a saved result (below) belongs to it
 
-It does not read form fields, passwords, browsing history, other tabs or anything on pages where you did not click the button.
+Inside the article text it leaves out:
+
+- form fields and editable boxes: `textarea`, `input`, `select`, `button` and anything marked `contenteditable`
+- `aside`, `nav` and `footer` elements, and comment sections, related-story lists and newsletter boxes, which it recognises by a word in the element's `id`, `class` or label
+- text the page hides with its styles (`display: none`, `visibility: hidden`, zero opacity)
+
+Text that a page hides only by clipping it (a "visually hidden" class) may be read. To find the article, the extension looks at element names, ids, classes and labels. It does not keep them.
+
+It does not read passwords, browsing history, other tabs or anything on pages where you did not click the button.
 
 ## What happens to that text
 
@@ -21,7 +29,7 @@ The extension labels the text on your computer. It includes the project's rule-b
 
 ## What the extension stores
 
-- The labels for the page, with its address, in Chrome's session storage (`chrome.storage.session`). This is kept in memory only, is never written to disk, and is deleted when the tab goes to another page, when the tab closes, or when you quit Chrome. It lets the popup show the result again without relabeling.
+- The labels for the page, with its address, in Chrome's session storage (`chrome.storage.session`). This is kept in memory only, is never written to disk, and is deleted when the tab goes to another page (including when a page changes its address without loading), when the tab closes, or when you quit Chrome. It lets the popup show the result again without relabeling.
 - One setting in `chrome.storage.local`: that you dismissed the first-run note. Nothing else.
 
 ## What the extension changes on the page
@@ -31,7 +39,7 @@ It marks the labeled phrases with highlights (the browser's CSS Custom Highlight
 ## Permissions
 
 - `activeTab`: lets the extension read the tab you are on, only after you click its toolbar button.
-- `scripting`: runs the small functions that copy the headline and article text from that tab and mark the labeled phrases.
+- `scripting`: runs the small script that copies the headline and article text from that tab and mark the labeled phrases.
 - `storage`: keeps the result in session memory and the first-run setting, as described above.
 
 The extension's background worker only clears the toolbar badge and the saved result when a tab goes to a new page, and opens the extension's own rules page when you ask for it.

@@ -1,0 +1,82 @@
+name: Extension build
+
+# Builds the extension and runs the browser tests (Playwright) against a test build.
+# Runs only when a build input changes; tests/test_extension_py_files.py fails if a file
+# the extension bundles is missing from these paths. The release workflow runs every
+# check on every tag. The spaCy WebAssembly wheels are cached under the release
+# workflow's key and compiled only on a cache miss (about 10 minutes).
+on:
+  push:
+    paths:
+      - "extension/**"
+      - "nlp/__init__.py"
+      - "nlp/score.py"
+      - "nlp/sentences.py"
+      - "nlp/quotes.py"
+      - "nlp/rules.py"
+      - "nlp/rules_fr.py"
+      - "nlp/rewrite.py"
+      - "nlp/lexicons.py"
+      - "collect/__init__.py"
+      - "collect/crash.py"
+      - "common/__init__.py"
+      - "common/config.py"
+      - "common/db.py"
+      - "config/config.toml"
+      - "analysis/tables/score_reference.csv"
+      - "codebook.md"
+      - "eval/reports/extension_parser.csv"
+      - ".github/workflows/extension-build.yml"
+  pull_request:
+    paths:
+      - "extension/**"
+      - "nlp/__init__.py"
+      - "nlp/score.py"
+      - "nlp/sentences.py"
+      - "nlp/quotes.py"
+      - "nlp/rules.py"
+      - "nlp/rules_fr.py"
+      - "nlp/rewrite.py"
+      - "nlp/lexicons.py"
+      - "collect/__init__.py"
+      - "collect/crash.py"
+      - "common/__init__.py"
+      - "common/config.py"
+      - "common/db.py"
+      - "config/config.toml"
+      - "analysis/tables/score_reference.csv"
+      - "codebook.md"
+      - "eval/reports/extension_parser.csv"
+      - ".github/workflows/extension-build.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - uses: actions/cache@v4
+        id: wheels
+        with:
+          path: extension/pyodide/wheels
+          key: wasm-wheels-${{ hashFiles('extension/pyodide/build-wheels.sh') }}
+      - uses: actions/setup-python@v5
+        if: steps.wheels.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.14"
+      - run: npm run wheels
+        if: steps.wheels.outputs.cache-hit != 'true'
+        env:
+          PYTHON: python
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - run: npm run package

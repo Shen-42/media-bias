@@ -48,3 +48,15 @@ def test_a_missing_file_is_caught(tmp_path):
         [sys.executable, "-I", "-c", code, str(tmp_path)], capture_output=True, text=True
     )
     assert r.returncode != 0
+
+
+# Files the extension build reads besides those in py-files.txt (extension/scripts/).
+EXTRA_BUILD_INPUTS = ["codebook.md", "eval/reports/extension_parser.csv"]
+
+
+def test_build_workflow_runs_when_a_build_input_changes():
+    lines = (ROOT / "extension" / "pyodide" / "py-files.txt").read_text().splitlines()
+    files = [ln.strip() for ln in lines if ln.strip() and not ln.startswith("#")]
+    workflow = (ROOT / ".github" / "workflows" / "extension-build.yml").read_text()
+    missing = [f for f in files + EXTRA_BUILD_INPUTS if f'- "{f}"' not in workflow]
+    assert not missing, f"add to the paths of extension-build.yml: {missing}"

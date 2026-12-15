@@ -29,20 +29,25 @@ jobs:
         run: |
           v=$(node -p 'require("./package.json").version')
           test "v$v" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME != package.json v$v"; exit 1; }
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
       - uses: actions/cache@v4
+        id: wheels
         with:
           path: extension/pyodide/wheels
           key: wasm-wheels-${{ hashFiles('extension/pyodide/build-wheels.sh') }}
+      - uses: actions/setup-python@v5
+        if: steps.wheels.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.14"
       - run: npm run wheels
+        if: steps.wheels.outputs.cache-hit != 'true'
         env:
           PYTHON: python
       - run: npm ci
       - run: npm test
       - name: Release check (rows account for the count)
         run: npm run release-check
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
       - run: npm run package
       - name: Create release
         env:
