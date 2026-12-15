@@ -229,7 +229,7 @@ f95e261c421e8c28,driver_of_rule,report
 12c322b49b522768,study_crash,report
 12d9d814a0202a83,study_crash,report
 12df270c20f4d146,study_crash,report
-12e0573dca7b00f6,study_crash,none
+12e0573dca7b00f6,study_crash,report
 12ea408b99d4466b,study_crash,report
 12f6fa6ae98ff018,study_crash,report
 1323fcfd6fb02e84,study_crash,report
@@ -280,7 +280,7 @@ f95e261c421e8c28,driver_of_rule,report
 1663523cc1d20592,study_crash,report
 16750d1d91c8f91e,study_crash,report
 1685df6d565c9722,study_crash,report
-169401004add0453,study_crash,car_only
+169401004add0453,study_crash,report
 16d113775da2403d,study_crash,report
 16d7a87abd51cbcc,study_crash,report
 16efa43a379d45f4,study_crash,report
@@ -716,7 +716,7 @@ f95e261c421e8c28,driver_of_rule,report
 40082b60d999e1fa,study_crash,report
 4010b859b2e49b0e,study_crash,report
 403a8fdd4c13c1ff,study_crash,report
-407734e8868c27a0,study_crash,none
+407734e8868c27a0,study_crash,report
 408e65172c12f555,study_crash,report
 40977717e52d7fb7,study_crash,report
 4097ddf218165b66,study_crash,report
@@ -770,7 +770,7 @@ f95e261c421e8c28,driver_of_rule,report
 45f128f8b37f4568,study_crash,report
 461848b2207dec23,study_crash,report
 462ae7750613e2d6,study_crash,report
-46309f23f6908c42,study_crash,car_only
+46309f23f6908c42,study_crash,report
 4637422972bfcdf6,study_crash,report
 469609c811ef5f3d,study_crash,report
 46bee0e02f42a0cf,study_crash,report
@@ -887,7 +887,7 @@ f95e261c421e8c28,driver_of_rule,report
 535059cc91667b55,study_crash,report
 537499c5421746d1,study_crash,report
 538235efc96c6b70,study_crash,report
-5387a518b2559118,study_crash,none
+5387a518b2559118,study_crash,report
 539da387f766ebaf,study_crash,report
 53b9c750bb0964d6,study_crash,report
 53c94539fc0e162c,study_crash,report
@@ -1153,7 +1153,7 @@ f95e261c421e8c28,driver_of_rule,report
 6e49d594b516df0c,study_crash,report
 6e52b3ac9a35b2ef,study_crash,report
 6ec620ad5154b268,study_crash,report
-6ecba743f786ec5e,study_crash,none
+6ecba743f786ec5e,study_crash,car_only
 6eee3a807161495c,study_crash,report
 6ef1da9884e12ab0,study_crash,report
 6f41ff8b88a52090,study_crash,report
@@ -1176,7 +1176,7 @@ f95e261c421e8c28,driver_of_rule,report
 712ba9b742dcfee9,study_crash,report
 71478f639c81229e,study_crash,report
 7172692b63a45a61,study_crash,report
-7175fced4746a3e9,study_crash,car_only
+7175fced4746a3e9,study_crash,report
 71857583081d1b86,study_crash,report
 71d1913663a4e49a,study_crash,report
 71d38659515f0967,study_crash,report
@@ -1632,7 +1632,7 @@ f95e261c421e8c28,driver_of_rule,report
 9fed72a97f409abf,study_crash,report
 a004dbed23e09cbb,study_crash,report
 a03eda7a79adad9e,study_crash,report
-a05271a17ee87e25,study_crash,none
+a05271a17ee87e25,study_crash,report
 a06b69bd50f41f59,study_crash,report
 a078d740a68bf228,study_crash,report
 a0a8cd56b35b7fdc,study_crash,report
@@ -2097,7 +2097,7 @@ cf43e42206a015d2,study_crash,report
 cf6209bd6ee3b312,study_crash,report
 cf6578a160b0a692,study_crash,report
 cf6b3616cdc12488,study_crash,report
-cf6d856b53093825,study_crash,car_only
+cf6d856b53093825,study_crash,report
 cf8a5b69394a9a2c,study_crash,report
 cfcb4e73ded4b3db,study_crash,report
 cfd992494916ee7e,study_crash,report
@@ -2135,7 +2135,7 @@ d354dd5750331efa,study_crash,report
 d355ba568c6283ac,study_crash,report
 d3a22facc8b63fad,study_crash,report
 d3cb444e6f2ed8eb,study_crash,report
-d3d2e2e4ea489fed,study_crash,none
+d3d2e2e4ea489fed,study_crash,report
 d418328c5b1e0f94,study_crash,report
 d46ac57972317c08,study_crash,report
 d46c9c2de7efffc8,study_crash,report
@@ -2248,7 +2248,7 @@ de340c51fd22c715,study_crash,report
 de3481d7b23fd229,study_crash,report
 de3c41dab61bdd9b,study_crash,report
 de40f5d8b31455c8,study_crash,report
-de55e82039be5d0e,study_crash,none
+de55e82039be5d0e,study_crash,report
 de77b3a70c1e32ac,study_crash,report
 de93607dfa78001c,study_crash,report
 deb2d25e4fd3f9b6,study_crash,report
@@ -2474,7 +2474,7 @@ f5d3eaad216b6c65,study_crash,report
 f61b41ac1d5f80a8,study_crash,report
 f61ee86fd71b7b84,study_crash,report
 f62fe2d858e9467f,study_crash,report
-f67563fb37f725de,study_crash,none
+f67563fb37f725de,study_crash,report
 f69209308ff635bd,study_crash,report
 f69ec4b310a5f112,study_crash,report
 f69ef85a2b577c24,study_crash,report
