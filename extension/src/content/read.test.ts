@@ -133,3 +133,32 @@ it("reports the page language and kind", () => {
   document.documentElement.lang = "";
   expect(read("<article><p>x</p></article>").lang).toBe("en");
 });
+
+it("reads a story whose own container has a class such as comments-open or has-related", () => {
+  for (const cls of ["post comments-open", "story has-related", "article-body related"]) {
+    const page = read(`<main><div class="${cls}"><p>${P}</p><p>${P}</p></div><div class="comments"><p>A reader comment.</p></div></main>`);
+    expect(page.text, cls).toContain("pickup truck");
+    expect(page.text, cls).not.toContain("reader comment");
+  }
+});
+
+it("matches whole words: commentary is not a comment section", () => {
+  const page = read(`
+    <article>
+      <p>${P}</p>
+      <div class="commentary"><p>Kept: an opinion paragraph.</p></div>
+      <div id="unrelated-facts"><p>Kept: background.</p></div>
+      <div class="story_comments"><p>A reader comment.</p></div>
+      <div class="more-stories"><p>Another headline.</p></div>
+    </article>`);
+  expect(page.text).toContain("Kept: an opinion paragraph.");
+  expect(page.text).toContain("Kept: background.");
+  expect(page.text).not.toContain("reader comment");
+  expect(page.text).not.toContain("Another headline");
+});
+
+it("never skips an article element that holds most of the page's paragraph text", () => {
+  const page = read(`<article class="has-comments related"><h1>Cyclist struck</h1><p>${P}</p><p>${P}</p></article><footer><p>Footer.</p></footer>`);
+  expect(page.title).toBe("Cyclist struck");
+  expect(page.text).toContain("pickup truck");
+});

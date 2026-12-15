@@ -35,7 +35,8 @@ export function installHighlighter(): void {
   // Text that is never read: form fields and editable boxes (PRIVACY.md), code, and the card.
   const SKIP = "script,style,noscript,template,textarea,select,option,input,button,[contenteditable]:not([contenteditable=false]),#cfl-card";
   // Parts of an article element that are not the story. Own judgment, not a Chrome rule.
-  const NOT_STORY = /comment|related|recommended|more-stories|newsletter/i;
+  // Whole words only: "commentary" and "unrelated" do not match.
+  const NOT_STORY = /(^|[^a-z0-9])(comments?|related|recommended|more[-_ ]stories|newsletter)([^a-z0-9]|$)/i;
   const BLOCK = new Set(["P", "DIV", "LI", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "SECTION", "ARTICLE", "TR", "FIGCAPTION"]);
 
   function shown(el: Element): boolean {
@@ -45,9 +46,22 @@ export function installHighlighter(): void {
     return e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true });
   }
 
+  // Characters of visible paragraph text under an element.
+  function paragraphs(el: Element): number {
+    let n = 0;
+    for (const p of el.querySelectorAll("p")) {
+      if (!p.closest(SKIP) && shown(p)) n += (p.textContent ?? "").replace(/\s+/g, "").length;
+    }
+    return n;
+  }
+
   function notStory(el: Element): boolean {
-    if (/^(ASIDE|NAV|FOOTER)$/.test(el.tagName)) return true;
-    return NOT_STORY.test(`${el.id} ${typeof el.className === "string" ? el.className : ""} ${el.getAttribute("aria-label") ?? ""}`);
+    const named =
+      /^(ASIDE|NAV|FOOTER)$/.test(el.tagName) ||
+      NOT_STORY.test(`${el.id} | ${typeof el.className === "string" ? el.className : ""} | ${el.getAttribute("aria-label") ?? ""}`);
+    // Some sites put "comments-open" or "has-related" on the story's own container: an
+    // element that holds most of the page's paragraph text is never left out.
+    return named && 2 * paragraphs(el) <= paragraphs(document.body);
   }
 
   // Walks the text under `root`. With `story`, the parts that are not the story are left out.
