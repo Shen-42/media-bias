@@ -11,6 +11,9 @@ import pkg from "./package.json";
 // bundled WebAssembly (Python and spaCy) run; MV3 allows it and no remote code is loaded.
 export default defineManifest({
   manifest_version: 3,
+  // The oldest Chrome the bundled labeler was seen to work on
+  // (docs/designs/extension-newcomer.md, 1j).
+  minimum_chrome_version: "113",
   name: "Crash Framing Labels",
   version: pkg.version,
   description: pkg.description,
