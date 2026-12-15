@@ -86,7 +86,7 @@ def load(con) -> tuple[pd.DataFrame, pd.DataFrame]:
     )
     lab = pd.read_sql(
         "SELECT sentence_id, label, value FROM labels WHERE source='rule' AND label IN"
-        " ('voice','driver_reference','focus','vru_as_actor','accident_term')",
+        " ('voice','driver_reference','focus','vru_as_actor','accident_term','hitter')",
         con,
     ).pivot_table(index="sentence_id", columns="label", values="value", aggfunc="first")
     sents = sents.merge(lab, left_on="id", right_index=True, how="left")

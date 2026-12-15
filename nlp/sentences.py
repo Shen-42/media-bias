@@ -22,7 +22,7 @@ CANDIDATE_RE = re.compile(
 )
 VRU_RE = re.compile(r"\b(?:pedestrian|cyclist|bicyclist|e-?biker|scooter rider|jogger)s?\b", re.I)
 
-RULE_LABELS = ("voice", "driver_reference", "focus", "vru_as_actor", "accident_term")
+RULE_LABELS = ("voice", "driver_reference", "focus", "vru_as_actor", "accident_term", "hitter")
 
 
 VRU_RE_FR = re.compile(r"\b(?:piétonne?|cycliste|trottinette)s?\b", re.I)

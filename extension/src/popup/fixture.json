@@ -25,6 +25,10 @@
     "accident_term": [
      "false",
      "no 'accident'"
+    ],
+    "hitter": [
+     "vehicle",
+     "'streetcar on King Street' is shown hitting"
     ]
    },
    "suggestions": [
@@ -67,6 +71,10 @@
     "accident_term": [
      "false",
      "no 'accident'"
+    ],
+    "hitter": [
+     "driver",
+     "'A driver' is shown hitting"
     ]
    },
    "suggestions": [],
@@ -97,6 +105,10 @@
     "accident_term": [
      "false",
      "no 'accident'"
+    ],
+    "hitter": [
+     "none",
+     "no hitter in the grammar (voice agentless_passive)"
     ]
    },
    "suggestions": [
@@ -139,6 +151,10 @@
     "accident_term": [
      "false",
      "no 'accident'"
+    ],
+    "hitter": [
+     "vehicle",
+     "'A car' is shown hitting"
     ]
    },
    "suggestions": [
@@ -181,6 +197,10 @@
     "accident_term": [
      "true",
      "'accident'"
+    ],
+    "hitter": [
+     "none",
+     "no hitter in the grammar (voice nominal)"
     ]
    },
    "suggestions": [
@@ -200,11 +220,6 @@
      "pattern": "no_agent",
      "start": 27,
      "end": 35
-    },
-    {
-     "pattern": "driver_as_vehicle",
-     "start": 43,
-     "end": 48
     },
     {
      "pattern": "accident_term",
@@ -238,6 +253,10 @@
     "accident_term": [
      "false",
      "no 'accident'"
+    ],
+    "hitter": [
+     "none",
+     "no hitter in the grammar (voice agentless_passive)"
     ]
    },
    "suggestions": [],
@@ -257,8 +276,11 @@
    "k": 3,
    "counts": {
     "driver_not_agent": 3,
+    "driver_not_agent_people": 3,
     "no_agent": 2,
-    "driver_as_vehicle": 2,
+    "driver_as_vehicle": 1,
+    "other_agent": 0,
+    "person_not_driver": 0,
     "vru_as_actor": 0,
     "accident_term": 1
    },
@@ -266,19 +288,24 @@
     "value": 0.75,
     "lo": 0.3006360524426366,
     "hi": 0.9544139373553637
-   }
+   },
+   "unclear": 0
   },
   "headline": {
    "n": 1,
    "k": 1,
    "counts": {
     "driver_not_agent": 1,
+    "driver_not_agent_people": 1,
     "no_agent": 0,
     "driver_as_vehicle": 1,
+    "other_agent": 0,
+    "person_not_driver": 0,
     "vru_as_actor": 0,
     "accident_term": 0
    },
-   "rate": null
+   "rate": null,
+   "unclear": 0
   },
   "reference": {
    "body": {

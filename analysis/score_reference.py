@@ -17,7 +17,7 @@ from analysis.aggregate import TABLES, load, rate_ci
 from common import db
 from nlp.score import PATTERNS, patterns
 
-LABELS = ("voice", "driver_reference", "vru_as_actor", "accident_term")
+LABELS = ("voice", "driver_reference", "vru_as_actor", "accident_term", "hitter")
 SOURCES = {
     "non_quoted": ["newsroom", "police_matched"],
     "newsroom": ["newsroom"],
@@ -32,6 +32,7 @@ def add_patterns(sents: pd.DataFrame) -> pd.DataFrame:
         vru_as_actor=sents["vru_as_actor"].map({1.0: "true", 0.0: "false"}),
         accident_term=sents["accident_term"].map({1.0: "true", 0.0: "false"}),
     )
+    raw = raw.assign(hitter=raw["hitter"].fillna("") if "hitter" in raw else "")
     flags = raw.apply(lambda r: patterns({k: [r[k], ""] for k in LABELS}), axis=1)
     flags = pd.DataFrame(list(flags), index=sents.index).astype(float)
     return sents.drop(columns=["vru_as_actor", "accident_term"]).join(flags)
@@ -105,6 +106,8 @@ def main() -> None:
     args = ap.parse_args()
     _, sents = load(db.connect(args.db))
     sents = add_patterns(sents)
+    # `hitter = unclear` leaves k and n (codebook §3.2, D-109)
+    sents = sents[sents["unclear"] == 0].drop(columns=["unclear"])
     TABLES.mkdir(parents=True, exist_ok=True)
     reference_rates(sents).round(4).to_csv(TABLES / "score_reference.csv", index=False)
     article_distribution(sents).round(4).to_csv(TABLES / "score_articles.csv", index=False)
