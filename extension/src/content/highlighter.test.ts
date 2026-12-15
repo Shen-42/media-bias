@@ -151,6 +151,17 @@ it("shows every mark under the click in one card (bug 10)", () => {
   ]);
 });
 
+it("reports a sentence that has left the page since it was marked (bug 9)", () => {
+  // jsdom has no layout
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  window.scrollTo = () => {};
+  g.__cfl?.show(sentences);
+  expect(g.__cfl?.scrollTo(1)).toBe(true);
+  document.querySelector("article p:nth-of-type(1)")?.remove();
+  expect(g.__cfl?.scrollTo(1)).toBe(false);
+  expect(g.__cfl?.scrollTo(2)).toBe(true);
+});
+
 it("installs once", () => {
   const first = g.__cfl;
   installHighlighter();

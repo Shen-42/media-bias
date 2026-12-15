@@ -368,7 +368,8 @@ export function installHighlighter(): void {
     },
     scrollTo(i) {
       const r = sentenceRanges[i];
-      if (!r) return false;
+      // a range collapses when the page removes its text after it was marked
+      if (!r || r.collapsed || !r.startContainer.isConnected) return false;
       const rect = r.getBoundingClientRect();
       scrollTo({ top: scrollY + rect.top - innerHeight / 3, behavior: "smooth" });
       const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;

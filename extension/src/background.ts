@@ -1,25 +1,17 @@
 // Background service worker. Two jobs, neither needs a permission warning:
-// 1. Clear the tab's badge, tooltip and saved result when the tab loads a new page, or
-//    changes its address without loading (history.pushState). The Action API keeps per-tab
-//    badge text until the tab closes, so without this the count would stay on the next
-//    page. tabs.onUpdated reports `status` without the tabs permission; it reports `url`
-//    only while the click's activeTab grant lasts.
+// 1. Clear the tab's badge, tooltip and saved result when the tab loads a new page. The
+//    Action API keeps per-tab badge text until the tab closes, so without this the count
+//    would stay on the next page. tabs.onUpdated reports `status` without the tabs
+//    permission, and Chrome reports "loading" for history.pushState too (checked in
+//    e2e/page.spec.ts), so a page that changes its address without loading is covered.
 // 2. Open the bundled rules page when a highlight card's "Read the rule" is clicked.
+import { DEFAULT_TITLE } from "./browser";
 
-import { DEFAULT_TITLE, type Saved } from "./browser";
-import { pageOf } from "./pageText";
-
-chrome.tabs.onUpdated.addListener(async (tabId, info) => {
-  const key = `tab:${tabId}`;
-  if (info.status !== "loading") {
-    if (info.url === undefined) return;
-    // a change after "#" is the same page
-    const saved = (await chrome.storage.session.get(key))[key] as Saved | undefined;
-    if (!saved || pageOf(saved.url) === pageOf(info.url)) return;
-  }
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status !== "loading") return;
   chrome.action.setBadgeText({ tabId, text: "" });
   chrome.action.setTitle({ tabId, title: DEFAULT_TITLE });
-  chrome.storage.session.remove(key);
+  chrome.storage.session.remove(`tab:${tabId}`);
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
