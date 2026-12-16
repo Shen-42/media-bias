@@ -24,12 +24,12 @@ In 1,684 newsroom crash sentences from CityNews, CTV and Global (2023–2026):
 
 ## What you can do
 
-- **Label an article you are reading.** The Chrome extension counts the crash sentences that don't present a driver as the one who acted, and highlights the phrase each rule matched. It runs in your browser and sends no page text anywhere ([`PRIVACY.md`](PRIVACY.md)).
+- **Label an article you are reading.** The Chrome extension counts how many of an article's crash sentences show a driver doing the hitting, and marks the words behind each count. It runs in your browser and sends no page text anywhere ([`PRIVACY.md`](PRIVACY.md)).
 - **Read the evidence.** Every label shows the rule and the words that produced it. There is no article score or grade ([why](docs/scoring.md)).
 - **Compare sources.** Rates are split into newsroom, police-matched and quoted text, with 95% confidence intervals.
 - **Rerun it.** The whole pipeline runs locally on an 8 GB laptop.
 
-To install the extension, download the zip from the [latest release](https://github.com/Shen-42/media-bias/releases/latest), unzip it, and use **Load unpacked** on `chrome://extensions` (Developer mode on).
+To install the extension, get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/crash-framing-labels/hcgjpegpfefnjjjeoipkmjomfcfholnj). To run a build yourself, download the zip from the [latest release](https://github.com/Shen-42/media-bias/releases/latest), unzip it, and use **Load unpacked** on `chrome://extensions` (Developer mode on).
 
 ## How it works
 
