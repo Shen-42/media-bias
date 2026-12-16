@@ -99,5 +99,11 @@ Next (author's order, 2026-11-22): human-labeled sample of this corpus by the au
 - The extension on the Chrome Web Store still uses the old rules and Toronto rate until its next update. The extension source now ships the new count but the old popup wording; the new popup is on branch `extension-newcomer-review`.
 - Logged, not fixed: near misses, e-scooter riders as plain persons, the bare-person crash-sentence mismatch (D-110); `analysis/aggregate.py` `excerpts()` has no fixed row order; "semi-tractor" is not a vehicle word.
 
+## Second study correction, dry run (2026-12-16, branch `study-correction-2`)
+- Done: joined verbs (D-116) and the occupant cue (D-117) in `nlp/rules.py`, `nlp/lexicons.py`, `collect/crash.py`, `nlp/sentences.py`, with tests and codebook v1.9. Dry run on database copies under `data/dryrun2/` (four variants: old rules, each fix alone, both). The old-rules variant reproduces every committed table. Results: `scratch/egm/correction2.md` (local). Draft update to the correction note: `docs/correction-2-draft.md`.
+- Not done, waiting for the author: the real rerun. The real databases, `analysis/tables/` and `eval/reports/` are unchanged on this branch. Not merged into `extension-newcomer-review`.
+- A real rerun needs model downloads that are not on this machine (no Hugging Face cache): `all-mpnet-base-v2` (police matching), `biu-nlp/f-coref` (coreference), the DeBERTa zero-shot model and `all-MiniLM-L6-v2` (model labels). Qwen and the spaCy models are present. Until then the 19 new Toronto articles have no police-matching scores, coreference or model labels.
+- Open for the author: the separate-collision rule (D-69) drops sentences whose struck party is a named person, an officer or a traffic agent (D-116).
+
 ## Blockers
 - None.
