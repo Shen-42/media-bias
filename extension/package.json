@@ -2,7 +2,7 @@
   "name": "media-bias-extension",
   "private": true,
   "version": "0.4.0",
-  "description": "Counts how many crash sentences on a news page show a driver doing the hitting, and marks the words behind each count.",
+  "description": "Counts how many sentences in a pedestrian or cyclist crash story show a driver doing the hitting, and marks the words behind each.",
   "type": "module",
   "scripts": {
     "wheels": "bash pyodide/build-wheels.sh",

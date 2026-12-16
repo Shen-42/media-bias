@@ -8,7 +8,7 @@ Crash Framing Labels
 
 ## Short description (132 characters max)
 
-Labels how news sentences describe crashes involving pedestrians and cyclists, with the grammar evidence behind each label.
+Counts how many sentences in a pedestrian or cyclist crash story show a driver doing the hitting, and marks the words behind each.
 
 ## Category
 

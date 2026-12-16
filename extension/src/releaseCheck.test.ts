@@ -1,6 +1,7 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import pkg from "../package.json";
 import accuracyFile from "./accuracy.json";
 import { type Accuracy, GROUPS } from "./copy";
 import { ROW_PATTERNS, rowsFor } from "./patterns";
@@ -25,6 +26,14 @@ it("puts every counted sentence in at least one row", () => {
     .filter((c) => c.patterns.driver_not_agent && rowsFor(c.patterns).length === 0)
     .map((c) => `hitter=${c.hitter}${c.vru_as_actor ? " with vru_as_actor" : ""}`);
   expect(unclaimed, `counted sentences that no row shows: ${unclaimed.join("; ")}`).toEqual([]);
+});
+
+it("uses one short description, in the manifest and in the store listing, within the store's 132 characters", () => {
+  // the manifest takes package.json's description (manifest.config.ts)
+  const listing = readFileSync(join(__dirname, "..", "..", "docs", "store-listing.md"), "utf8");
+  const short = /## Short description[^\n]*\n\n([^\n]+)\n/.exec(listing)?.[1];
+  expect(short).toBe(pkg.description);
+  expect(pkg.description.length).toBeLessThanOrEqual(132);
 });
 
 const accuracy = accuracyFile as Accuracy & { weighted?: { value: number }; weighted_with_misses?: { value: number } };
