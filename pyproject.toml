@@ -9,7 +9,7 @@ description = "Measures how Toronto local news frames traffic crashes."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
-    "torch>=2.4",
+    "torch>=2.4,<2.16",  # newer versions removed torch.jit.script, which the spaCy stack needs
     "transformers>=4.45,<5",  # fastcoref breaks on 5.x (D-25)
     "sentence-transformers>=3,<6",
     "setfit>=1.1,<2",
