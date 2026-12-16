@@ -1,17 +1,18 @@
 # Chrome Web Store listing checklist
 
-For Crash Framing Labels v0.4.0. The sections follow the tabs of the Chrome Web Store developer dashboard, in order. Each field has the text to paste or the file to upload.
+For Crash Framing Labels v0.4.1. The sections follow the tabs of the Chrome Web Store developer dashboard, in order. Each field has the text to paste or the file to upload.
 
 The images come from one script. Rerun it for each version, then look at every image before uploading:
 
 ```
 cd extension
+node scripts/make-icons.mjs   # only after a change to logo/*.svg
 E2E=1 npx vite build --outDir dist-e2e && node scripts/store-assets.mjs
 ```
 
 ## 1. Package
 
-- [ ] Upload `media-bias-extension-v0.4.0.zip` from the GitHub Release.
+- [ ] Upload `media-bias-extension-v0.4.1.zip` from the GitHub Release.
 - [ ] Check that the dashboard shows the name, short description and version below. It reads them from the zip's manifest, so they cannot be typed here.
 
 ### Name
@@ -72,7 +73,7 @@ English
 
 ### Store icon
 
-`extension/store-assets/store-icon-128.png` (128×128 PNG: the packaged artwork at 96×96 with 16 px of transparent padding on each side).
+`extension/public/icons/icon-128.png` (128×128 PNG: the logo at 112×112 with 8 px of transparent padding on each side). It is the same file as the icon in the zip.
 
 ### Global promo video
 
@@ -80,7 +81,7 @@ Leave empty. The dashboard does not require a video.
 
 ### Screenshots
 
-Upload in this order. Each is a 1280×800 PNG with no alpha channel. They show the real v0.4.0 interface on a made-up article.
+Upload in this order. Each is a 1280×800 PNG with no alpha channel. They show the real v0.4.1 interface on a made-up article.
 
 1. `extension/store-assets/screenshot-1-popup-1280x800.png`: the popup over a short story. Caption: "See how a crash story is worded".
 2. `extension/store-assets/screenshot-2-sentence-1280x800.png`: one sentence open, with its explanation and suggested wording. Caption: "Each tag explained, with a suggested wording".
@@ -126,7 +127,7 @@ Labels how each crash sentence in the news article you are viewing is worded, an
 
 ### Permission justifications
 
-The v0.4.0 manifest asks for `activeTab`, `scripting` and `storage`. It has no host permissions and no content scripts.
+The v0.4.1 manifest asks for `activeTab`, `scripting` and `storage`. It has no host permissions and no content scripts.
 
 **activeTab**: The extension reads the article you are viewing when you click its toolbar icon. activeTab gives access to that one tab, only after the click, and only until the tab goes to another page. The extension has no standing access to any site.
 
