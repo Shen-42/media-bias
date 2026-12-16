@@ -4,6 +4,7 @@ Every function takes a parsed spaCy sentence (Span or Doc) and returns (value, e
 Evidence names the rule and the matched tokens so the dashboard can show why.
 """
 
+import re
 from dataclasses import dataclass
 
 from spacy.tokens import Span, Token
@@ -128,6 +129,8 @@ def category(t: Token) -> str | None:
         return "pronoun"
     if _is_semi(t) or _is_uhaul(t):  # D-109
         return "vehicle"
+    if _is_side_by_side(t) or _is_dirt_bike(t):  # D-130
+        return "vehicle"
     return None
 
 
@@ -146,6 +149,23 @@ def _is_semi(t: Token) -> bool:
     if nxt is not None and nxt.text == "-":
         return nn is not None and _lower(nn) in ("truck", "trucks", "trailer", "trailers")
     return True
+
+
+def _is_side_by_side(t: Token) -> bool:
+    """The off-road vehicle "side-by-side", which the tokenizer splits into five tokens."""
+    if _lower(t) == "side-by-side":
+        return True
+    if _lower(t) != "side":
+        return False
+    for start in (t.i, t.i - 4):
+        if start >= 0 and t.doc[start : start + 5].text.lower().replace(" ", "") == "side-by-side":
+            return True
+    return False
+
+
+def _is_dirt_bike(t: Token) -> bool:
+    prv = _tok(t.doc, t.i - 1)
+    return _lower(t) in ("bike", "bikes") and prv is not None and _lower(prv) == "dirt"
 
 
 def _is_uhaul(t: Token) -> bool:
@@ -419,7 +439,87 @@ NO_AGENT_VOICES = {"agentless_passive", "intransitive", "nominal"}
 
 
 def _person_kind(h: Token) -> str:
-    return "driver" if _has_driving_modifier(h) else "person"
+    return "driver" if _has_driving_modifier(h) or _said_driving(h) else "person"
+
+
+def _clause_subject(v: Token) -> Token | None:
+    """The subject a verb has, or shares with the verb it hangs on: "hit a man while
+    driving", "the woman driving the bus", "was driving and struck"."""
+    for _ in range(6):
+        s = next((c for c in v.children if c.dep_ in ("nsubj", "nsubjpass")), None)
+        if s is not None and _lower(s) not in RELATIVE:
+            return s
+        if v.dep_ in ("acl", "relcl"):
+            return v.head
+        if v.dep_ == "pcomp" and v.head.head is not v.head:
+            v = v.head.head
+        elif v.dep_ in ("advcl", "xcomp", "conj") and v.head is not v:
+            v = v.head
+        else:
+            return None
+    return None
+
+
+def _said(h: Token, lemmas: set[str], ok) -> bool:
+    """The sentence says the one hitting was doing this: `h` is the subject of such a
+    verb, or `h` is "he", "she" or "they" and an earlier person is (D-130)."""
+    for d in h.sent:
+        if d.pos_ not in ("VERB", "AUX") or d.dep_ in ("compound", "amod"):
+            continue
+        if _lemma(d) not in lemmas and _lower(d) not in lemmas:
+            continue
+        if not ok(d):
+            continue
+        subj = _clause_subject(d)
+        if subj is None:
+            continue
+        if subj.i == h.i:
+            return True
+        if category(h) == "pronoun" and subj.i < h.i and category(subj) != "vehicle":
+            return True
+    return False
+
+
+def _clause_words(d: Token) -> str:
+    """The verb's own clause, without the clauses joined to it ("… when he collided …")."""
+    skip = {t.i for c in d.children if c.dep_ in ("advcl", "conj", "ccomp") for t in c.subtree}
+    return re.sub(r"\s*-\s*", "-", " ".join(t.text for t in d.subtree if t.i not in skip))
+
+
+def _said_driving(h: Token) -> bool:
+    return _said(h, lx.DRIVE_LEMMAS, lambda d: True)
+
+
+def _said_riding(h: Token) -> bool:
+    """Riding a bike, e-bike or e-scooter. Riding a motorcycle does not count."""
+
+    def ok(d: Token) -> bool:
+        words = _clause_words(d)
+        if lx.MOTOR_RIDE_RE.search(words):
+            return False
+        subj = _clause_subject(d)
+        return bool(lx.VRU_VEHICLE_RE.search(words)) or (
+            subj is not None and category(subj) == "vru"
+        )
+
+    if _said(h, lx.RIDE_LEMMAS, ok):
+        return True
+    # "collided with a car while on a bicycle"
+    words = re.sub(r"\s*-\s*", "-", h.sent.text)
+    m = re.search(r"\bwhile on (?:a|an|his|her|their) ([\w-]+ )?([\w-]+)", words, re.I)
+    return bool(
+        m and lx.VRU_VEHICLE_RE.search(m.group(0)) and not lx.MOTOR_RIDE_RE.search(m.group(0))
+    )
+
+
+def _own_words(h: Token) -> str:
+    """The noun with the words before it, without its clauses: "the e-bike" of "the e-bike
+    he was riding". The tokenizer splits "e-bike" in three, so a hyphen is followed."""
+    end = h.i + 1
+    nxt = _tok(h.doc, end)
+    if nxt is not None and nxt.text == "-":
+        end += 2
+    return re.sub(r"\s*-\s*", "-", h.doc[h.left_edge.i : end].text)
 
 
 def _resolve_hitter(h: Token | None) -> tuple[Token | None, str]:
@@ -436,15 +536,19 @@ def _resolve_hitter(h: Token | None) -> tuple[Token | None, str]:
         else:
             return h, "unclear"
     low, cat = _lower(h), category(h)
+    # "the motorcycle rider", "a teen riding a dirt bike": a person here, not the cyclist
+    motor = bool(lx.MOTOR_RIDE_RE.search(" ".join(x.text for x in h.subtree)))
+    if cat == "vru" and motor:
+        return h, _person_kind(h)
     if cat in ("driver", "vru", "vehicle"):
         return h, cat
     if cat in ("person", "pronoun"):
-        if _has_driving_modifier(h):
+        if _has_driving_modifier(h) or _said_driving(h):
             return h, "driver"
         # a personal pronoun after a driver noun in the same sentence refers to that driver
         if cat == "pronoun" and any(category(t) == "driver" for t in h.doc[: h.i]):
             return h, "driver"
-        return h, "vru" if _vru_like(h) else "person"
+        return h, "vru" if not motor and (_vru_like(h) or _said_riding(h)) else "person"
     if low in HITTER_PERSONS or _lemma(h) in HITTER_PERSONS:
         return h, _person_kind(h)
     # a named person: NER PERSON with no determiner ("Smith", not "a Toyota Sienna")
@@ -458,8 +562,24 @@ def _resolve_hitter(h: Token | None) -> tuple[Token | None, str]:
                 return h, "driver" if category(t) == "driver" else "person"
     if low == "it":
         return h, "other"
+    if low in ("someone", "somebody"):  # a person, though not which one (D-130)
+        return h, "person"
     if h.pos_ == "PRON":
         return h, "unclear"
+    # a part of a vehicle: "the driver's side of the truck", "a tractor unit"
+    if _lemma(h) in lx.VEHICLE_PARTS | {"unit"}:
+        for c in h.children:
+            if c.dep_ == "compound" and category(c) == "vehicle":
+                return c, "vehicle"
+        for c in h.children:
+            if c.dep_ == "prep" and _lower(c) == "of":
+                for g in c.children:
+                    if g.dep_ == "pobj" and category(g) == "vehicle":
+                        return g, "vehicle"
+    # the cyclist's own bike: "the e-bike he was riding collided with a car"
+    own = _own_words(h)
+    if lx.VRU_VEHICLE_RE.search(own) and not lx.MOTOR_RIDE_RE.search(own):
+        return h, "vru"
     return h, "other"
 
 
