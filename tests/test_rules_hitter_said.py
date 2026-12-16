@@ -100,3 +100,24 @@ def test_a_side_that_is_not_part_of_a_vehicle_is_not_a_vehicle(nlp):
 def test_someone_is_a_person(nlp):
     assert hit(nlp, "Someone struck a cyclist on Dundas Street.") == "person"
     assert hit(nlp, "A cyclist was hit by somebody on Dundas Street.") == "person"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The motorcycle rider hit a pedestrian.",
+        "A teen riding a dirt bike collided with a pedestrian.",
+        "A dirt bike rider struck a police officer.",
+    ],
+)
+def test_a_motorcycle_rider_is_not_a_pedestrian_or_cyclist_shown_as_acting(nlp, text):
+    # codebook 0: motorcyclists are not VRUs
+    assert rules.vru_as_actor(next(nlp(text).sents))[0] is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["A cyclist collided with a car.", "A man riding a bike collided with a car."],
+)
+def test_a_cyclist_is_still_shown_as_acting(nlp, text):
+    assert rules.vru_as_actor(next(nlp(text).sents))[0] is True

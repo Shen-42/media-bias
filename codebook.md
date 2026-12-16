@@ -121,6 +121,7 @@ Values: `vru`, `driver`, `vehicle`, `other`. The grammatical subject of the impa
 - Yes: "A cyclist collided with a car", "pedestrian in collision with vehicle", "A cyclist and a car collided".
 - No: the VRU is the object or passive subject of the impact verb.
 - Movement without an impact verb ("stepped into the path of a vehicle") is not `vru_as_actor`; it is coded as `vru_conduct_detail`.
+- A motorcycle, dirt bike or moped rider is not a VRU (§0), so "the motorcycle rider hit a pedestrian" is no (v1.10, D-130). Before v1.10 the rule read *rider* and *bike* as a cyclist.
 
 **Positive.** "A cyclist collided with a car at Harbord Street and Spadina." / "Police say a pedestrian was in collision with a vehicle on Eglinton."
 
@@ -495,7 +496,7 @@ Same five grammatical labels and values. The rules (`nlp/rules_fr.py`) read Univ
 
 ## Change log
 
-- v1.10 (2026-12-16, on branch `study-correction-2`, not yet applied to the data): §3.2 `hitter` reads what the same sentence says the one hitting was doing: driving makes a `driver`, riding a bike, e-bike or e-scooter makes a `vru`, and a motorcycle rider stays a `person`. A part of a vehicle is the vehicle. *Someone* is a `person`. Ten general vehicle words added. The fixes come from the extension's row check, whose sentences are not study dev or test rows (D-130).
+- v1.10 (2026-12-16, on branch `study-correction-2`, not yet applied to the data): §3.2 `hitter` reads what the same sentence says the one hitting was doing: driving makes a `driver`, riding a bike, e-bike or e-scooter makes a `vru`, and a motorcycle rider stays a `person`. A part of a vehicle is the vehicle. *Someone* is a `person`. Ten general vehicle words added. §2.4: a motorcycle rider is no longer read as a cyclist shown as acting. The fixes come from the extension's row check, whose sentences are not study dev or test rows (D-130).
 - v1.9 (2026-12-16, on branch `study-correction-2`, not yet applied to the data): §2.1, a verb joined to the impact verb carries the struck party ("struck and killed a pedestrian" is `active`). §3.3 `occupant_cue`, a derived attribute for the article filter: an occupant cue in the phrase for the one hitting no longer excludes an article, the possessive cues match whole words, and a struck vehicle with a possessor is a cue (D-116, D-117).
 - v1.8 (2026-12-15): §3.2 `hitter`, a derived attribute: who or what the impact clause shows hitting. §4.9 now counts from `hitter`: sentences that do not show a driver doing the hitting, with `driver_not_agent_people` (people against objects) beside it. *Semi* and *U-Haul* added as vehicle words. The by-agent of a bare coordinated passive ("struck and killed by") is passed to the impact verb. Motorcyclists, suspects, accused and officers are `person` in `hitter` only. Rule labels rebuilt; published rates corrected (D-109).
 - v1.7.1 (2026-11-28): §1.1 charge names include "leaving the scene of an accident" after a charge cue (D-108). Rule labels rebuilt for the affected articles.
