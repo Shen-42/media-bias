@@ -10,6 +10,7 @@ import csv
 import math
 import re
 
+from collect import crash
 from common import config
 from nlp import lexicons, quotes, rewrite, rules, rules_fr
 from nlp.sentences import CANDIDATE_RE, clean_body, split
@@ -30,38 +31,283 @@ PATTERNS = (
     "vru_as_actor",
     "accident_term",
 )
+# The patterns that make up the counted group. The popup must have a row for each
+# (extension/src/releaseCheck.test.ts).
+COUNTED = ["no_agent", "driver_as_vehicle", "other_agent", "person_not_driver", "vru_as_actor"]
 
 
-def score_article(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en") -> list[dict]:
+# Extension-only checks (docs/designs/extension-newcomer.md 1a to 1e). The study pipeline
+# does not call anything below `_scored`; it uses nlp/sentences.py.
+NEAR_MISS = {"almost", "nearly", "narrowly"}
+WEAPON_VERBS = {"hit", "strike"}
+WEAPON_NOUNS = {
+    "bottle", "knife", "bat", "hammer", "rock", "brick", "stick", "pipe", "bar", "club",
+    "glass", "fist", "weapon", "object",
+}  # fmt: skip
+# what a collision does to the person struck: "struck and killed", "hit and dragged"
+HARM_VERBS = {"kill", "injure", "hurt", "wound", "drag", "pin", "knock", "throw", "crush", "trap"}
+# "a crowd of pedestrians": the people struck are the noun after "of"
+GROUP_NOUNS = {"group", "crowd", "pair", "couple", "number"}
+DRIVER_OF = re.compile(r"\bdriver(s?) of\b", re.I)
+# Small-parser fixes to `hitter`, in the extension only (D-131). The study's parser gets
+# these right, so the shared rules stay as they are.
+# "DETROIT (AP) — ": the small parser takes the dateline city as the subject
+DATELINE = re.compile(
+    r"^\s*[A-Z]{2,}[A-Za-z .,'’]{0,40}?(?:\([A-Za-z ./]+\)\s*)?(?:[—–]|--| - )\s*(?=[\"“'A-Z])"
+)
+PLACE_ENTS = {"GPE", "LOC", "FAC"}
+PLACE_NOUNS = {
+    "road", "street", "avenue", "highway", "intersection", "sidewalk", "crosswalk", "area",
+    "city", "town",
+}  # fmt: skip
+AGE = re.compile(r"^\d+s?$")
+# A bare person hitting in a sentence about an arrest, an assault or a fight is not a road
+# collision, unless the sentence has a vehicle, a driver or driving in it.
+NOT_ROAD = re.compile(
+    r"\b(arrest\w*|assault\w*|fight\w*|fought|brawl\w*|altercation|struggle|scuffle|punch\w*)\b",
+    re.I,
+)
+
+
+def _undated(text: str) -> str:
+    """The sentence with its dateline blanked out, so every offset stays the same."""
+    m = DATELINE.match(text)
+    return " " * m.end() + text[m.end() :] if m else text
+
+
+def _small_parser_hitter(sent, imp):
+    """(token, kind) where the small parser picks the wrong hitter, else None.
+
+    A place cannot be the one hitting. In "struck by a car speeding through the lights" the
+    parser makes "speeding" the head, so the vehicle beside it is used. In "a driver, in his
+    20s, who struck" it ties "who" to the age, so the road user before it is used."""
+    v = imp.verb
+    voice = rules.voice(sent)[0]
+    if v is None or voice in rules.NO_AGENT_VOICES:
+        return None
+    h = rules._agent(v) if voice == "passive_with_agent" else rules._subject(imp, sent)
+    tok, kind = rules._resolve_hitter(h)
+    if kind != "other" or tok is None:
+        return None
+    for c in tok.children:
+        if c.dep_ in ("compound", "nsubj", "nmod") and rules.category(c) in ("vehicle", "driver"):
+            return rules._resolve_hitter(c)
+    if AGE.match(tok.text):
+        for t in reversed(sent.doc[sent.start : tok.i]):
+            if rules.category(t) in ("driver", "vehicle", "vru", "person"):
+                return rules._resolve_hitter(t)
+    if tok.ent_type_ in PLACE_ENTS or tok.lemma_.lower() in PLACE_NOUNS:
+        return tok, "unclear"
+    return None
+
+
+def is_not_road_collision(d: dict, sent) -> bool:
+    """A bare person is shown hitting, and the sentence is about an arrest, an assault or a
+    fight with no vehicle, driver or driving in it."""
+    if d["labels"].get("hitter", [""])[0] != "person" or not NOT_ROAD.search(d["text"]):
+        return False
+    return not any(
+        rules.category(t) in ("vehicle", "driver")
+        or t.lemma_.lower() in lexicons.DRIVE_LEMMAS
+        or t.lower_ in lexicons.DRIVE_LEMMAS
+        for t in sent
+    )
+
+
+def _recased(text: str) -> str:
+    """A sentence typed in capitals, lower-cased with a capital first letter so the parser
+    can read it. The original is returned when that would change its length."""
+    if not any(c.isalpha() for c in text) or any(c.islower() for c in text):
+        return text
+    low = text.lower()
+    i = next((k for k, c in enumerate(low) if c.isalpha()), None)
+    if i is None or len(low) != len(text):
+        return text
+    out = low[:i] + low[i].upper() + low[i + 1 :]
+    return out if len(out) == len(text) else text
+
+
+def _scored(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en", recase: bool = False):
+    """Each crash sentence as (result dict, parsed sentence, impact)."""
     R, cand = (rules_fr, rules_fr.CANDIDATE_RE) if lang == "fr" else (rules, CANDIDATE_RE)
     body = clean_body(title, text)
     spans = {"headline": quotes.quote_spans(title or ""), "body": quotes.quote_spans(body)}
-    out = []
     for s in split(nlp_sm, title, body):
         if not cand.search(s["text"]):
             continue
-        sent = nlp_trf(s["text"])[:]
+        sent = nlp_trf(_undated(_recased(s["text"])) if recase else s["text"])[:]
         ok, why = R.is_crash_sentence(sent)
         if not ok:
             continue
         start, end = (0, len(s["text"])) if s["part"] == "headline" else (s["start"], s["end"])
-        quoted = quotes.is_quoted(start, end, spans[s["part"]])
+        # quoted when the impact clause is inside quotation marks, as in nlp/sentences.py (D-11)
+        imp = R.find_impact(sent)
+        impact_range = None
+        if imp.verb is not None:
+            a, b = imp.tokens[0].idx, imp.tokens[-1].idx + len(imp.tokens[-1])
+            impact_range = (start + a, start + b)
+        quoted = quotes.is_quoted(start, end, spans[s["part"]], impact_range)
         labels = {k: [str(v).lower(), ev] for k, (v, ev) in R.label_crash_sentence(sent).items()}
+        fixed = _small_parser_hitter(sent, imp) if recase else None
+        if fixed is not None:
+            tok, kind = fixed
+            words = " ".join(t.text for t in _phrase(tok))
+            labels["hitter"] = [
+                kind,
+                f"a place cannot be the one hitting ('{words}')"
+                if kind == "unclear"
+                else f"'{words}' is shown hitting",
+            ]
+        if recase and "hitter" in labels:
+            labels["hitter"][1] = re.sub(r"\s+", " ", labels["hitter"][1]).replace("' ", "'", 1)
+        hit_kind = labels["hitter"][0] if fixed is not None else None
         flags = patterns(labels)
-        out.append(
+        found = phrase_spans(sent, flags, fixed) if lang == "en" else []
+        for sp in found:
+            if sp["pattern"] == "hitter":
+                sp["text"] = s["text"][sp["start"] : sp["end"]]
+        yield (
             {
                 "part": s["part"],
                 "text": s["text"],
+                # position in the cleaned article text (0 for the headline)
+                "start": s["start"],
+                "end": s["end"],
                 "why": why,
                 "quoted": quoted,
                 "labels": labels,
+                "patterns": flags,
                 # rewrites are English-only and never offered for a source's own words
-                "suggestions": [] if quoted or lang != "en" else rewrite.suggest(sent),
+                "suggestions": []
+                if quoted or lang != "en"
+                else rewrite.suggest(sent, hit=hit_kind),
                 # where each matched pattern sits in the sentence, for in-page highlights
-                "spans": phrase_spans(sent, flags) if lang == "en" else [],
-            }
+                "spans": found,
+            },
+            sent,
+            imp,
         )
+
+
+def score_article(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en") -> list[dict]:
+    return [d for d, _, _ in _scored(nlp_sm, nlp_trf, title, text, lang)]
+
+
+def _joined_verbs(v) -> list:
+    """Harm verbs joined to the impact verb that share its subject: "struck and killed".
+    The parser hangs the object ("a pedestrian") or the by-phrase on the last of them."""
+    out, todo = [], [v]
+    while todo:
+        for c in todo.pop().children:
+            if (
+                c.dep_ == "conj"
+                and c.lemma_.lower() in HARM_VERBS
+                and not any(g.dep_ in ("nsubj", "nsubjpass") for g in c.children)
+            ):
+                out.append(c)
+                todo.append(c)
     return out
+
+
+def _stands_for(t):
+    """The noun a party word stands for: "pedestrians who were struck" is about the
+    pedestrians, and "a crowd of pedestrians" is about them too."""
+    if t.lower_ in rules.RELATIVE and t.head.dep_ in ("relcl", "acl") and t.head.head is not t.head:
+        t = t.head.head
+    if t.lemma_.lower() in GROUP_NOUNS:
+        for c in t.children:
+            if c.dep_ == "prep" and c.lower_ == "of":
+                return next((g for g in c.children if g.dep_ == "pobj"), t)
+    return t
+
+
+def _is_name(t) -> bool:
+    return t.ent_type_ == "PERSON" and not any(c.dep_ == "det" for c in t.children)
+
+
+def _parties(sent, imp) -> tuple:
+    """(subject, parties to the collision, the struck). The parties are the impact verb's
+    subject, objects and by-agent, with those of the verbs joined to it. The struck are
+    the objects, and the subject of a passive."""
+    v = imp.verb
+    subj = rules._subject(imp, sent)
+    objects = list(rules._objects(v))
+    agents = []
+    for j in _joined_verbs(v):
+        objects += [c for c in j.children if c.dep_ in ("dobj", "obj", "dative")]
+        agents += [a for a in [rules._agent(j)] if a is not None]
+    parties = [*rules._parties(imp), *([subj] if subj is not None else []), *objects, *agents]
+    struck = list(objects)
+    if subj is not None and rules.is_passive(v, bool(rules._objects(v))):
+        struck.append(subj)
+    return subj, [_stands_for(t) for t in parties], [_stands_for(t) for t in struck]
+
+
+def is_party_sentence(sent, imp) -> bool:
+    """A road user is a party to the collision: subject, object or by-agent of the impact
+    verb. A person merely mentioned elsewhere in the sentence does not count."""
+    v = imp.verb
+    if v is None:
+        # collision noun only ("a crash on Bloor"): the sentence must name a VRU or a vehicle
+        return bool(crash.VRU_WORD_RE.search(sent.text) or crash.MOTOR_RE.search(sent.text))
+    if v.lemma_.lower() in WEAPON_VERBS:
+        for c in v.children:
+            if c.dep_ == "prep" and c.lower_ == "with":
+                if any(g.dep_ == "pobj" and g.lemma_.lower() in WEAPON_NOUNS for g in c.children):
+                    return False
+    subj, parties, struck = _parties(sent, imp)
+    if any(rules.category(t) in ("vru", "vehicle", "driver") for t in parties):
+        return True
+    if any(rules.category(t) in ("person", "pronoun") for t in struck):
+        return True
+    # a named victim counts only when the sentence calls it a crash or a hit-and-run; a
+    # vehicle or driver shown hitting them is a party already
+    return any(_is_name(t) for t in struck) and rules.has_collision_noun(sent) is not None
+
+
+def is_near_miss(sent, imp) -> bool:
+    """ "Almost struck": the adverb is attached to the impact verb itself."""
+    v = imp.verb
+    return v is not None and any(c.dep_ == "advmod" and c.lower_ in NEAR_MISS for c in v.children)
+
+
+def _has_road_party(sent, imp) -> bool:
+    if imp.verb is None:
+        return bool(crash.MOTOR_RE.search(sent.text))
+    return any(rules.category(t) in ("vehicle", "driver") for t in _parties(sent, imp)[1])
+
+
+def _filter_text(d: dict) -> str:
+    """The sentence as the article filter sees it. The filter reads "driver of" as a cue
+    that the struck person was in a vehicle; when the rules show a driver doing the hitting
+    ("struck by the driver of a pickup truck"), that cue is taken out."""
+    if d["labels"].get("hitter", [""])[0] == "driver":
+        return DRIVER_OF.sub(r"motorist\1 of", d["text"])
+    return d["text"]
+
+
+def score_page(nlp_sm, nlp_trf, title: str, text: str) -> dict:
+    """What the extension reports for one page (English only).
+
+    `page` is "report" (a crash involving a pedestrian or cyclist), "car_only" (a crash
+    story with no pedestrian or cyclist found) or "none". Sentences and the summary are
+    returned only for "report".
+    """
+    kept = [
+        (d, sent, imp)
+        for d, sent, imp in _scored(nlp_sm, nlp_trf, title, text, "en", recase=True)
+        if is_party_sentence(sent, imp)
+        and not is_near_miss(sent, imp)
+        and not is_not_road_collision(d, sent)
+    ]
+    body = clean_body(title, text)
+    if crash.is_crash_article([_filter_text(d) for d, _, _ in kept], title, body):
+        sentences = [d for d, _, _ in kept]
+        return {"page": "report", "sentences": sentences, "summary": summarize(sentences)}
+    car_only = crash.MOTOR_RE.search(f"{title} {body}") and any(
+        _has_road_party(sent, imp) for _, sent, imp in kept
+    )
+    return {"page": "car_only" if car_only else "none", "sentences": [], "summary": None}
 
 
 def _token_span(pattern: str, toks) -> dict | None:
@@ -73,20 +319,45 @@ def _token_span(pattern: str, toks) -> dict | None:
     return {"pattern": pattern, "start": start, "end": end}
 
 
-def phrase_spans(sent, flags: dict[str, bool]) -> list[dict]:
-    """Character spans of the phrase each matched pattern rests on (English rules).
+PHRASE_DEPS = {"det", "amod", "compound", "poss", "nummod"}
+
+
+def _phrase(tok) -> list:
+    """A noun with the words before it that belong to it: "a white pickup truck", not
+    "a truck whose driver fled"."""
+    before = [c for c in tok.children if c.i < tok.i and c.dep_ in PHRASE_DEPS and not c.is_space]
+    return [*before, tok]
+
+
+def hitter_token(sent, imp):
+    """The token `rules.hitter` rests on, found the same way, or None."""
+    v = imp.verb
+    voice = rules.voice(sent)[0]
+    if v is None or voice in rules.NO_AGENT_VOICES:
+        return None
+    h = rules._agent(v) if voice == "passive_with_agent" else rules._subject(imp, sent)
+    tok, kind = rules._resolve_hitter(h)
+    return None if kind == "unclear" else tok
+
+
+def phrase_spans(sent, flags: dict[str, bool], fixed=None) -> list[dict]:
+    """Character spans of the phrase each tag rests on (English rules).
 
     Uses the tokens the rules themselves find: the impact verb with its auxiliaries or the
-    collision noun (no agent), the first vehicle noun in the impact clause (vehicle named),
-    the struck-by subject (cyclist or pedestrian as actor) and the word "accident".
+    collision noun (no hitter found, and unclear), the hitter phrase (`hitter`), the
+    pedestrian or cyclist shown as acting, and the word "accident".
     """
     out = []
     imp = rules.find_impact(sent)
+
+    def verb_span(name: str):
+        v = imp.verb
+        aux = [c for c in v.children if c.dep_ in ("aux", "auxpass") and c.i < v.i]
+        return _token_span(name, [*aux, v])
+
     if flags["no_agent"]:
         if imp.verb is not None:
-            v = imp.verb
-            aux = [c for c in v.children if c.dep_ in ("aux", "auxpass") and c.i < v.i]
-            out.append(_token_span("no_agent", [*aux, v]))
+            out.append(verb_span("no_agent"))
         else:
             noun = rules.has_collision_noun(sent)
             # has_collision_noun returns the first token as a stand-in for a split
@@ -96,9 +367,13 @@ def phrase_spans(sent, flags: dict[str, bool]) -> list[dict]:
                 out.append({"pattern": "no_agent", "start": m.start(), "end": m.end()})
             else:
                 out.append(_token_span("no_agent", [noun]))
-    if flags["driver_as_vehicle"]:
-        veh = next((t for t in imp.tokens if rules.category(t) == "vehicle"), None)
-        out.append(_token_span("driver_as_vehicle", [veh]))
+    if flags.get("unclear") and imp.verb is not None:
+        out.append(verb_span("unclear"))
+    hit = hitter_token(sent, imp)
+    if fixed is not None:  # the extension's small-parser fix (D-131)
+        hit = None if fixed[1] == "unclear" else fixed[0]
+    if hit is not None:
+        out.append(_token_span("hitter", _phrase(hit)))
     if flags["vru_as_actor"]:
         head = next(
             (
@@ -110,7 +385,10 @@ def phrase_spans(sent, flags: dict[str, bool]) -> list[dict]:
             ),
             None,
         )
-        out.append(_token_span("vru_as_actor", [head or rules._subject(imp, sent)]))
+        actor = head or rules._subject(imp, sent)
+        if hit is not None and rules._resolve_hitter(hit)[1] == "vru":
+            actor = hit
+        out.append(_token_span("vru_as_actor", _phrase(actor) if actor is not None else []))
     if flags["accident_term"]:
         acc = next(
             (
@@ -157,7 +435,7 @@ def patterns(labels: dict) -> dict[str, bool]:
         }
         unclear = False
     # the counted group: the sentence does not show a driver doing the hitting
-    p["driver_not_agent"] = not unclear and any(p.values())
+    p["driver_not_agent"] = not unclear and any(p[name] for name in COUNTED)
     # people against objects (for comparison with earlier studies): bare persons count as drivers
     p["driver_not_agent_people"] = p["driver_not_agent"] and not (
         p["person_not_driver"] and not p["vru_as_actor"]
@@ -202,6 +480,7 @@ def summarize(sentences: list[dict], reference: dict | None = None) -> dict:
     """
     out = {"quoted": sum(1 for s in sentences if s["quoted"])}
     for part in ("body", "headline"):
+        quoted = sum(1 for s in sentences if s["part"] == part and s["quoted"])
         all_flags = [
             patterns(s["labels"]) for s in sentences if s["part"] == part and not s["quoted"]
         ]
@@ -219,6 +498,8 @@ def summarize(sentences: list[dict], reference: dict | None = None) -> dict:
             "counts": counts,
             "rate": rate,
             "unclear": len(all_flags) - n,
+            "quoted": quoted,
         }
+    out["counted"] = list(COUNTED)
     out["reference"] = load_reference() if reference is None else reference
     return out

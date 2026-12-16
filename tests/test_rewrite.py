@@ -62,3 +62,107 @@ def test_charge_name_is_left_alone(nlp):
 def test_intransitive_gets_a_note_without_rewrite(nlp):
     sg = R.suggest(next(nlp("A cyclist and a car collided on Queen Street.").sents))
     assert sg and all(s["rewrite"] is None for s in sg)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A man was struck and later killed by a bus.",
+        "The woman was struck on Monday and was killed by a second car.",
+    ],
+)
+def test_agent_on_a_later_verb_does_not_raise(nlp, text):
+    # the by-phrase hangs on a coordinated verb outside the verb group; in the extension an
+    # exception here failed the whole page
+    for s in R.suggest(nlp(text)[:]):
+        assert s["point"]
+
+
+def notes(nlp, text):
+    return [s["note"] for s in R.suggest(next(nlp(text).sents))]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A cyclist collided with a car at Harbord Street.",  # row: the cyclist shown as acting
+        "A cyclist crashed into a parked car.",
+        "A car was struck by a cyclist on Queen Street.",
+    ],
+)
+def test_no_advice_about_the_driver_or_vehicle_when_the_cyclist_is_shown_acting(nlp, text):
+    sent = next(nlp(text).sents)
+    assert R.rules.hitter(sent)[0] == "vru"
+    assert notes(nlp, text) == []
+
+
+def test_the_vehicle_note_needs_a_vehicle_shown_hitting(nlp):
+    assert notes(nlp, "A white pickup truck struck a cyclist on Bloor.") == [
+        "The vehicle is the actor; vehicles are driven by people."
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "moved"),
+    [
+        ("A pedestrian was hit by a driver on King Street.", "the driver"),
+        ("A cyclist was struck by a white pickup truck on Bloor.", "the vehicle"),
+        ("A pedestrian was struck by a man.", "the person shown hitting"),
+    ],
+)
+def test_the_by_phrase_note_names_what_the_row_names(nlp, text, moved):
+    assert notes(nlp, text) == [
+        f"Passive voice puts the person struck first and moves {moved} into a by-phrase."
+    ]
+
+
+def test_no_by_phrase_note_when_something_else_is_shown_hitting(nlp):
+    # row: something other than a person shown hitting
+    assert notes(nlp, "A pedestrian was struck by a falling tree branch.") == []
+
+
+def test_the_note_for_a_sentence_with_no_hitter_has_no_grammar_term(nlp):
+    for text in (
+        "A cyclist and a car collided on Queen Street.",
+        "A cyclist was killed in a crash with a truck.",
+    ):
+        (note,) = notes(nlp, text)
+        assert "nominal" not in note and "intransitive" not in note
+        assert note.startswith("The sentence reports a collision without saying a driver struck")
+
+
+def test_a_word_swap_says_it_changes_only_that_word(nlp):
+    # the advice above it says to name the driver; this rewrite does not
+    sg = R.suggest(next(nlp("A cyclist was killed in an accident with a truck on Bloor.").sents))
+    assert sg[-1]["rewrite"] == "A cyclist was killed in a crash with a truck on Bloor."
+    assert sg[-1]["note"].endswith("This rewrite changes only that word.")
+    # when the rewrite also names the driver, the note stays as it was
+    sg = R.suggest(next(nlp("A pedestrian was struck in an accident on Bloor Street.").sents))
+    assert sg[-1]["note"] == "'Accident' implies no one was at fault before that is known."
+
+
+# Which advice may stand beside which row: every pair, checked on the template suite.
+ALLOWED = {
+    "leaves out who was driving.": {"none"},
+    "moves the driver into a by-phrase.": {"driver"},
+    "moves the vehicle into a by-phrase.": {"vehicle"},
+    "moves the person shown hitting into a by-phrase.": {"person"},
+    "The sentence reports a collision": {"none"},
+    "The vehicle is the actor": {"vehicle"},
+}
+
+
+def test_no_advice_contradicts_the_row_on_the_template_suite(nlp):
+    from eval.templates.suite import cases
+
+    seen = set()
+    for text, _ in cases():
+        sent = next(nlp(text).sents)
+        h = R.rules.hitter(sent)[0]
+        for s in R.suggest(sent):
+            if "Accident" in s["note"]:
+                continue
+            (key,) = [k for k in ALLOWED if k in s["note"]]
+            assert h in ALLOWED[key], (text, h, s["note"])
+            seen.add(key)
+    assert len(seen) >= 4

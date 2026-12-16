@@ -329,7 +329,7 @@ Reader-facing groups (only groups with at least one sentence are shown; a senten
 |---|---|---|
 | Driver shown hitting (not counted) | `hitter = driver` and `vru_as_actor` no | headline: "k of n sentences about the crash shows a driver doing the hitting" |
 | No one | `hitter = none` | "We didn't find anyone shown hitting" |
-| Vehicle | `hitter = vehicle` | "A vehicle shown hitting" |
+| Vehicle | `hitter = vehicle` | "Vehicle shown hitting" |
 | Something else | `hitter = other` | "Something other than a person shown hitting" |
 | Person not called a driver | `hitter = person` | "A person shown hitting, but not called a driver" |
 | Pedestrian or cyclist | `hitter = vru` or `vru_as_actor` yes | "The pedestrian or cyclist shown as acting" |

@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 import spacy
 
-from nlp.score import patterns, score_article, summarize, wilson
+from nlp import rules
+from nlp.score import COUNTED, patterns, score_article, score_page, summarize, wilson
 
 
 def lab(voice="active", driver="person", actor="false", accident="false", hitter="driver") -> dict:
@@ -120,8 +121,21 @@ def test_rate_and_interval_from_three_sentences():
 
 def test_empty_article():
     s = summarize([], {})
-    assert s["body"] == {"n": 0, "k": 0, "counts": s["body"]["counts"], "rate": None, "unclear": 0}
+    assert s["body"] == {
+        "n": 0,
+        "k": 0,
+        "counts": s["body"]["counts"],
+        "rate": None,
+        "unclear": 0,
+        "quoted": 0,
+    }
     assert set(s["body"]["counts"].values()) == {0}
+
+
+def test_each_part_counts_its_own_quotes():
+    rows = [sent(quoted=True), sent("headline", quoted=True), sent(quoted=True), sent()]
+    s = summarize(rows, {})
+    assert (s["body"]["quoted"], s["headline"]["quoted"], s["quoted"]) == (2, 1, 3)
 
 
 def test_unclear_sentences_leave_k_and_n():
@@ -168,23 +182,51 @@ def test_codebook_article_counts(nlp):
 
 
 FIXTURE = Path(__file__).resolve().parent.parent / "extension" / "src" / "popup" / "fixture.json"
+# Made-up rates, not the study's: the popup tests must not move with the study's table, and
+# no test may hold a Toronto figure. The popup's own figure comes from summary.reference.
 FIXTURE_REF = {
-    "body": {"driver_not_agent": 0.87, "no_agent": 0.39, "driver_as_vehicle": 0.58},
-    "headline": {"driver_not_agent": 0.94},
+    "body": {"driver_not_agent": 0.8, "driver_not_agent_people": 0.7},
+    "headline": {"driver_not_agent": 0.6, "driver_not_agent_people": 0.5},
 }
+FIXTURE_TITLE = "Cyclist struck by streetcar on King Street"
+# one sentence in every row, one driver sentence, one unclear and one quoted
+FIXTURE_TEXT = (
+    "A driver struck a cyclist on Queen Street West.\n"
+    "A cyclist was struck near Spadina Avenue on Monday night.\n"
+    "A cyclist was struck by a white pickup truck on Bloor.\n"
+    "It struck the cyclist at the corner.\n"
+    "A man struck a cyclist with his car.\n"
+    "A cyclist collided with a car at Harbord Street.\n"
+    "A cyclist was killed in an accident with a truck on Bloor.\n"
+    "Something hit a cyclist on Dundas Street.\n"
+    "“A cyclist was hit,” a witness said."
+)
 
 
 def fixture_article(nlp) -> dict:
-    title = "Cyclist struck by streetcar on King Street"
-    text = (
-        "A driver struck a cyclist on Queen Street West.\n"
-        "A cyclist was struck near Spadina Avenue on Monday night.\n"
-        "A car hit a cyclist on Bloor.\n"
-        "A cyclist was killed in an accident with a truck on Bloor.\n"
-        "“A cyclist was hit,” a witness said."
-    )
-    sentences = score_article(nlp, nlp, title, text)
-    return {"sentences": sentences, "summary": summarize(sentences, FIXTURE_REF)}
+    out = score_page(nlp, nlp, FIXTURE_TITLE, FIXTURE_TEXT)
+    assert out["page"] == "report"
+    # fixed reference rates, so the popup tests do not move with the study's table
+    return {**out, "summary": summarize(out["sentences"], FIXTURE_REF)}
+
+
+def test_fixture_has_every_row_a_driver_an_unclear_and_a_quote(nlp):
+    body = [s for s in fixture_article(nlp)["sentences"] if s["part"] == "body"]
+    hitters = {s["labels"]["hitter"][0] for s in body if not s["quoted"]}
+    assert hitters == {"driver", "none", "vehicle", "other", "person", "vru", "unclear"}
+    assert any(s["quoted"] for s in body)
+    assert any(s["patterns"]["accident_term"] for s in body)
+
+
+def test_fixture_advice_agrees_with_each_row(nlp):
+    # the row names what is shown hitting; the advice may not name something else
+    for s in fixture_article(nlp)["sentences"]:
+        text = " ".join(g["note"] for g in s["suggestions"])
+        p = s["patterns"]
+        if p["vru_as_actor"] or p["unclear"] or p["other_agent"]:
+            assert "vehicle" not in text and "driver" not in text, s["text"]
+        if "The vehicle is the actor" in text:
+            assert s["patterns"]["driver_as_vehicle"], s["text"]
 
 
 def test_extension_fixture_matches_python(nlp):
@@ -195,11 +237,44 @@ def test_extension_fixture_matches_python(nlp):
     assert json.loads(FIXTURE.read_text()) == fresh
 
 
-# --- spans for in-page highlights: one positive and one negative per pattern -----------
+# --- contract for the extension's release check ------------------------------------------
+
+CONTRACT = FIXTURE.parent.parent / "rows.contract.json"
+HITTERS = ["driver", "person", "vehicle", "vru", "other", "none", "unclear"]
+
+
+def contract() -> dict:
+    cases = [{"hitter": h, "vru_as_actor": False} for h in HITTERS]
+    cases.append({"hitter": "driver", "vru_as_actor": True})
+    for c in cases:
+        c["patterns"] = patterns(lab(hitter=c["hitter"], actor=str(c["vru_as_actor"]).lower()))
+    return {"counted": list(COUNTED), "cases": cases}
+
+
+def test_counted_group_is_built_from_the_list():
+    for c in contract()["cases"]:
+        p = c["patterns"]
+        assert p["driver_not_agent"] == (not p["unclear"] and any(p[name] for name in COUNTED))
+
+
+def test_rows_contract_matches_python():
+    # The extension's release check reads this file; regenerate with UPDATE_FIXTURE=1
+    fresh = contract()
+    if os.environ.get("UPDATE_FIXTURE"):
+        CONTRACT.write_text(json.dumps(fresh, indent=1) + "\n")
+    assert json.loads(CONTRACT.read_text()) == fresh
+
+
+# --- spans for in-page highlights: one positive and one negative per tag ----------------
+
+
+def one(nlp, text: str) -> dict:
+    (s,) = [x for x in score_article(nlp, nlp, "", text) if x["part"] == "body"]
+    return s
 
 
 def span_texts(nlp, text: str) -> dict[str, str]:
-    (s,) = [x for x in score_article(nlp, nlp, "", text) if x["part"] == "body"]
+    s = one(nlp, text)
     return {sp["pattern"]: s["text"][sp["start"] : sp["end"]] for sp in s["spans"]}
 
 
@@ -209,9 +284,20 @@ def span_texts(nlp, text: str) -> dict[str, str]:
         ("A cyclist was struck near Spadina Avenue on Monday night.", "no_agent", "was struck"),
         ("A cyclist is in hospital following a crash involving a dump truck.", "no_agent", "crash"),
         ("A pedestrian is dead after a hit-and-run in Scarborough.", "no_agent", "hit-and-run"),
-        ("A car hit a cyclist on Bloor.", "driver_as_vehicle", "car"),
-        ("A cyclist collided with a car at Harbord Street and Spadina.", "vru_as_actor", "cyclist"),
+        ("A car hit a cyclist on Bloor.", "hitter", "A car"),
+        (
+            "A cyclist was struck by a white pickup truck on Bloor.",
+            "hitter",
+            "a white pickup truck",
+        ),
+        ("A cyclist was struck by a truck whose driver fled.", "hitter", "a truck"),
+        ("It struck the cyclist at the corner.", "hitter", "It"),
+        ("A man struck a cyclist with his car.", "hitter", "A man"),
+        ("A driver struck a cyclist on Queen Street West.", "hitter", "A driver"),
+        ("A cyclist collided with a car at Harbord Street.", "vru_as_actor", "A cyclist"),
+        ("A pedestrian was struck by a cyclist.", "vru_as_actor", "a cyclist"),
         ("A cyclist was killed in an accident with a truck on Bloor.", "accident_term", "accident"),
+        ("Something hit a cyclist on Dundas Street.", "unclear", "hit"),
     ],
 )
 def test_span_marks_the_matched_phrase(nlp, text, pattern, phrase):
@@ -222,10 +308,35 @@ def test_span_marks_the_matched_phrase(nlp, text, pattern, phrase):
     "text,pattern",
     [
         ("A driver struck a cyclist on Queen Street West.", "no_agent"),
-        ("A motorist hit a cyclist on Bloor.", "driver_as_vehicle"),
+        ("A cyclist was struck near Spadina Avenue on Monday night.", "hitter"),
+        ("A cyclist is in hospital following a crash involving a dump truck.", "hitter"),
+        ("Something hit a cyclist on Dundas Street.", "hitter"),
         ("A car collided with a cyclist at Harbord Street.", "vru_as_actor"),
         ("A cyclist was struck by a driver in a crash on Bloor.", "accident_term"),
+        ("A car hit a cyclist on Bloor.", "unclear"),
     ],
 )
 def test_no_span_without_the_pattern(nlp, text, pattern):
     assert pattern not in span_texts(nlp, text)
+
+
+def test_hitter_span_carries_its_text(nlp):
+    s = one(nlp, "A cyclist was struck by a white pickup truck on Bloor.")
+    (h,) = [sp for sp in s["spans"] if sp["pattern"] == "hitter"]
+    assert h["text"] == "a white pickup truck" == s["text"][h["start"] : h["end"]]
+    assert "driver_as_vehicle" not in {sp["pattern"] for sp in s["spans"]}
+
+
+def test_sentence_carries_its_patterns_and_position(nlp):
+    title, text = "Cyclist struck on Bloor", "The road was wet.\nA car hit a cyclist on Bloor."
+    head, body = score_article(nlp, nlp, title, text)
+    assert body["patterns"] == patterns(body["labels"])
+    assert text[body["start"] : body["end"]] == body["text"]
+    assert (head["start"], head["end"]) == (0, 0)
+
+
+def test_someone_is_in_the_person_row(nlp):
+    sent = nlp("Someone hit a cyclist on Dundas Street.")[:]
+    labels = {k: [str(v).lower(), ev] for k, (v, ev) in rules.label_crash_sentence(sent).items()}
+    p = patterns(labels)
+    assert p["person_not_driver"] and not p["unclear"]

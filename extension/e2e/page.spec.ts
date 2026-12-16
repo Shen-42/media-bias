@@ -1,0 +1,391 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { type Server, createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { closeTabs, launch } from "./ext";
+import { type BrowserContext, type Page, expect, test } from "@playwright/test";
+
+// The built extension on made-up pages in a real browser: what jsdom cannot show (layout,
+// hidden text, CSS capitals, real clicks) and the popup with the real labeler.
+const here = dirname(fileURLToPath(import.meta.url));
+const dist = join(here, "..", "dist-e2e");
+
+const HEADLINE = "Cyclist struck by pickup truck driver on Bloor Street";
+const FIRST = "A cyclist was struck by the driver of a pickup truck on Bloor Street on Monday night, Toronto police say.";
+const LAST = "A driver hit a pedestrian at the same corner in March.";
+const NONE = "No crash involving someone walking or cycling found on this page.";
+
+let server: Server;
+let base: string;
+let context: BrowserContext;
+let ext: Page;
+let extension: string;
+
+test.beforeAll(async () => {
+  server = createServer((req, res) => {
+    try {
+      const name = (req.url ?? "/").split(/[?#]/)[0].replace(/^\/+/, "");
+      if (!/^[a-z0-9-]+\.html$/.test(name)) throw new Error("not a fixture");
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(readFileSync(join(here, "fixtures", name)));
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  ({ context, extension, ext } = await launch());
+});
+
+test.afterEach(() => closeTabs(context, ext));
+
+test.afterAll(async () => {
+  await context?.close();
+  server?.close();
+});
+
+async function tabId(page: Page): Promise<number> {
+  return ext.evaluate(async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)!.id!, page.url());
+}
+
+async function openPopup(id: number, query = ""): Promise<Page> {
+  const popup = await context.newPage();
+  await popup.setViewportSize({ width: 400, height: 600 });
+  await popup.goto(`chrome-extension://${extension}/src/popup/index.html?tab=${id}${query}`);
+  return popup;
+}
+
+// Opens a fixture and the popup on it, and waits until the popup has finished.
+async function label(fixture: string, query = ""): Promise<{ page: Page; popup: Page; id: number }> {
+  const page = await context.newPage();
+  await page.goto(`${base}/${fixture}.html`);
+  const id = await tabId(page);
+  const popup = await openPopup(id, query);
+  await expect(popup.locator(".app")).toBeVisible();
+  await expect(popup.getByText(/^Reading this page…/)).toHaveCount(0);
+  return { page, popup, id };
+}
+
+// What the extension reads from the tab, through the script the popup injected.
+function read(id: number): Promise<{ title: string; text: string; lang: string; kind: string }> {
+  return ext.evaluate(async (tab) => {
+    const [r] = await chrome.scripting.executeScript({
+      target: { tabId: tab },
+      func: () => (globalThis as unknown as { __cfl: { read(): unknown } }).__cfl.read(),
+    });
+    return r.result as { title: string; text: string; lang: string; kind: string };
+  }, id);
+}
+
+function cardText(id: number): Promise<{ title: string; body: string; clearer: string[] }[]> {
+  return ext.evaluate(async (tab) => {
+    const [r] = await chrome.scripting.executeScript({
+      target: { tabId: tab },
+      func: () => (globalThis as unknown as { __cfl: { cardText(): unknown } }).__cfl.cardText(),
+    });
+    return r.result as { title: string; body: string; clearer: string[] }[];
+  }, id);
+}
+
+const marks = (page: Page) => page.evaluate(() => [...CSS.highlights.keys()].filter((k) => k.startsWith("cfl-")));
+const saved = (id: number) =>
+  ext.evaluate(async (tab) => ((await chrome.storage.session.get(`tab:${tab}`))[`tab:${tab}`] ?? null) as { url: string } | null, id);
+const badge = (id: number) => ext.evaluate((tab) => chrome.action.getBadgeText({ tabId: tab }), id);
+
+test("labels a crash story and reads a headline styled as capitals as it was typed (bug 6)", async () => {
+  const { page, popup, id } = await label("story");
+  expect(await page.locator("article h1").evaluate((h) => (h as HTMLElement).innerText)).toBe(HEADLINE.toUpperCase());
+  const got = await read(id);
+  expect(got.title).toBe(HEADLINE);
+  expect(got.text).not.toContain("City Daily");
+  await expect(popup.locator(".big")).toBeVisible();
+  await expect(popup.locator(".list li")).toHaveCount(4);
+  await expect(popup.locator(".list li").first()).toContainText(HEADLINE);
+  expect((await marks(page)).length).toBeGreaterThan(0);
+  expect(await badge(id)).not.toBe("");
+  expect((await saved(id))?.url).toBe(page.url());
+});
+
+test("reads the real article when a related-story card comes first (bug 7)", async () => {
+  const { id } = await label("related-first");
+  const got = await read(id);
+  expect(got.title).toBe(HEADLINE);
+  expect(got.text).not.toContain("Leafs");
+});
+
+test("reads the story inside <main> and not the related articles beside it", async () => {
+  const { popup, id } = await label("main-wrap");
+  const got = await read(id);
+  expect(got.text).toContain(LAST);
+  expect(got.text).not.toContain("Council");
+  expect(got.text).not.toContain("falling tree");
+  await expect(popup.locator(".list")).not.toContainText("falling tree");
+});
+
+test("reads both halves of a story split across two containers", async () => {
+  const { id } = await label("split");
+  const got = await read(id);
+  expect(got.title).toBe(HEADLINE);
+  expect(got.text).toContain(FIRST);
+  expect(got.text).toContain(LAST);
+  expect(got.text).not.toContain("Advertisement\n" + "Advertisement");
+});
+
+test("reads every entry of a live blog", async () => {
+  const { popup, id } = await label("liveblog");
+  const got = await read(id);
+  expect(got.text).toContain(FIRST);
+  expect(got.text).toContain("A pedestrian was hit by a driver on Queen Street an hour later, police say.");
+  expect(got.text).toContain("Both roads have reopened");
+  await expect(popup.locator(".big")).toBeVisible();
+});
+
+test("leaves out a comment section, a related list and an aside inside the article", async () => {
+  const { popup, id } = await label("comments");
+  const got = await read(id);
+  expect(got.text).toContain(LAST);
+  for (const left of ["Ottawa", "taxi", "Hamilton"]) expect(got.text).not.toContain(left);
+  await expect(popup.locator(".list")).not.toContainText("taxi");
+});
+
+for (const fixture of ["comments-open", "has-related"]) {
+  test(`reads a story whose own container has the class ${fixture}`, async () => {
+    const { popup, id } = await label(fixture);
+    const got = await read(id);
+    expect(got.title).toBe(HEADLINE);
+    expect(got.text).toContain(FIRST);
+    expect(got.text).toContain(LAST);
+    expect(got.text).not.toContain("taxi");
+    await expect(popup.locator(".big")).toBeVisible();
+  });
+}
+
+test("reads a block whose class is commentary, and not the comments", async () => {
+  const { id } = await label("commentary");
+  const got = await read(id);
+  expect(got.text).toContain(LAST);
+  expect(got.text).not.toContain("taxi");
+});
+
+test("skips hidden text and a transparent copy, and keeps paragraphs apart", async () => {
+  const { page, id } = await label("hidden");
+  const got = await read(id);
+  expect(got.text).not.toContain("hidden sentence");
+  expect(got.text.split(FIRST)).toHaveLength(2); // once, not twice
+  expect(got.text).toContain(`${FIRST}\nThe cyclist, a man in his 30s`);
+  // the marks are on the copy the reader can see
+  const inGhost = await page.evaluate(() =>
+    [...CSS.highlights.entries()]
+      .filter(([k]) => k.startsWith("cfl-"))
+      .flatMap(([, h]) => [...h])
+      .some((r) => (r as Range).startContainer.parentElement?.closest(".ghost")),
+  );
+  expect(inGhost).toBe(false);
+});
+
+test("opens the card and does not follow the link when marked words are inside a link (bug 8)", async () => {
+  const { page, id } = await label("link");
+  const url = page.url();
+  const at = await page.evaluate(() => {
+    const ranges = [...CSS.highlights.entries()].filter(([k]) => k.startsWith("cfl-")).flatMap(([, h]) => [...h]) as Range[];
+    const r = ranges.find((x) => x.startContainer.parentElement?.closest("a"))!;
+    const box = r.getClientRects()[0];
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  });
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => cardText(id).then((c) => c.length)).toBeGreaterThan(0);
+  expect(page.url()).toBe(url);
+  await page.keyboard.press("Escape");
+  expect(await cardText(id)).toEqual([]);
+});
+
+test("takes the headline from an h1 before the article, not the site name (bug 7)", async () => {
+  expect((await read((await label("h1-outside")).id)).title).toBe(HEADLINE);
+});
+
+test("takes the headline from og:title when there is no h1", async () => {
+  expect((await read((await label("og-title")).id)).title).toBe(HEADLINE);
+});
+
+test("takes the headline from the page title without the site name", async () => {
+  expect((await read((await label("title-suffix")).id)).title).toBe(HEADLINE);
+});
+
+test("does not read a filled textarea or a text field", async () => {
+  const { popup, id } = await label("textarea");
+  const got = await read(id);
+  expect(got.text).toContain(LAST);
+  expect(got.text).not.toContain("draft comment");
+  expect(got.text).not.toContain("text field");
+  await expect(popup.locator(".list")).not.toContainText("draft comment");
+});
+
+test("clears the saved result and the badge when the page changes its address without loading", async () => {
+  const { page, id } = await label("pushstate");
+  expect(await saved(id)).not.toBeNull();
+  await page.evaluate(() => history.pushState({}, "", "other-story.html"));
+  await expect.poll(() => saved(id)).toBeNull();
+  expect(await badge(id)).toBe("");
+});
+
+test("saves, sets and marks nothing when the tab moves on while the labeler works (bug 13)", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/story.html`);
+  const id = await tabId(page);
+  const popup = await openPopup(id);
+  await expect(popup.getByText(/^Reading this page…/)).toBeVisible();
+  await page.waitForTimeout(300); // the page has been read; the labeler is still loading
+  await page.goto(`${base}/other.html`);
+  await expect(popup.getByText("The page changed before we finished. Click the icon again on the page you want.")).toBeVisible();
+  expect(await saved(id)).toBeNull();
+  expect(await badge(id)).toBe("");
+  expect(await marks(page)).toEqual([]);
+});
+
+const MESSAGES: [fixture: string, message: string][] = [
+  ["baseball", NONE],
+  ["car-only", "This looks like a crash story, but we didn't find a sentence about someone walking or cycling being hit."],
+  ["french", "This page is in French. This tool reads English only."],
+  ["short", "We couldn't find article text on this page."],
+];
+for (const [fixture, message] of MESSAGES) {
+  test(`gives the message for ${fixture}, with no badge, marks or saved result`, async () => {
+    const { page, popup, id } = await label(fixture);
+    await expect(popup.locator(".status")).toHaveText(message);
+    await expect(popup.locator(".list")).toHaveCount(0);
+    expect(await saved(id)).toBeNull();
+    expect(await badge(id)).toBe("");
+    expect(await marks(page)).toEqual([]);
+  });
+}
+
+test("gives the message for a page Chrome does not let extensions read", async () => {
+  const page = await context.newPage();
+  await page.goto("chrome://version");
+  // Chrome withholds the address of this tab: it is the newest one
+  const id = await ext.evaluate(async () => Math.max(...(await chrome.tabs.query({})).map((t) => t.id!)));
+  const popup = await openPopup(id);
+  await expect(popup.locator(".status")).toHaveText("Chrome doesn't let extensions read this page.");
+});
+
+test("gives the message when the labeler cannot start", async () => {
+  const { popup } = await label("story", "&fail=load");
+  await expect(popup.getByText("This tool couldn't start.")).toBeVisible();
+  await popup.getByText("Technical details").click();
+  await expect(popup.locator(".status li")).toHaveText([
+    "Error: ForcedByTheTest",
+    "Step: loading the labeler",
+    /^Crash Framing Labels \d+\.\d+\.\d+, Chrome \d+/,
+    "This includes no page address and no page text.",
+  ]);
+});
+
+test("labels the page after Try again, when the labeler did not start the first time", async () => {
+  const { page, popup, id } = await label("story", "&fail=once");
+  await expect(popup.getByText("This tool couldn't start.")).toBeVisible();
+  expect(await saved(id)).toBeNull();
+  expect(await marks(page)).toEqual([]);
+  await popup.getByRole("button", { name: "Try again" }).click();
+  await expect(popup.locator(".big")).toBeVisible();
+  await expect(popup.getByText("This tool couldn't start.")).toHaveCount(0);
+  await expect(popup.locator(".list li")).toHaveCount(4);
+  await expect.poll(() => marks(page).then((m) => m.length)).toBeGreaterThan(0);
+  expect(await badge(id)).not.toBe("");
+  expect((await saved(id))?.url).toBe(page.url());
+});
+
+test("takes the mark colours from the page's background, not from the system theme", async () => {
+  // a dark page, read by someone whose system is light
+  const dark = await label("dark-page");
+  const onDark = await marks(dark.page);
+  expect(onDark.length).toBeGreaterThan(0);
+  expect(onDark.every((name) => name.startsWith("cfl-dark-"))).toBe(true);
+  await closeTabs(context, ext);
+  // a light page, read by someone whose system is dark
+  const page = await context.newPage();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto(`${base}/story.html`);
+  const popup = await openPopup(await tabId(page));
+  await expect(popup.locator(".big")).toBeVisible();
+  await expect.poll(() => marks(page).then((m) => m.length)).toBeGreaterThan(0);
+  expect((await marks(page)).some((name) => name.startsWith("cfl-dark-"))).toBe(false);
+});
+
+// The card and the marked words under the click, as boxes on screen.
+const cardAndWords = (page: Page, at: { x: number; y: number }) =>
+  page.evaluate(({ x, y }) => {
+    const caret = document.caretRangeFromPoint(x, y)!;
+    const words = ([...CSS.highlights.entries()].filter(([k]) => k.startsWith("cfl-")).flatMap(([, h]) => [...h]) as Range[])
+      .filter((r) => r.isPointInRange(caret.startContainer, caret.startOffset))
+      .map((r) => r.getBoundingClientRect().toJSON() as DOMRect);
+    const card = document.getElementById("cfl-card")!.getBoundingClientRect().toJSON() as DOMRect;
+    return { card, words, height: innerHeight };
+  }, at);
+
+test("the card never covers the clicked words, in a short window and at the bottom of one", async () => {
+  const { page, id } = await label("rows");
+  await page.bringToFront();
+  for (const height of [700, 260]) {
+    await page.setViewportSize({ width: 700, height });
+    const points = await page.evaluate(() =>
+      ([...CSS.highlights.entries()].filter(([k]) => k.startsWith("cfl-")).flatMap(([, h]) => [...h]) as Range[])
+        .map((r) => r.getClientRects()[0])
+        .filter((b) => b.top > 0 && b.bottom < innerHeight)
+        .map((b) => ({ x: b.left + Math.min(b.width / 2, 8), y: b.top + b.height / 2 })),
+    );
+    expect(points.length).toBeGreaterThan(2);
+    for (const at of points) {
+      await page.mouse.click(at.x, at.y);
+      await expect.poll(() => cardText(id).then((c) => c.length)).toBeGreaterThan(0);
+      const { card, words, height: h } = await cardAndWords(page, at);
+      expect(words.length).toBeGreaterThan(0);
+      expect(card.height).toBeGreaterThan(40);
+      for (const w of words) expect(card.bottom <= w.top || card.top >= w.bottom, JSON.stringify({ card, w })).toBe(true);
+      expect(card.top).toBeGreaterThanOrEqual(0);
+      expect(card.bottom).toBeLessThanOrEqual(h);
+      await page.keyboard.press("Escape");
+      await expect.poll(() => cardText(id).then((c) => c.length)).toBe(0);
+    }
+  }
+});
+
+test("Escape closes the card on a page that stops keys from reaching the document", async () => {
+  const page = await context.newPage();
+  await page.addInitScript(() => window.addEventListener("keydown", (e) => e.stopPropagation(), true));
+  await page.goto(`${base}/rows.html`);
+  const id = await tabId(page);
+  const popup = await openPopup(id);
+  await expect(popup.locator(".big")).toBeVisible();
+  await expect.poll(() => marks(page).then((m) => m.length)).toBeGreaterThan(0);
+  await page.bringToFront();
+  const at = await page.evaluate(() => {
+    const b = ([...CSS.highlights.values()].flatMap((h) => [...h]) as Range[])[0].getClientRects()[0];
+    return { x: b.left + 4, y: b.top + b.height / 2 };
+  });
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => cardText(id).then((c) => c.length)).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => cardText(id).then((c) => c.length)).toBe(0);
+});
+
+test("says so when a clicked sentence cannot be found on the page (bug 9)", async () => {
+  const { page, popup } = await label("story");
+  await page.evaluate(() => document.querySelector("article p")!.remove());
+  await popup.locator(".list li").nth(2).locator("button.row").click();
+  await expect(popup.getByText("We couldn't find this sentence on the page.")).toHaveCount(0);
+  await popup.locator(".list li").nth(1).locator("button.row").click();
+  await expect(popup.getByText("We couldn't find this sentence on the page.")).toBeVisible();
+});
+
+test("the manifest check fails on the test build, so it cannot be zipped", () => {
+  let output = "";
+  try {
+    execFileSync("node", [join(here, "..", "scripts", "check-manifest.mjs"), dist], { stdio: "pipe" });
+  } catch (e) {
+    output = String((e as { stderr: Buffer }).stderr);
+  }
+  expect(output).toContain("manifest has host_permissions");
+  expect(output).toContain("contains the test hook marker");
+});

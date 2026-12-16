@@ -2,6 +2,8 @@
 
 Status: approved by the author and built, 2026-11-28 (D-107). The icon was left unchanged in this pass at the author's request, then redrawn later the same day, also at their request: one line of text with the amber underline the extension draws (`extension/scripts/make_icons.py`). Results of the live check are in DECISIONS.md D-107.
 
+Superseded in part, 2026-12-16: the popup wording, the rows, the cards and the bundled rules page described here were replaced in v0.4.0 by `docs/designs/extension-newcomer.md` (D-120 to D-124). The layout rules, the badge limits and the permission choices below still hold.
+
 ## Sources
 
 The Interface Design guide (lab.interface-design.co.uk, "The ultimate guide to browser extensions design") returned HTTP 403, so this audit uses Chrome's official guidance instead, as the task allows:

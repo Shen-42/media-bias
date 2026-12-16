@@ -8,7 +8,7 @@ Crash Framing Labels
 
 ## Short description (132 characters max)
 
-Labels how news sentences describe crashes involving pedestrians and cyclists, with the grammar evidence behind each label.
+Counts how many sentences in a pedestrian or cyclist crash story show a driver doing the hitting, and marks the words behind each.
 
 ## Category
 
@@ -16,23 +16,17 @@ Tools (alternative: News & Weather)
 
 ## Detailed description
 
-Crash Framing Labels shows how a news article describes a traffic crash involving a pedestrian or cyclist, one sentence at a time.
+Crash Framing Labels shows how a news article words a traffic crash involving someone walking or cycling.
 
-Open an article and click the extension's toolbar button. The popup counts the crash sentences that do not present a driver as the one who acted, shows each pattern next to its rate in Toronto crash reports, and puts the count on the toolbar badge. The labeled phrases are highlighted in the article; click one to see the rule behind it. Each crash sentence gets labels such as:
+Open an article and click the toolbar button. The tool counts how many of the story's crash sentences, the headline included, show a driver doing the hitting. It lists every crash sentence with a tag that says how it is worded: a vehicle shown hitting, a person not called a driver, the pedestrian or cyclist shown as acting, or no word found for who or what did the hitting. It marks the words behind each tag in the article. Click a sentence for a plain explanation.
 
-- voice: whether the sentence is active ("a driver hit a cyclist"), passive with an agent ("a cyclist was hit by a driver"), passive without one ("a cyclist was hit"), intransitive or a noun phrase ("a crash")
-- driver reference: whether the sentence names a person driving, only a vehicle, or no one
-- focus: who the grammatical subject is
-- whether the person walking or cycling is presented as the actor
-- whether the word "accident" is used
+It gives counts, not a score or grade. It does not say who was at fault, and it does not say an outlet or reporter is biased.
 
-Expand a sentence to see the rule and the words that produced each label. Quoted sentences are marked and not counted, because a source's words are not the reporter's. For sentences outside quotation marks, the popup shows suggestions based on the Road Collision Reporting Guidelines. They are marked as suggestions, not measured results.
+The tool can miss things. It uses a small language model, and its measured error rates are on its About page. An LLM annotator, not a human, judged them.
 
-The extension gives counts, not an article score or grade. It uses the same rules as the Media Bias & Framing Detector study of Toronto crash coverage, with a smaller language model so it fits in the browser. English pages only.
+Private by design: everything runs inside the extension. Page text never leaves your computer and the extension makes no network requests. It does nothing on a page until you click it. Labeling takes several seconds; keep the window open while it works.
 
-Private by design: the labeler and its language model run inside the extension. Page text never leaves your computer and the extension makes no network requests. The result is kept in session memory only until you leave the page. It does nothing on pages where you do not click it. The first label after opening the popup takes a few seconds while the model loads.
-
-Source code, method and results: https://github.com/Shen-42/media-bias
+English pages only. The rules come from a study of Toronto crash coverage. Source code, method and results: https://github.com/Shen-42/media-bias
 
 ## Single purpose
 
@@ -44,7 +38,7 @@ Shows grammatical framing labels and counts, with their evidence, for the crash-
 
 **scripting**: Used after a click to run short functions in the current tab that copy the headline, the article text and the page language, and that highlight the labeled phrases. Without it the extension cannot read the article.
 
-**storage**: Keeps the labels for the current tab in `chrome.storage.session` (memory only, deleted when the tab navigates or closes) so reopening the popup does not relabel, and stores one setting: that the first-run note was dismissed.
+**storage**: Keeps the labels for the current tab in `chrome.storage.session` (memory only, deleted when the tab navigates or closes) so reopening the popup does not relabel. Nothing else is stored.
 
 **Host permissions**: None requested.
 
@@ -59,5 +53,5 @@ Shows grammatical framing labels and counts, with their evidence, for the crash-
 ## Images to prepare
 
 - Store icon: `extension/public/icons/icon-128.png`
-- Screenshot (1280×800): `extension/store-assets/screenshot-1280x800.png`, the extension's real output on a constructed example page: the article with its highlights and a rule card, next to the popup. Taken 2026-11-28 from the redesigned extension.
+- Screenshot (1280×800): `extension/store-assets/screenshot-1280x800.png`, the extension's real output on a made-up example page: the article with its marked words and a card, next to the popup. Put together on 2026-12-16 from two screenshots of the v0.4.0 test run (`extension/e2e/screenshots/page-card.light.png` and `popup-report.light.png`), and again that evening after the popup was simplified (D-138).
 - Small promo tile (440×280): `extension/store-assets/promo-tile-440x280.png`

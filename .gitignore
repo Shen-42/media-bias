@@ -37,10 +37,13 @@ runs/
 # Extension build output
 extension/node_modules/
 extension/dist/
+extension/dist-e2e/
+extension/test-results/
+extension/playwright-report/
+extension/e2e/screenshots/
 extension/*.zip
 extension/public/pyodide/
 extension/public/py/
 extension/pyodide/.cache/
 extension/pyodide/.build/
 extension/pyodide/wheels/
-extension/public/rules/

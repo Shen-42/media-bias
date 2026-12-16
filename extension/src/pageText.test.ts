@@ -1,12 +1,16 @@
 import { expect, it } from "vitest";
-import { pageText } from "./pageText";
+import { pageOf, restricted } from "./pageText";
 
-it("prefers the article element, the h1 and the page language", () => {
-  document.documentElement.lang = "fr-CA";
-  document.body.innerHTML = "<nav>Menu</nav><h1> Un cycliste happé </h1><article>Corps de l'article</article>";
-  // jsdom has no layout, so innerText is undefined; mirror textContent for the test
-  for (const el of document.querySelectorAll<HTMLElement>("h1, article")) {
-    Object.defineProperty(el, "innerText", { value: el.textContent });
+it("knows from the address which pages Chrome will not let an extension read", () => {
+  for (const url of ["chrome://extensions", "about:blank", "", "https://chromewebstore.google.com/detail/x", "view-source:https://a.example"]) {
+    expect(restricted(url), url).toBe(true);
   }
-  expect(pageText()).toEqual({ title: "Un cycliste happé", text: "Corps de l'article", lang: "fr" });
+  for (const url of ["https://news.example/crash", "http://news.example", "file:///tmp/a.html"]) {
+    expect(restricted(url), url).toBe(false);
+  }
+});
+
+it("treats a change after # as the same page", () => {
+  expect(pageOf("https://news.example/crash#comments")).toBe("https://news.example/crash");
+  expect(pageOf("https://news.example/crash?page=2")).toBe("https://news.example/crash?page=2");
 });

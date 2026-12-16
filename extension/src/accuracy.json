@@ -1,0 +1,113 @@
+{
+  "total": 259,
+  "toronto": 50,
+  "groups": {
+    "no_agent": {
+      "n": 59,
+      "false": 4,
+      "exact_false": 9,
+      "all_checked": false,
+      "lo": 0.026678187098391565,
+      "hi": 0.16175749881667106
+    },
+    "driver_as_vehicle": {
+      "n": 61,
+      "false": 1,
+      "exact_false": 1,
+      "all_checked": false,
+      "lo": 0.002899656114363977,
+      "hi": 0.08719065627768062
+    },
+    "other_agent": {
+      "n": 59,
+      "false": 6,
+      "exact_false": 14,
+      "all_checked": false,
+      "lo": 0.047447326513182495,
+      "hi": 0.2046404624673654
+    },
+    "person_not_driver": {
+      "n": 15,
+      "false": 3,
+      "exact_false": 5,
+      "all_checked": true,
+      "lo": 0.07047420643610414,
+      "hi": 0.4518593533465045
+    },
+    "vru_as_actor": {
+      "n": 5,
+      "false": 2,
+      "exact_false": 2,
+      "all_checked": true,
+      "lo": 0.1176182311592533,
+      "hi": 0.769280067791163
+    },
+    "driver": {
+      "n": 60,
+      "false": 0,
+      "exact_false": 0,
+      "all_checked": false,
+      "lo": 0.0,
+      "hi": 0.06017393047793289
+    }
+  },
+  "weighted": {
+    "value": 0.01946455838269946,
+    "pct": 2,
+    "lo": 0,
+    "hi": 3
+  },
+  "weighted_with_misses": {
+    "value": 0.049010362059283,
+    "pct": 5,
+    "lo": 2,
+    "hi": 8
+  },
+  "exact": {
+    "weighted": {
+      "value": 0.029175330396968836,
+      "pct": 3,
+      "lo": 1,
+      "hi": 4
+    },
+    "weighted_with_misses": {
+      "value": 0.0956533886692818,
+      "pct": 10,
+      "lo": 5,
+      "hi": 14
+    }
+  },
+  "headline": {
+    "headlines": 60,
+    "n": 60,
+    "false": 1,
+    "lo": 0.002948083860873682,
+    "hi": 0.08855338226779477,
+    "groups": {
+      "no_agent": {
+        "n": 24,
+        "false": 1
+      },
+      "driver_as_vehicle": {
+        "n": 30,
+        "false": 0
+      },
+      "other_agent": {
+        "n": 2,
+        "false": 0
+      },
+      "person_not_driver": {
+        "n": 1,
+        "false": 0
+      },
+      "vru_as_actor": {
+        "n": 0,
+        "false": 0
+      },
+      "driver": {
+        "n": 3,
+        "false": 0
+      }
+    }
+  }
+}

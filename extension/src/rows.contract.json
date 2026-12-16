@@ -1,0 +1,131 @@
+{
+ "counted": [
+  "no_agent",
+  "driver_as_vehicle",
+  "other_agent",
+  "person_not_driver",
+  "vru_as_actor"
+ ],
+ "cases": [
+  {
+   "hitter": "driver",
+   "vru_as_actor": false,
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": false,
+    "driver_not_agent_people": false,
+    "accident_term": false,
+    "unclear": false
+   }
+  },
+  {
+   "hitter": "person",
+   "vru_as_actor": false,
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": true,
+    "vru_as_actor": false,
+    "driver_not_agent": true,
+    "driver_not_agent_people": false,
+    "accident_term": false,
+    "unclear": false
+   }
+  },
+  {
+   "hitter": "vehicle",
+   "vru_as_actor": false,
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": true,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": true,
+    "driver_not_agent_people": true,
+    "accident_term": false,
+    "unclear": false
+   }
+  },
+  {
+   "hitter": "vru",
+   "vru_as_actor": false,
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": true,
+    "driver_not_agent": true,
+    "driver_not_agent_people": true,
+    "accident_term": false,
+    "unclear": false
+   }
+  },
+  {
+   "hitter": "other",
+   "vru_as_actor": false,
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": false,
+    "other_agent": true,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": true,
+    "driver_not_agent_people": true,
+    "accident_term": false,
+    "unclear": false
+   }
+  },
+  {
+   "hitter": "none",
+   "vru_as_actor": false,
+   "patterns": {
+    "no_agent": true,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": true,
+    "driver_not_agent_people": true,
+    "accident_term": false,
+    "unclear": false
+   }
+  },
+  {
+   "hitter": "unclear",
+   "vru_as_actor": false,
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": false,
+    "driver_not_agent_people": false,
+    "accident_term": false,
+    "unclear": true
+   }
+  },
+  {
+   "hitter": "driver",
+   "vru_as_actor": true,
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": true,
+    "driver_not_agent": true,
+    "driver_not_agent_people": true,
+    "accident_term": false,
+    "unclear": false
+   }
+  }
+ ]
+}

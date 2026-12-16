@@ -1,6 +1,6 @@
 # Privacy policy: Crash Framing Labels extension
 
-Last updated: 2026-11-28
+Last updated: 2026-12-16
 
 Crash Framing Labels does not collect, send, sell or share any data. It has no server, no accounts, no analytics, no cookies and no tracking. Everything it does happens inside your browser.
 
@@ -8,33 +8,45 @@ Crash Framing Labels does not collect, send, sell or share any data. It has no s
 
 The extension reads nothing until you click its toolbar button. When you do, it reads these things from the tab you are viewing:
 
-- the headline (the page's first `<h1>`, or the page title if there is none)
-- the visible text of the article (the page's `<article>` or `<main>` element, or the whole page if neither exists)
-- the page's language code (for example `en`)
-- the page address, only to tell whether a saved result (below) belongs to the page you are on
+- the article text. Among the page's `<article>` and `<main>` elements, it takes the one with the most paragraph text, then the innermost one inside it that still holds at least 70% of that text. If the page has neither element, it uses the whole page.
+- the headline: the `<h1>` inside that text; if there is none, the nearest `<h1>` before it; if there is none, the page's `og:title`; if there is none, the page title with the site name removed
+- the page's language code (for example `en`) and whether the page is a PDF
+- the page address, only to tell whether the tab still shows the page that was read and whether a saved result (below) belongs to it
 
-It does not read form fields, passwords, browsing history, other tabs or anything on pages where you did not click the button.
+Inside the article text it leaves out:
+
+- form fields and editable boxes: `textarea`, `input`, `select`, `button` and anything marked `contenteditable`
+- `aside`, `nav` and `footer` elements, and comment sections, related-story lists and newsletter boxes, which it recognises by a word in the element's `id`, `class` or label. An element that holds most of the page's paragraph text is never left out
+- text the page hides with its styles (`display: none`, `visibility: hidden`, zero opacity)
+
+Text that a page hides only by clipping it (a "visually hidden" class) may be read. To find the article, the extension looks at element names, ids, classes and labels. It does not keep them.
+
+It does not read passwords, browsing history, other tabs or anything on pages where you did not click the button.
 
 ## What happens to that text
 
 The extension labels the text on your computer. It includes the project's rule-based labeler and a small English language model (spaCy's `en_core_web_sm`), which run inside the extension through WebAssembly. The text is never sent over the network. The extension makes no network requests at all.
 
+## When something goes wrong
+
+If the extension fails, it shows a message with a control called "Technical details". It lists the kind of error, the step that failed, and the versions of the extension and of Chrome. It is shown only to you and is never sent anywhere. It contains no page address and no page text.
+
 ## What the extension stores
 
-- The labels for the page, with its address, in Chrome's session storage (`chrome.storage.session`). This is kept in memory only, is never written to disk, and is deleted when the tab goes to another page, when the tab closes, or when you quit Chrome. It lets the popup show the result again without relabeling.
-- One setting in `chrome.storage.local`: that you dismissed the first-run note. Nothing else.
+- The labels for the page, with its address, in Chrome's session storage (`chrome.storage.session`). This is kept in memory only, is never written to disk, and is deleted when the tab goes to another page (including when a page changes its address without loading), when the tab closes, or when you quit Chrome. It lets the popup show the result again without relabeling.
+- Nothing else. Versions before 0.4.0 kept one setting in `chrome.storage.local`: that you dismissed a first-run note. Version 0.4.0 has no such note and does not read or write that setting.
 
 ## What the extension changes on the page
 
-It marks the labeled phrases with highlights (the browser's CSS Custom Highlight API) and shows a small card when you click one. It does not change the page's text or send anything. Highlights disappear when you click **Clear highlights** or reload the page.
+It marks the labeled phrases with highlights (the browser's CSS Custom Highlight API) and shows a small card when you click one. It does not change the page's text or send anything. Highlights disappear when you turn off the **Highlights** switch in the popup or reload the page.
 
 ## Permissions
 
 - `activeTab`: lets the extension read the tab you are on, only after you click its toolbar button.
-- `scripting`: runs the small functions that copy the headline and article text from that tab and mark the labeled phrases.
-- `storage`: keeps the result in session memory and the first-run setting, as described above.
+- `scripting`: runs the small script that copies the headline and article text from that tab and mark the labeled phrases.
+- `storage`: keeps the result in session memory, as described above.
 
-The extension's background worker only clears the toolbar badge and the saved result when a tab goes to a new page, and opens the extension's own rules page when you ask for it.
+The extension's background worker only clears the toolbar badge and the saved result when a tab goes to a new page, . The popup's **About** button opens the extension's own About page, which is part of the package.
 
 The extension has no access to any website until you click its button.
 
