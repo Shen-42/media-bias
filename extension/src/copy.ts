@@ -92,8 +92,6 @@ export const LIST = {
   suggested: "Suggested wording:",
 };
 
-export const CARD = { close: "Close" };
-
 // --- toolbar ----------------------------------------------------------------------------
 
 // The counted sentences, headline and article text together, as the reader sees them.
