@@ -9,6 +9,8 @@ export interface Mark {
   end: number;
   title: string;
   body: string;
+  // the sentence's suggested wordings (nlp/rewrite.py); none for most sentences
+  clearer: string[];
 }
 
 export interface PageSentence {
@@ -58,9 +60,15 @@ export function tagged(s: ScoredSentence): Tagged[] {
   });
 }
 
+// The rewritten sentences a suggestion offers. A suggestion with a note and no rewrite
+// shows nothing.
+export function clearer(s: ScoredSentence): string[] {
+  return s.suggestions.flatMap((g) => (g.rewrite ? [g.rewrite] : []));
+}
+
 export function marksFor(s: ScoredSentence): Mark[] {
   return tagged(s).flatMap((t) =>
-    t.span ? [{ tag: t.tag, start: t.span.start, end: t.span.end, title: t.title, body: t.body }] : [],
+    t.span ? [{ tag: t.tag, start: t.span.start, end: t.span.end, title: t.title, body: t.body, clearer: clearer(s) }] : [],
   );
 }
 

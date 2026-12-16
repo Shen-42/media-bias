@@ -44,7 +44,7 @@ function rules(selector: (tag: Tag) => string, mode: 0 | 1): string {
 // For the article: the CSS Custom Highlight API. The colours follow the page's own
 // background, not the system theme: a dark site is dark for every reader. The highlighter
 // names a mark `cfl-<tag>` on a light background and `cfl-dark-<tag>` on a dark one.
-// `cfl-flash` marks a sentence for a moment after "Show in article".
+// `cfl-flash` marks a sentence for a moment after the popup scrolls to it.
 export function highlightCss(): string {
   return [
     rules((tag) => `::highlight(cfl-${tag})`, 0),

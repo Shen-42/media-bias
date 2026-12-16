@@ -5,10 +5,9 @@ import * as copy from "../copy";
 import { chromeVersion, errorDetails } from "../errorDetails";
 import { type Labeler, LabelerError, type Report, type ScoredSentence, type Step } from "../labeler";
 import { listCss } from "../markStyles";
-import { type Tagged, pageSentences, tagged } from "../marks";
+import { type Tagged, clearer, pageSentences, tagged } from "../marks";
 import { PageError, type PageText, pageOf } from "../pageText";
 import { ROW_PATTERNS } from "../patterns";
-import { Summary, shownRows } from "./Summary";
 
 type State =
   | { kind: "loading" }
@@ -22,7 +21,7 @@ type State =
       highlights: boolean;
       // sentences that could not be marked on the page
       unmarked: number;
-      // the sentence "Show in article" could not find on the page
+      // the sentence the page could not scroll to
       missing?: number;
     };
 
@@ -39,14 +38,12 @@ function unreadable(page: PageText): string | null {
 export function App(props: { startLabeler: () => Labeler; browser?: Browser }) {
   const { startLabeler, browser = chromeBrowser } = props;
   const [state, setState] = useState<State>({ kind: "loading" });
-  const [intro, setIntro] = useState(false);
   // "Try again" raises this: a new worker, a new read of the page and a new labeling
   const [attempt, setAttempt] = useState(0);
   const labeler = useRef<Labeler | null>(null);
 
   useEffect(() => {
     let live = true;
-    if (attempt === 0) browser.firstRun().then((f) => live && setIntro(f));
     // started at once so the model loads while the page is read
     const mine = startLabeler();
     labeler.current = mine;
@@ -105,14 +102,22 @@ export function App(props: { startLabeler: () => Labeler; browser?: Browser }) {
     setAttempt((a) => a + 1);
   }
 
-  async function clear() {
+  async function setHighlights(on: boolean) {
     if (state.kind !== "done") return;
     if (!(await samePage(state.tab))) return setState({ kind: "message", message: copy.MSG.changed });
-    await browser.clearHighlights(state.tab);
-    await browser.save(state.tab, { url: state.tab.url, labeled: state.labeled, highlights: false });
-    setState({ ...state, highlights: false, unmarked: 0, missing: undefined });
+    if (!on) {
+      await browser.clearHighlights(state.tab);
+      await browser.save(state.tab, { url: state.tab.url, labeled: state.labeled, highlights: false });
+      return setState({ ...state, highlights: false, unmarked: 0, missing: undefined });
+    }
+    const total = state.labeled.sentences.length;
+    const located = await browser.highlight(state.tab, pageSentences(state.labeled.sentences)).catch(() => ({ found: 0, total }));
+    await browser.save(state.tab, { url: state.tab.url, labeled: state.labeled, highlights: true });
+    setState({ ...state, highlights: true, unmarked: located.total - located.found, missing: undefined });
   }
 
+  // Scrolls the article to a sentence. The page finds a sentence by its marks, so this
+  // puts the highlights back when they are off.
   async function show(index: number) {
     if (state.kind !== "done") return;
     if (!(await samePage(state.tab))) return setState({ kind: "message", message: copy.MSG.changed });
@@ -130,33 +135,21 @@ export function App(props: { startLabeler: () => Labeler; browser?: Browser }) {
     setState(next);
   }
 
-  // With every row showing, the counts would leave the list a small box of its own: the
-  // popup then scrolls as one page (popup.css).
-  const onePage = state.kind === "done" && shownRows(state.labeled.summary).length === ROW_PATTERNS.length;
-
   return (
-    <div className={onePage ? "app one-page" : "app"}>
+    <div className="app">
       <style>{listCss()}</style>
       <header>
         <h1>{copy.NAME}</h1>
+        {state.kind === "done" && (
+          <button type="button" className="switch" role="switch" aria-checked={state.highlights} onClick={() => setHighlights(!state.highlights)}>
+            {copy.HIGHLIGHTS}
+            <span className="track" />
+          </button>
+        )}
         <button type="button" onClick={() => browser.openHelp()}>
-          {copy.HELP}
+          {copy.ABOUT}
         </button>
       </header>
-      {intro && (
-        <div className="intro">
-          <p>{copy.INTRO}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setIntro(false);
-              browser.dismissFirstRun();
-            }}
-          >
-            {copy.GOT_IT}
-          </button>
-        </div>
-      )}
       <div className="status" aria-live="polite">
         {state.kind === "loading" && <p className="muted">{copy.WORKING}</p>}
         {state.kind === "message" && <p>{state.message}</p>}
@@ -178,58 +171,70 @@ export function App(props: { startLabeler: () => Labeler; browser?: Browser }) {
             </details>
           </>
         )}
-        {state.kind === "done" && (
-          <Summary summary={state.labeled.summary} sentences={state.labeled.sentences} onStudies={() => browser.openHelp("studies")} />
-        )}
+        {state.kind === "done" && <p className="big">{mainLine(state.labeled)}</p>}
       </div>
       {state.kind === "done" && (
-        <div className="scroll">
-          <Sentences
-            sentences={state.labeled.sentences}
-            counted={copy.counts(state.labeled.summary).n}
-            highlights={state.highlights}
-            unmarked={state.unmarked}
-            missing={state.missing}
-            onShow={show}
-            onClear={clear}
-          />
-          <Researcher labeled={state.labeled} version={browser.version()} />
-        </div>
+        <Sentences sentences={state.labeled.sentences} unmarked={state.unmarked} missing={state.missing} onShow={show} />
       )}
     </div>
   );
 }
 
-function Sentences(props: {
-  sentences: ScoredSentence[];
-  counted: number;
-  highlights: boolean;
-  unmarked: number;
-  missing?: number;
-  onShow: (i: number) => void;
-  onClear: () => void;
-}) {
-  const { sentences, highlights, unmarked } = props;
+const uncounted = (s: ScoredSentence) => s.quoted || s.patterns.unclear;
+
+// One count, the headline included. With nothing to count, it says how many were found.
+function mainLine(labeled: Report): string {
+  const { n, shown } = copy.counts(labeled.summary);
+  return n ? copy.mainLine(n, shown) : copy.uncountedLine(labeled.sentences.length);
+}
+
+// The counted sentences, then one collapsed line for the quotes and the unclear ones.
+// When nothing is counted, those are the list. One sentence is open at a time, and the
+// first one starts open.
+function Sentences(props: { sentences: ScoredSentence[]; unmarked: number; missing?: number; onShow: (i: number) => void }) {
+  const { sentences, unmarked } = props;
+  const all = sentences.map((s, i) => ({ s, i }));
+  const counted = all.filter(({ s }) => !uncounted(s));
+  const rest = all.filter(({ s }) => uncounted(s));
+  const main = counted.length ? counted : rest;
+  const [open, setOpen] = useState<number | null>(main[0]?.i ?? null);
+  const [restOpen, setRestOpen] = useState(false);
+
+  const row = ({ s, i }: { s: ScoredSentence; i: number }) => (
+    <SentenceRow
+      key={i}
+      id={`s${i}`}
+      s={s}
+      open={open === i}
+      missing={props.missing === i}
+      onToggle={() => {
+        setOpen(open === i ? null : i);
+        if (open !== i) props.onShow(i);
+      }}
+    />
+  );
   return (
-    <section className="sentences" aria-labelledby="sentences-h">
-      <div className="bar">
-        <h2 id="sentences-h">{copy.LIST.heading(sentences.length, props.counted)}</h2>
-        {highlights && (
-          <button type="button" onClick={props.onClear}>
-            {copy.LIST.clear}
-          </button>
-        )}
-      </div>
-      {highlights && <p className="muted small">{copy.LIST.pointer}</p>}
+    <section className="list" aria-label={copy.LIST.label}>
       {unmarked > 0 && <p role="status">{copy.MSG.notMarked(unmarked, sentences.length)}</p>}
-      <ol>
-        {sentences.map((s, i) => (
-          <SentenceRow key={i} s={s} missing={props.missing === i} onShow={() => props.onShow(i)} />
-        ))}
-      </ol>
+      <ol>{main.map(row)}</ol>
+      {counted.length > 0 && rest.length > 0 && (
+        <div className="uncounted">
+          <button type="button" className="row" aria-expanded={restOpen} aria-controls="uncounted" onClick={() => setRestOpen(!restOpen)}>
+            <span>{copy.notCounted(rest.length)}</span>
+            <Chevron open={restOpen} />
+          </button>
+          {restOpen && <ol id="uncounted">{rest.map(row)}</ol>}
+        </div>
+      )}
     </section>
   );
 }
+
+const Chevron = ({ open }: { open: boolean }) => (
+  <span className="chev" aria-hidden="true">
+    {open ? "▾" : "▸"}
+  </span>
+);
 
 // The sentence's text in pieces, each with the tags whose marked words cover it.
 function pieces(text: string, tags: Tagged[]): { text: string; tags: string[] }[] {
@@ -241,117 +246,56 @@ function pieces(text: string, tags: Tagged[]): { text: string; tags: string[] }[
   }));
 }
 
-function SentenceRow(props: { s: ScoredSentence; missing: boolean; onShow: () => void }) {
-  const { s, onShow } = props;
+// One control per sentence: the whole row is a button that scrolls the article to the
+// sentence and opens its explanation, its tags' accuracy warnings and the suggested wording.
+function SentenceRow(props: { id: string; s: ScoredSentence; open: boolean; missing: boolean; onToggle: () => void }) {
+  const { id, s, open } = props;
   const tags = tagged(s);
   return (
     <li>
-      <p className="text">
+      <button type="button" className="row" aria-expanded={open} aria-controls={id} onClick={props.onToggle}>
         {s.part === "headline" && <span className="part">{copy.LIST.headline}</span>}
-        {pieces(s.text, tags).map((p, i) =>
-          p.tags.length ? (
-            <mark key={i} className={p.tags.map((t) => `cfl-${t}`).join(" ")}>
-              {p.text}
-            </mark>
-          ) : (
-            p.text
-          ),
-        )}
-      </p>
-      <ul className="tags" aria-label="Tags">
-        {tags.map((t) => (
-          <li key={t.tag} className="tag">
-            {t.title}
-          </li>
-        ))}
-      </ul>
-      <button type="button" onClick={onShow}>
-        {copy.LIST.show}
+        <span className="text">
+          {pieces(s.text, tags).map((p, i) =>
+            p.tags.length ? (
+              <mark key={i} className={p.tags.map((t) => `cfl-${t}`).join(" ")}>
+                {p.text}
+              </mark>
+            ) : (
+              p.text
+            ),
+          )}
+        </span>
+        <span className="foot">
+          <span className="tags">
+            {tags.map((t) => (
+              <span key={t.tag} className="tag">
+                {t.title}
+              </span>
+            ))}
+          </span>
+          <Chevron open={open} />
+        </span>
       </button>
       {props.missing && <p role="status">{copy.MSG.notOnPage}</p>}
-      <details>
-        <summary>{copy.LIST.means}</summary>
-        {tags.map((t) => (
-          <div className="means" key={t.tag}>
-            <p className="tag-h">{t.title}</p>
-            {t.tag !== "quoted" && t.phrase && <p>{copy.markedWords(t.phrase)}</p>}
-            <p>{t.body}</p>
-          </div>
-        ))}
-      </details>
-      {s.suggestions.length > 0 && (
-        <details>
-          <summary>{copy.LIST.clearer}</summary>
-          <p className="muted">{copy.LIST.suggestion}</p>
-          {s.suggestions.map((g, j) => (
-            <div className="sugg" key={j}>
-              <p>
-                {g.point}: {g.note}
+      {open && (
+        <div className="detail" id={id}>
+          {tags.map((t) => {
+            const warning = ROW_PATTERNS.includes(t.tag as copy.Row) ? copy.tagWarning(t.tag as copy.Row, accuracy) : null;
+            return (
+              <p key={t.tag}>
+                {t.body}
+                {warning && <span className="warn"> {warning}</span>}
               </p>
-              {g.rewrite && <p>{g.rewrite}</p>}
-            </div>
+            );
+          })}
+          {clearer(s).map((text) => (
+            <p className="sugg" key={text}>
+              <b>{copy.LIST.suggested}</b> {text}
+            </p>
           ))}
-        </details>
+        </div>
       )}
     </li>
-  );
-}
-
-function Researcher({ labeled, version }: { labeled: Report; version: string }) {
-  const { summary, sentences } = labeled;
-  const toronto = copy.torontoLine(summary.reference);
-  const acc = copy.accuracyLines(accuracy);
-  return (
-    <details className="researcher">
-      <summary>{copy.RESEARCHER}</summary>
-      {summary.body.n > 0 && (
-        <>
-          <p>{copy.studyDirection(summary.body)}</p>
-          {toronto && <p>{toronto}</p>}
-        </>
-      )}
-      <p>{copy.POOLED}</p>
-      {acc ? (
-        <>
-          <p>{acc.intro}</p>
-          <ul>
-            {acc.groups.map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ul>
-          <p>{acc.weighted}</p>
-          <p>{acc.misses}</p>
-        </>
-      ) : (
-        <p>{copy.ACCURACY_PENDING}</p>
-      )}
-      <ul>
-        {copy.LIMITS.map((l) => (
-          <li key={l}>{l}</li>
-        ))}
-      </ul>
-      <ol className="codes">
-        {sentences.map((s, i) => (
-          <li key={i}>
-            <p className="muted">{s.text}</p>
-            <dl>
-              {Object.entries(s.labels).map(([name, [value, evidence]]) => (
-                <div key={name}>
-                  <dt>
-                    {name}: {value}
-                  </dt>
-                  <dd>{evidence}</dd>
-                </div>
-              ))}
-            </dl>
-          </li>
-        ))}
-      </ol>
-      <p>
-        <a href={copy.CODEBOOK.url(version)} target="_blank" rel="noreferrer">
-          {copy.CODEBOOK.text}
-        </a>
-      </p>
-    </details>
   );
 }

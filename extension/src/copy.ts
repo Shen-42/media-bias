@@ -1,17 +1,15 @@
-// Every reader-facing string of the popup, the cards and the toolbar
-// (docs/designs/extension-newcomer.md, "Exact popup text"). Each function takes numbers or
-// words and returns the exact text; copy.test.ts holds the design's tables row by row.
+// Every reader-facing string of the popup, the cards, the toolbar and the About page's
+// figures (docs/designs/extension-newcomer.md, "Exact popup text"). Each function takes
+// numbers or words and returns the exact text; copy.test.ts holds the design's tables.
 //
 // Voice: "we" for what happened on this page, "this tool" for what the tool is or cannot do.
 // No Toronto figure is typed here: the Toronto line takes its numbers from the study's
-// table (analysis/tables/score_reference.csv), through `summary.reference`.
+// table (analysis/tables/score_reference.csv).
 import type { Pattern, Step, Summary } from "./labeler";
 
 export const NAME = "Crash Framing Labels";
-export const HELP = "How this works";
-export const INTRO =
-  "This tool looks at news about crashes involving someone walking or cycling. It counts how many sentences show a driver doing the hitting, and shows how the others are worded. It gives no score. It runs in your browser, and the page text is never sent anywhere.";
-export const GOT_IT = "Got it";
+export const ABOUT = "About";
+export const HIGHLIGHTS = "Highlights";
 export const WORKING = "Reading this page… Keep this window open.";
 
 // --- tags -------------------------------------------------------------------------------
@@ -19,19 +17,20 @@ export const WORKING = "Reading this page… Keep this window open.";
 export type Row = "no_agent" | "driver_as_vehicle" | "other_agent" | "person_not_driver" | "vru_as_actor";
 export type Tag = Row | "driver" | "accident_term" | "quoted" | "unclear";
 
+// The same wording in the popup, on a card and on the About page.
 export const TAGS: Record<Tag, string> = {
   no_agent: "We didn't find anyone shown hitting",
-  driver_as_vehicle: "A vehicle shown hitting",
+  driver_as_vehicle: "Vehicle shown hitting",
   other_agent: "Something other than a person shown hitting",
   person_not_driver: "A person shown hitting, but not called a driver",
   vru_as_actor: "The pedestrian or cyclist shown as acting",
-  driver: "A driver shown hitting",
+  driver: "Driver shown hitting",
   accident_term: "Uses the word “accident”",
-  quoted: "Inside quotation marks: not counted",
+  quoted: "Quote",
   unclear: "Unclear",
 };
 
-// The explanation on a card and under "What this means". `phrase` is the marked words.
+// The explanation on a card and inside an opened sentence. `phrase` is the marked words.
 export function explanation(tag: Tag, phrase: string): string {
   const q = `“${phrase}”`;
   switch (tag) {
@@ -57,122 +56,50 @@ export function explanation(tag: Tag, phrase: string): string {
   }
 }
 
-export const markedWords = (phrase: string) => `Marked words: “${phrase}”`;
-
 // --- main line --------------------------------------------------------------------------
 
 const TAIL = "a driver doing the hitting.";
 
-// `n` counted crash sentences in the article text; `shown` of them show a driver hitting.
+// `n` counted crash sentences, the headline included; `shown` of them show a driver hitting.
 export function mainLine(n: number, shown: number): string {
-  if (n === 1) {
-    return `There is 1 crash sentence in the article text. It ${shown ? "shows" : "doesn't show"} ${TAIL}`;
-  }
-  const where = "crash sentences in the article text";
+  if (n === 1) return `The 1 crash sentence ${shown ? "shows" : "doesn't show"} ${TAIL}`;
   if (n === 2) {
-    if (shown === 0) return `Neither of the 2 ${where} shows ${TAIL}`;
-    if (shown === 2) return `Both ${where} show ${TAIL}`;
-    return `1 of 2 ${where} shows ${TAIL}`;
+    if (shown === 0) return `Neither of the 2 crash sentences shows ${TAIL}`;
+    if (shown === 2) return `Both crash sentences show ${TAIL}`;
+    return `1 of 2 crash sentences shows ${TAIL}`;
   }
-  if (shown === 0) return `None of the ${n} ${where} shows ${TAIL}`;
-  if (shown === n) return `All ${n} ${where} show ${TAIL}`;
-  return `${shown} of ${n} ${where} ${shown === 1 ? "shows" : "show"} ${TAIL}`;
+  if (shown === 0) return `None of the ${n} crash sentences shows ${TAIL}`;
+  if (shown === n) return `All ${n} crash sentences show ${TAIL}`;
+  return `${shown} of ${n} crash sentences ${shown === 1 ? "shows" : "show"} ${TAIL}`;
 }
 
-// The main line when nothing in the article text can be counted. `m` crash sentences were
-// found there, all quoted or unclear.
+// The main line when nothing can be counted: `m` crash sentences, all quotes or unclear.
+// They are then listed under it, each with its tag.
 export function uncountedLine(m: number): string {
-  if (m === 0) return "We didn't find a crash sentence in the article text.";
-  if (m === 1) return "We found 1 crash sentence in the article text, but couldn't count it.";
-  return `We found ${m} crash sentences in the article text, but couldn't count them.`;
+  return m === 1 ? "We found 1 crash sentence, but couldn't count it." : `We found ${m} crash sentences, but couldn't count them.`;
 }
 
-// Why they could not be counted: quotes first.
-export function uncountedReasons(quoted: number, unclear: number): string[] {
-  if (quoted + unclear === 1) return [quoted ? "It is a quote." : "It is unclear."];
-  const out: string[] = [];
-  if (quoted) out.push(quoted === 1 ? "1 is a quote." : `${quoted} are quotes.`);
-  if (unclear) out.push(unclear === 1 ? "1 is unclear." : `${unclear} are unclear.`);
-  return out;
-}
-
-export const CAN_MISS = "This tool can miss a driver that a sentence mentions.";
-
-export type HeadlineState = "shown" | "not_shown" | "unclear" | "quoted" | "none";
-export function headlineLine(state: HeadlineState): string | null {
-  switch (state) {
-    case "shown":
-      return "Headline: shows a driver doing the hitting.";
-    case "not_shown":
-      return "Headline: doesn't show a driver doing the hitting.";
-    case "unclear":
-      return "Headline: unclear, not counted.";
-    case "quoted":
-      return "Headline: a quote, not counted.";
-    case "none":
-      return null;
-  }
-}
-
-export function unclearLine(u: number): string | null {
-  if (!u) return null;
-  return u === 1 ? "1 sentence unclear, not counted." : `${u} sentences unclear, not counted.`;
-}
-
-export function quotedLine(q: number): string | null {
-  if (!q) return null;
-  return q === 1
-    ? "1 sentence inside quotation marks, not counted."
-    : `${q} sentences inside quotation marks, not counted.`;
-}
-
-export const WHY = {
-  studies: "In two experiments, rewriting a crash story changed how much readers blamed the driver and the pedestrian.",
-  link: "What the studies found",
-  fault: "This doesn't show who was at fault.",
-};
-
-// --- rows -------------------------------------------------------------------------------
-
-export function rowsHeading(n: number, shown: number): string | null {
-  const other = n - shown;
-  if (other <= 0) return null;
-  if (shown > 0) return other === 1 ? "How the other sentence is worded" : `How the other ${other} are worded`;
-  return n === 1 ? "How it is worded" : `How the ${n} sentences are worded`;
-}
-
-export const SHARED_ROWS = "A sentence can be in more than one row.";
-
-export function accidentLine(a: number): string | null {
-  if (!a) return null;
-  return a === 1 ? "1 sentence uses the word “accident”." : `${a} sentences use the word “accident”.`;
-}
+// The collapsed line under the list: the quotes and the unclear sentences.
+export const notCounted = (m: number) => `${m} not counted`;
 
 // --- sentence list ----------------------------------------------------------------------
 
 export const LIST = {
-  // The count matches the main line: how many of the listed sentences it counts.
-  heading: (count: number, counted: number) =>
-    counted === count
-      ? `The sentences (${count})`
-      : `The sentences (${count}): ${counted} counted, ${count - counted} not counted`,
+  label: "Crash sentences",
   headline: "Headline",
-  show: "Show in article",
-  means: "What this means",
-  clearer: "A clearer way to write it",
-  suggestion: "A suggestion based on the Road Collision Reporting Guidelines. It is not a measured result.",
-  clear: "Clear highlights",
-  pointer: "Marked words in the article open with a click or tap. Everything they show is also in this list.",
+  // A rewrite is a suggestion based on the Road Collision Reporting Guidelines, not a
+  // measured result, and is labelled as one wherever it shows.
+  suggested: "Suggested wording:",
 };
 
-export const CARD = { help: HELP, close: "Close" };
+export const CARD = { close: "Close" };
 
 // --- toolbar ----------------------------------------------------------------------------
 
-// The counted sentences of the article text, as the reader sees them.
+// The counted sentences, headline and article text together, as the reader sees them.
 export function counts(summary: Summary): { n: number; shown: number } {
-  const { n, k } = summary.body;
-  return { n, shown: n - k };
+  const n = summary.body.n + summary.headline.n;
+  return { n, shown: n - summary.body.k - summary.headline.k };
 }
 
 // "{shown}/{n}", or nothing when that is longer than four characters: a bare number could
@@ -191,40 +118,45 @@ export function badgeTitle(summary: Summary): string {
   return n ? mainLine(n, shown) : DEFAULT_TITLE;
 }
 
-// --- researcher details -----------------------------------------------------------------
+// --- About page: figures ----------------------------------------------------------------
 
 const pct = (x: number) => Math.round(100 * x);
 
-export const RESEARCHER = "Researcher details";
-// The popup never says "the study" without saying which one.
-export const STUDY = "this project's study of Toronto crash news";
-
-export function studyDirection(part: Summary["body"]): string {
-  const base = `${part.k} of ${part.n} sentences do not show a driver doing the hitting`;
-  if (!part.rate) return `${base}. Too few sentences for a rate.`;
-  const { value, lo, hi } = part.rate;
-  return `${base}: ${pct(value)}% (95% interval ${pct(lo)}–${pct(hi)}%). This is the direction ${STUDY} reports.`;
-}
-
 // The share of Toronto crash sentences that showed a driver hitting, from the study's
-// table. `rate` is the table's share that did not; undefined when the table lacks the row.
-export function torontoLine(reference: Summary["reference"]): string | null {
-  const rate = (name: Pattern) => reference.body?.[name];
-  const strict = rate("driver_not_agent");
-  const people = rate("driver_not_agent_people");
+// table. `rate` is the table's share that did not; null when the table lacks the row.
+export function torontoLine(reference: Partial<Record<Pattern, number>> | undefined): string | null {
+  const strict = reference?.driver_not_agent;
+  const people = reference?.driver_not_agent_people;
   if (strict === undefined || people === undefined) return null;
   const t = pct(1 - strict);
   const tp = pct(1 - people);
-  return `For comparison, in first reports of Toronto crashes by CityNews, CTV and Global (2023–2026), ${t}% of crash sentences in article text showed a driver doing the hitting. Counting any person shown hitting as a driver, it's ${tp}%. This isn't a target, and it isn't an average for other places.`;
+  return `In first reports of Toronto crashes by CityNews, CTV and Global (2023–2026), ${t}% of crash sentences in article text showed a driver doing the hitting. Counting any person shown hitting as a driver, it's ${tp}%. This isn't a target, and it isn't an average for other places.`;
 }
 
-export const POOLED = `Police and newsroom wording are counted together here. ${STUDY[0].toUpperCase()}${STUDY.slice(1)} reports them separately.`;
+// The rows of analysis/tables/score_reference.csv the Toronto line uses: article text
+// outside quotation marks, as nlp/score.py load_reference reads it.
+export function referenceFromCsv(csv: string): Partial<Record<Pattern, number>> {
+  const [header, ...lines] = csv.trim().split("\n").map((l) => l.split(","));
+  const col = (name: string) => header.indexOf(name);
+  const out: Partial<Record<Pattern, number>> = {};
+  for (const l of lines) {
+    if (l[col("part")] === "body" && l[col("text_source")] === "non_quoted") out[l[col("measure")] as Pattern] = Number(l[col("rate")]);
+  }
+  return out;
+}
+
+export const TORONTO_SCOPE =
+  "This comparison covers article text only. The count in the tool's window also includes the headline, so the two are not the same measure.";
+
+export const POOLED =
+  "Police and newsroom wording are counted together. This project's study of Toronto crash news reports them separately.";
 
 export const LIMITS = [
-  "Car makes and models land in “Something other than a person”.",
-  "Riders of e-scooters and bikes written as “a man” or “a woman” land in the person row.",
+  "Car makes and models land in “Something other than a person shown hitting”.",
+  "Riders of e-scooters and bikes written as “a man” or “a woman” land in “A person shown hitting, but not called a driver”.",
   "This tool reads English only.",
   "The rules were tuned on Toronto news.",
+  "It reads the first 200,000 characters of a page.",
 ];
 
 export const CODEBOOK = {
@@ -255,6 +187,14 @@ export interface Weighted {
   lo: number;
   hi: number;
 }
+// The headlines' own sample: `n` tags on `headlines` headlines, `false` of them false.
+export interface HeadlineAccuracy {
+  headlines: number;
+  n: number;
+  false: number;
+  lo: number;
+  hi: number;
+}
 export type Accuracy =
   | { pending: true }
   | {
@@ -265,6 +205,7 @@ export type Accuracy =
       groups: Record<Group, GroupAccuracy>;
       weighted: Weighted;
       weighted_with_misses: Weighted;
+      headline?: HeadlineAccuracy;
     };
 
 // Where the checked sentences come from. The study's crash stories are from three
@@ -272,9 +213,11 @@ export type Accuracy =
 export const ACCURACY_SOURCE = (total: number, toronto: number) =>
   `${total} sentences from crash stories by CityNews, CTV and Global, ${toronto} of them about Toronto`;
 
-// A row whose statement was false in more than ROW_WARN of the checked sentences says so
-// on the row, and so does a row checked on fewer than ROW_MIN_FOR_RATE sentences. Above ROW_UNCLEAR a row may not be shown at all: its sentences have to be
-// treated as unclear and not counted (the release check enforces both; D-131).
+// A tag whose statement was false in more than ROW_WARN of the checked sentences says so
+// inside an opened sentence that carries it, and so does a tag checked on fewer than
+// ROW_MIN_FOR_RATE sentences. Above ROW_UNCLEAR a tag may not be shown at all: its
+// sentences have to be treated as unclear and not counted (the release check enforces
+// both; D-131).
 export const ROW_WARN = 0.2;
 export const ROW_UNCLEAR = 0.4;
 export const ROW_MIN_FOR_RATE = 30;
@@ -285,15 +228,15 @@ export function falseShare(group: Group, a: Accuracy): number | null {
   return g?.n ? g.false / g.n : null;
 }
 
-export function rowWarning(row: Row, a: Accuracy): string | null {
+export function tagWarning(row: Row, a: Accuracy): string | null {
   const share = falseShare(row, a);
   if (share === null || a.pending) return null;
   // with fewer than ROW_MIN_FOR_RATE checked sentences a rate would claim too much, and
-  // the row says how few were checked even when it did well on them
+  // the tag says how few were checked even when it did well on them
   const n = a.groups[row].n;
-  if (share <= ROW_WARN) return n < ROW_MIN_FOR_RATE ? `We could check only ${n} sentences for this row.` : null;
-  if (n < ROW_MIN_FOR_RATE) return `We often get this row wrong. We could check only ${n} sentences.`;
-  return `We get this row wrong about ${Math.round(10 * share)} in 10 times.`;
+  if (share <= ROW_WARN) return n < ROW_MIN_FOR_RATE ? `We could check only ${n} sentences for this tag.` : null;
+  if (n < ROW_MIN_FOR_RATE) return `We often get this tag wrong. We could check only ${n} sentences.`;
+  return `We get this tag wrong about ${Math.round(10 * share)} in 10 times.`;
 }
 
 export const ACCURACY_PENDING = "Accuracy figures are not measured yet.";
@@ -308,16 +251,11 @@ function groupLine(group: Group, g: GroupAccuracy): string {
   return `${TAGS[group]}: ${g.false} of ${g.n} false (${share}).${all}`;
 }
 
-export function accuracyLines(a: Accuracy): { intro: string; groups: string[]; weighted: string; misses: string } | null {
-  if (a.pending) return null;
-  const w = a.weighted;
-  const v = a.weighted_with_misses;
-  return {
-    intro: `How often the tool was wrong, in ${ACCURACY_SOURCE(a.total, a.toronto)}, judged by an LLM annotator, not a human:`,
-    groups: GROUPS.map((g) => groupLine(g, a.groups[g])),
-    weighted: `Across all statements, weighted by how common each is: ${w.pct}% false (${w.lo}–${w.hi}%).`,
-    misses: `Counting a miss in “${TAGS.no_agent}” as false: ${v.pct}% (${v.lo}–${v.hi}%). The gap between these two figures comes from the wording of that row. The parser is no more accurate.`,
-  };
+export const groupLines = (a: Accuracy): string[] => (a.pending ? [] : GROUPS.map((g) => groupLine(g, a.groups[g])));
+
+// The headline figure, kept apart from the article-text figures: its own random sample.
+export function headlineLine(h: HeadlineAccuracy): string {
+  return `Headlines, checked separately: of ${h.n} tags on ${h.headlines} headlines drawn at random, ${h.false} were false (${pct(h.false / h.n)}%, 95% interval ${pct(h.lo)}–${pct(h.hi)}%). A headline where the tool missed a driver or vehicle counts as false here.`;
 }
 
 // --- messages with no result ------------------------------------------------------------

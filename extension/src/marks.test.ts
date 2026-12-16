@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { TAGS, explanation } from "./copy";
 import type { Report, ScoredSentence } from "./labeler";
-import { marksFor, pageSentences, tagged, tagsFor } from "./marks";
+import { clearer, marksFor, pageSentences, tagged, tagsFor } from "./marks";
 import fixture from "./popup/fixture.json";
 
 // fixture.json is the labeler's own output (tests/test_score_summary.py)
@@ -53,6 +53,14 @@ it("gives each mark its tag's text and the explanation with the marked words", (
   const [m] = marksFor(by("A man struck"));
   expect(m.title).toBe(TAGS.person_not_driver);
   expect(m.body).toBe(explanation("person_not_driver", "A man"));
+});
+
+it("gives a mark its sentence's rewritten wordings, and nothing for a note without one", () => {
+  expect(marksFor(by("A cyclist was struck by a white"))[0].clearer).toEqual(["The driver of a white pickup truck on Bloor struck a cyclist."]);
+  // one suggestion with a note only, one with a rewrite
+  expect(clearer(by("A cyclist was killed in an accident"))).toEqual(["A cyclist was killed in a crash with a truck on Bloor."]);
+  expect(clearer(by("Cyclist struck by streetcar"))).toEqual([]);
+  expect(clearer(by("A driver struck"))).toEqual([]);
 });
 
 it("still explains a tag whose words the rules could not point at", () => {

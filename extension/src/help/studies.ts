@@ -1,6 +1,6 @@
 import type { Block } from "./content";
 
-// "What the studies found": the two experiments' own figures, as approved in
+// "What the experiments found": the two experiments' own figures, as approved in
 // docs/designs/extension-newcomer.md, Appendix A. This is the only file in the extension
 // that holds typed percentages (copy.test.ts). None of them is a Toronto figure.
 export const PAPERS = ["https://doi.org/10.1016/j.trip.2019.100073", "https://doi.org/10.55329/oyoz9269"];

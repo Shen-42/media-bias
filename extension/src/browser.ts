@@ -5,11 +5,8 @@ import { highlightCss } from "./markStyles";
 import type { PageSentence } from "./marks";
 import { PageError, type PageText, pageOf, restricted } from "./pageText";
 
-// Sections of the bundled help page that a link may open.
-export const HELP_SECTIONS = ["counts", "pointer", "not-told", "studies", "accuracy", "privacy"] as const;
-export type HelpSection = (typeof HELP_SECTIONS)[number];
-export const helpUrl = (section?: string) =>
-  `src/help/index.html${(HELP_SECTIONS as readonly string[]).includes(section ?? "") ? `#${section}` : ""}`;
+// The bundled About page.
+export const HELP_URL = "src/help/index.html";
 
 export interface Tab {
   id: number;
@@ -38,15 +35,12 @@ export interface Browser {
   highlight(tab: Tab, sentences: PageSentence[]): Promise<{ found: number; total: number }>;
   scrollTo(tab: Tab, index: number): Promise<boolean>;
   clearHighlights(tab: Tab): Promise<void>;
-  openHelp(section?: HelpSection): void;
+  openHelp(): void;
   // the installed version, from the manifest
   version(): string;
-  firstRun(): Promise<boolean>;
-  dismissFirstRun(): Promise<void>;
 }
 
 const key = (tab: Tab) => `tab:${tab.id}`;
-export { DEFAULT_TITLE };
 
 async function run<A extends unknown[], R>(tab: Tab, func: (...args: A) => R, args: A): Promise<R> {
   const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func, args });
@@ -123,12 +117,8 @@ export const chromeBrowser: Browser = {
   async clearHighlights(tab) {
     await run(tab, () => (globalThis as unknown as { __cfl?: Highlighter }).__cfl?.clear(), []);
   },
-  openHelp(section) {
-    chrome.tabs.create({ url: chrome.runtime.getURL(helpUrl(section)) });
+  openHelp() {
+    chrome.tabs.create({ url: chrome.runtime.getURL(HELP_URL) });
   },
   version: () => chrome.runtime.getManifest().version,
-  async firstRun() {
-    return !(await chrome.storage.local.get("introDismissed")).introDismissed;
-  },
-  dismissFirstRun: () => chrome.storage.local.set({ introDismissed: true }),
 };

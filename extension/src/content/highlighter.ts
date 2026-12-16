@@ -8,7 +8,7 @@ export interface Highlighter {
   scrollTo(index: number): boolean;
   clear(): void;
   // the open card's text, for tests (the card is in a closed shadow root)
-  cardText(): { title: string; body: string }[];
+  cardText(): { title: string; body: string; clearer: string[] }[];
 }
 
 // Injected into the article tab with chrome.scripting.executeScript({ func }), so it must
@@ -19,14 +19,14 @@ export interface Highlighter {
 //
 // Highlights use the CSS Custom Highlight API on text ranges: the article's DOM is not
 // changed. Clicking marked words opens a small card (closed shadow root) with the tag, its
-// explanation and a button that opens the bundled help page. The marks arrive as data
-// (marks.ts builds their text from copy.ts).
+// explanation, the suggested wording if there is one and a close button. The marks arrive
+// as data (marks.ts builds their text from copy.ts).
 export function installHighlighter(): void {
   const g = globalThis as unknown as { __cfl?: Highlighter };
   if (g.__cfl) return;
 
   // registered highlight names: one per tag (cfl-<tag>, or cfl-dark-<tag> for marks on a
-  // dark background), and the flash of "Show in article"
+  // dark background), and the flash on a sentence the popup scrolls to
   let names: string[] = [];
 
   // Text that is never read: form fields and editable boxes (PRIVACY.md), code, and the card.
@@ -295,7 +295,9 @@ export function installHighlighter(): void {
            border: 1px solid #dadce0; border-radius: 8px; padding: 10px 12px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
       .t { font-weight: 600; margin: 0 0 4px; }
       .e { color: #5f6368; margin: 0 0 8px; }
-      .r { display: flex; gap: 8px; justify-content: flex-end; }
+      .s { margin: 0 0 8px; }
+      .s b { font-weight: 600; }
+      .r { display: flex; justify-content: flex-end; }
       button { font: inherit; padding: 4px 10px; border-radius: 6px; border: 1px solid #dadce0; background: #f1f3f4; color: inherit; cursor: pointer; }
       button:focus-visible { outline: 2px solid #1a73e8; outline-offset: 1px; }
       @media (prefers-color-scheme: dark) {
@@ -316,18 +318,21 @@ export function installHighlighter(): void {
       e.textContent = mark.body;
       box.append(t, e);
     }
+    // marks under one click are of one sentence, so its suggested wordings show once
+    for (const text of new Set(hits.flatMap((m) => m.clearer))) {
+      const s = document.createElement("p");
+      s.className = "s";
+      const label = document.createElement("b");
+      label.textContent = "Suggested wording:";
+      s.append(label, ` ${text}`);
+      box.append(s);
+    }
     const row = document.createElement("div");
     row.className = "r";
-    const help = document.createElement("button");
-    help.textContent = "How this works";
-    help.addEventListener("click", () => {
-      chrome.runtime.sendMessage({ type: "cfl-open-help" });
-      closeCard();
-    });
     const close = document.createElement("button");
     close.textContent = "Close";
     close.addEventListener("click", closeCard);
-    row.append(help, close);
+    row.append(close);
     box.append(row);
     root.append(style, box);
     document.documentElement.append(card);
@@ -340,7 +345,7 @@ export function installHighlighter(): void {
     box.style.maxHeight = `${Math.max(under ? below : above, 0)}px`;
     const shown = Math.min(height, Math.max(under ? below : above, 0));
     card.style.top = `${under ? words.bottom + gap : words.top - gap - shown}px`;
-    help.focus({ preventScroll: true });
+    close.focus({ preventScroll: true });
   }
 
   function caret(x: number, y: number): [Node, number] | null {
@@ -395,7 +400,7 @@ export function installHighlighter(): void {
         kind: document.contentType === "application/pdf" ? "pdf" : "html",
       };
     },
-    cardText: () => cardMarks.map((m) => ({ title: m.title, body: m.body })),
+    cardText: () => cardMarks.map((m) => ({ title: m.title, body: m.body, clearer: m.clearer })),
     show(sentences, css) {
       api.clear();
       // the same main text that read() gave the labeler; the headline may sit outside it
