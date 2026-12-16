@@ -75,14 +75,15 @@ def find_impact(sent: Span) -> Impact:
     if verbs:
         v, prt = verbs[0]
         toks = clause_tokens(v)
+        # "struck and killed a pedestrian", "struck and killed by a bus": the struck party's
+        # and the agent's words join the impact clause (D-109, D-116)
+        extra = [o for j in _joined(v) for o in _own_objects(j)]
         if _by_agent(v) is None:
-            # "struck and killed by a bus": the agent's words join the impact clause (D-109)
-            a = _conj_agent(v)
-            if a is not None:
-                seen = {t.i for t in toks}
-                toks = sorted(
-                    [*toks, *[t for t in a.subtree if t.i not in seen]], key=lambda t: t.i
-                )
+            extra += [a for a in [_conj_agent(v)] if a is not None]
+        if extra:
+            seen = {t.i for t in toks}
+            more = {t.i: t for x in extra for t in x.subtree if t.i not in seen}
+            toks = sorted([*toks, *more.values()], key=lambda t: t.i)
         return Impact(v, prt, toks)
     return Impact(None, None, list(sent))
 
@@ -232,7 +233,27 @@ def _subject(imp: Impact, sent: Span) -> Token | None:
     return None
 
 
+def _joined(v: Token) -> list[Token]:
+    """Verbs joined to the impact verb that say what the collision did and have no subject
+    of their own: "struck and killed", "hit, dragged and injured". Both parsers hang the
+    struck party on the last of them (D-116)."""
+    out = []
+    for c in v.children:
+        if (
+            c.dep_ == "conj"
+            and not any(g.dep_ in ("nsubj", "nsubjpass") for g in c.children)
+            and (_lemma(c) in lx.HARM_LEMMAS or _lemma(c) in lx.IMPACT_LEMMAS or _particle(c))
+        ):
+            out += [c, *_joined(c)]
+    return out
+
+
 def _objects(v: Token) -> list[Token]:
+    """The struck party: objects of the impact verb and of the verbs joined to it."""
+    return _own_objects(v) + [o for j in _joined(v) for o in _own_objects(j)]
+
+
+def _own_objects(v: Token) -> list[Token]:
     objs = [c for c in v.children if c.dep_ in ("dobj", "obj", "dative")]
     for c in v.children:
         phrasal = (_lemma(v), _lower(c)) in lx.IMPACT_PHRASAL
@@ -254,14 +275,15 @@ def _by_agent(v: Token) -> Token | None:
 
 def _conj_agent(v: Token) -> Token | None:
     """By-agent of a bare passive conjunct with no subject of its own: in "struck and killed
-    by a bus" the parser hangs "by a bus" on "killed" (D-109)."""
+    by a bus" the parser hangs "by a bus" on "killed" (D-109), and in "struck, dragged and
+    killed by a bus" on the last of the three (D-116)."""
     for c in v.children:
         if (
             c.dep_ == "conj"
             and c.tag_ == "VBN"
             and not any(g.dep_ in ("nsubj", "nsubjpass") for g in c.children)
         ):
-            a = _by_agent(c)
+            a = _by_agent(c) or _conj_agent(c)
             if a is not None:
                 return a
     return None

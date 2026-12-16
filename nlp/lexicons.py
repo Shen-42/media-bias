@@ -32,6 +32,11 @@ PREP_IMPACT = {
     "back": {"into"},
 }
 
+# What a collision does to the party struck. Joined to an impact verb, with no subject of its
+# own, such a verb carries the struck party or the by-phrase: "struck and killed a pedestrian",
+# "hit and injured by a driver" (codebook 2.1, D-116).
+HARM_LEMMAS = {"kill", "injure", "hurt", "wound", "drag", "pin", "knock", "throw", "crush", "trap"}
+
 # Codebook 0 (D-03, D-31).
 COLLISION_NOUNS = {"crash", "collision", "accident", "hit-and-run"}
 
