@@ -218,7 +218,8 @@ def suggest(sent: Span, vru_conduct: bool = False) -> list[dict]:
         out.append(
             {
                 "point": actor,
-                "note": "Passive voice puts the person struck first and leaves out who was driving.",
+                "note": "Passive voice puts the person struck first and leaves out who was "
+                "driving.",
                 "rewrite": rewrite,
             }
         )
