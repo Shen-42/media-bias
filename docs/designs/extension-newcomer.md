@@ -501,7 +501,7 @@ Under the rows, when two rows share a sentence: "A sentence can be in more than 
 
 Separate line, only when present: "{a} sentence uses the word “accident”." or "{a} sentences use the word “accident”."
 
-**Row warning (added 2026-12-16, D-131).** A row whose statement was false in more than 20% of the checked sentences shows "We get this row wrong about {x} in 10 times." after its label, with {x} the false share times ten, rounded. Above 40% the release check fails until that row's sentences are treated as "Unclear, not counted".
+**Row warning (added 2026-12-16, D-131).** A row whose statement was false in more than 20% of the checked sentences shows "We get this row wrong about {x} in 10 times." after its label, with {x} the false share times ten, rounded. With fewer than 30 checked sentences no rate is given: "We often get this row wrong. We could check only {m} sentences." The false share is by the literal verdict: imprecise but true is not false (D-133). Above 40% the release check fails until that row's sentences are treated as "Unclear, not counted".
 
 **Sentence list.** Heading: "The sentences ({count})" when the main line counts every listed sentence; otherwise "The sentences ({count}): {counted} counted, {rest} not counted", so the count matches the main line (changed 2026-12-16). Each item gives everything a card gives (author's decision 9):
 

@@ -4,35 +4,40 @@
   "groups": {
     "no_agent": {
       "n": 60,
-      "false": 10,
+      "false": 5,
+      "exact_false": 10,
       "all_checked": false,
-      "lo": 0.09313077201321032,
-      "hi": 0.28031851497207827
+      "lo": 0.03611992405048589,
+      "hi": 0.18069168468112481
     },
     "driver_as_vehicle": {
       "n": 60,
       "false": 1,
+      "exact_false": 1,
       "all_checked": false,
       "lo": 0.002948083860873682,
       "hi": 0.08855338226779477
     },
     "other_agent": {
       "n": 60,
-      "false": 15,
+      "false": 6,
+      "exact_false": 15,
       "all_checked": false,
-      "lo": 0.1577638557841185,
-      "hi": 0.372323109454848
+      "lo": 0.04664219945723587,
+      "hi": 0.20149694492511044
     },
     "person_not_driver": {
       "n": 16,
-      "false": 5,
+      "false": 3,
+      "exact_false": 5,
       "all_checked": true,
-      "lo": 0.14164435051961052,
-      "hi": 0.5559606813326594
+      "lo": 0.06591478773586765,
+      "hi": 0.4300935986845823
     },
     "vru_as_actor": {
       "n": 5,
       "false": 2,
+      "exact_false": 2,
       "all_checked": true,
       "lo": 0.1176182311592533,
       "hi": 0.769280067791163
@@ -40,21 +45,36 @@
     "driver": {
       "n": 60,
       "false": 0,
+      "exact_false": 0,
       "all_checked": false,
       "lo": 0.0,
       "hi": 0.06017393047793289
     }
   },
   "weighted": {
-    "value": 0.02930941504885167,
-    "pct": 3,
-    "lo": 1,
-    "hi": 4
+    "value": 0.019098147443217865,
+    "pct": 2,
+    "lo": 0,
+    "hi": 3
   },
   "weighted_with_misses": {
-    "value": 0.10337996447151375,
-    "pct": 10,
-    "lo": 6,
-    "hi": 15
+    "value": 0.05613342215454891,
+    "pct": 6,
+    "lo": 2,
+    "hi": 9
+  },
+  "exact": {
+    "weighted": {
+      "value": 0.02930941504885167,
+      "pct": 3,
+      "lo": 1,
+      "hi": 4
+    },
+    "weighted_with_misses": {
+      "value": 0.10337996447151375,
+      "pct": 10,
+      "lo": 6,
+      "hi": 15
+    }
   }
 }

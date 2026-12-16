@@ -277,6 +277,7 @@ export const ACCURACY_SOURCE = (total: number, toronto: number) =>
 // treated as unclear and not counted (the release check enforces both; D-131).
 export const ROW_WARN = 0.2;
 export const ROW_UNCLEAR = 0.4;
+export const ROW_MIN_FOR_RATE = 30;
 
 export function falseShare(group: Group, a: Accuracy): number | null {
   if (a.pending) return null;
@@ -286,7 +287,10 @@ export function falseShare(group: Group, a: Accuracy): number | null {
 
 export function rowWarning(row: Row, a: Accuracy): string | null {
   const share = falseShare(row, a);
-  if (share === null || share <= ROW_WARN) return null;
+  if (share === null || share <= ROW_WARN || a.pending) return null;
+  // with fewer than ROW_MIN_FOR_RATE checked sentences a rate would claim too much
+  const n = a.groups[row].n;
+  if (n < ROW_MIN_FOR_RATE) return `We often get this row wrong. We could check only ${n} sentences.`;
   return `We get this row wrong about ${Math.round(10 * share)} in 10 times.`;
 }
 

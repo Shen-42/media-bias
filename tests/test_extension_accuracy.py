@@ -139,6 +139,7 @@ def test_merge_writes_one_row_per_statement_and_no_text():
             "annotator_hitter": "vehicle",
             "annotator_vru_as_actor": "no",
             "statement_true": "no",
+            "literally_true": "no",
         },
         {
             "sentence_id": "a:b:0",
@@ -146,6 +147,7 @@ def test_merge_writes_one_row_per_statement_and_no_text():
             "annotator_hitter": "vehicle",
             "annotator_vru_as_actor": "no",
             "statement_true": "yes",
+            "literally_true": "yes",
         },
         {
             "sentence_id": "a:b:0",
@@ -153,6 +155,7 @@ def test_merge_writes_one_row_per_statement_and_no_text():
             "annotator_hitter": "vehicle",
             "annotator_vru_as_actor": "no",
             "statement_true": "no",
+            "literally_true": "no",
         },
     ]
     with pytest.raises(SystemExit):
@@ -186,12 +189,18 @@ def test_figures():
     assert f["groups"]["no_agent"] == {
         "n": 60,
         "false": 6,
+        "exact_false": 6,
         "all_checked": False,
         "lo": lo,
         "hi": hi,
     }
     assert f["groups"]["driver"]["all_checked"] is True
-    assert f["groups"]["other_agent"] == {"n": 0, "false": 0, "all_checked": False}
+    assert f["groups"]["other_agent"] == {
+        "n": 0,
+        "false": 0,
+        "exact_false": 0,
+        "all_checked": False,
+    }
     # by what the wording claims, a miss in the no-hitter row is not a false statement
     assert f["weighted"]["value"] == pytest.approx(0.4 * 3 / 60 + 0.1 * 1 / 20)
     assert f["weighted_with_misses"]["value"] == pytest.approx(
@@ -219,6 +228,7 @@ def test_committed_check_holds_ids_and_labels_only():
         "annotator_hitter",
         "annotator_vru_as_actor",
         "statement_true",
+        "literally_true",
         "toronto",
     ]
 
@@ -247,3 +257,58 @@ def test_a_second_draw_takes_only_the_changed_groups():
     out = er.draw(rows, set(), groups=["driver"])
     assert len(out["driver"]) == 5
     assert all(out[g] == [] for g in er.GROUPS if g != "driver")
+
+
+@pytest.mark.parametrize(
+    "group,hitter,acting,true",
+    [
+        # imprecise but true is not false (D-133): "it" that is a vehicle is still
+        # "something other than a person"; a scooter rider is still a person
+        ("other_agent", "vehicle", False, True),
+        ("other_agent", "other", False, True),
+        ("other_agent", "driver", False, False),
+        ("other_agent", "person", False, False),
+        ("other_agent", "unclear", False, False),
+        ("person_not_driver", "vru", False, True),
+        ("person_not_driver", "person", False, True),
+        ("person_not_driver", "driver", False, False),
+        ("person_not_driver", "other", False, False),
+        # no one is shown hitting in a sentence that describes no collision
+        ("no_agent", "unclear", False, True),
+        ("no_agent", "none", False, True),
+        ("no_agent", "vehicle", False, False),
+        # the other rows have no looser true reading
+        ("driver_as_vehicle", "vehicle", False, True),
+        ("driver_as_vehicle", "driver", False, False),
+        ("driver_as_vehicle", "other", False, False),
+        ("driver", "driver", False, True),
+        ("driver", "person", False, False),
+        ("vru_as_actor", "vru", False, True),
+        ("vru_as_actor", "other", False, False),
+        ("vru_as_actor", "person", True, True),
+    ],
+)
+def test_literally_true(group, hitter, acting, true):
+    assert er.literally_true(group, hitter, acting) is true
+
+
+def test_literally_true_never_makes_an_exactly_true_statement_false():
+    for g in er.GROUPS:
+        for h in er.HITTERS:
+            for acting in (True, False):
+                if er.statement_true(g, h, acting):
+                    assert er.literally_true(g, h, acting)
+
+
+def test_figures_use_the_literal_verdict_and_keep_the_exact_one():
+    made = checked("other_agent", 60, 15)
+    for r in made[:10]:  # ten of the fifteen are a vehicle, e.g. "it"
+        r["annotator_hitter"], r["literally_true"] = "vehicle", "yes"
+    for r in made[10:]:
+        r["literally_true"] = r["statement_true"]
+    pop = dict.fromkeys(er.GROUPS, 0) | {"other_agent": 100}
+    f = er.figures(made, pop)
+    assert f["groups"]["other_agent"]["false"] == 5
+    assert f["groups"]["other_agent"]["exact_false"] == 15
+    assert f["weighted"]["value"] == pytest.approx(5 / 60)
+    assert f["exact"]["weighted"]["value"] == pytest.approx(15 / 60)

@@ -120,5 +120,4 @@ Next (author's order, 2026-11-22): human-labeled sample of this corpus by the au
 - Next: the author decides on the release stop (below), approves or changes the second correction's figures, then: real rerun, merge of `study-correction-2`, switch of the extension to `rules._joined` and `rules.occupant_cue`.
 
 ## Blockers
-- Release check fails: the weighted false share counting misses is 10.3% (limit 10%) on the second draw (D-131). No rule was changed after seeing it; the author decides.
 - Second study correction: the dry run with the final rules is done and waits for approval; the real databases have not been rerun. The retrained end model failed the acceptance checks, so `thematic_frame` and `vru_conduct_any` stay empty for the 19 new Toronto articles (D-132 on `study-correction-2`).

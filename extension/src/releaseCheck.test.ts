@@ -58,6 +58,6 @@ it.skipIf(!strict)("has no row above 20% false without its warning, and none abo
     const share = falseShare(row, accuracy) ?? 0;
     // above 40% the row's sentences must be treated as "Unclear, not counted" before a release
     expect(share, `${row} is false in ${Math.round(100 * share)}% of checked sentences`).toBeLessThanOrEqual(ROW_UNCLEAR);
-    if (share > ROW_WARN) expect(rowWarning(row, accuracy), `${row} needs its warning`).toMatch(/^We get this row wrong about \d+ in 10 times\.$/);
+    if (share > ROW_WARN) expect(rowWarning(row, accuracy), `${row} needs its warning`).toMatch(/^We (get this row wrong about \d+ in 10 times|often get this row wrong\. We could check only \d+ sentences)\.$/);
   }
 });

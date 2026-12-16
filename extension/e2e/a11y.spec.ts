@@ -155,11 +155,11 @@ test("report: every row, the list, the marks and the toolbar text", async () => 
   await expect(popup.locator(".status p").first()).toHaveText(main);
   await expect(popup.locator(".rows li")).toHaveText([
     // a row above the 20% limit also carries its warning (src/copy.ts, rowWarning)
-    /^2\s*We didn't find anyone shown hitting( We get this row wrong about \d+ in 10 times\.)?$/,
-    /^1\s*A vehicle shown hitting( We get this row wrong about \d+ in 10 times\.)?$/,
-    /^1\s*Something other than a person shown hitting( We get this row wrong about \d+ in 10 times\.)?$/,
-    /^1\s*A person shown hitting, but not called a driver( We get this row wrong about \d+ in 10 times\.)?$/,
-    /^1\s*The pedestrian or cyclist shown as acting( We get this row wrong about \d+ in 10 times\.)?$/,
+    /^2\s*We didn't find anyone shown hitting( We (get this row wrong about \d+ in 10 times|often get this row wrong\. We could check only \d+ sentences)\.)?$/,
+    /^1\s*A vehicle shown hitting( We (get this row wrong about \d+ in 10 times|often get this row wrong\. We could check only \d+ sentences)\.)?$/,
+    /^1\s*Something other than a person shown hitting( We (get this row wrong about \d+ in 10 times|often get this row wrong\. We could check only \d+ sentences)\.)?$/,
+    /^1\s*A person shown hitting, but not called a driver( We (get this row wrong about \d+ in 10 times|often get this row wrong\. We could check only \d+ sentences)\.)?$/,
+    /^1\s*The pedestrian or cyclist shown as acting( We (get this row wrong about \d+ in 10 times|often get this row wrong\. We could check only \d+ sentences)\.)?$/,
   ]);
   expect(await ext.evaluate((tab) => chrome.action.getBadgeText({ tabId: tab }), id)).toBe("1/7");
   expect(await ext.evaluate((tab) => chrome.action.getTitle({ tabId: tab }), id)).toBe(main);

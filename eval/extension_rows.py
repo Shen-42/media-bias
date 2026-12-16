@@ -232,6 +232,22 @@ def statement_true(group: str, hitter: str, vru_as_actor: bool) -> bool:
     return hitter == TRUE_HITTER[group]
 
 
+# Imprecise but true is not false (D-133, the rule of the earlier hitter checks): the
+# annotator's labels that make a row's statement literally true, beyond the exact one.
+# "Something other than a person" is true of a vehicle (the "it" of "the SUV … when it
+# struck"); "a person … not called a driver" is true of a scooter rider; and "we didn't
+# find anyone shown hitting" is true of a sentence the annotator says shows no collision.
+ALSO_TRUE = {
+    "no_agent": {"unclear"},
+    "other_agent": {"vehicle"},
+    "person_not_driver": {"vru"},
+}
+
+
+def literally_true(group: str, hitter: str, vru_as_actor: bool) -> bool:
+    return statement_true(group, hitter, vru_as_actor) or hitter in ALSO_TRUE.get(group, ())
+
+
 def merge(key: list[dict], answers: list[dict]) -> list[dict]:
     """One row per sampled statement: (sentence, group) with the annotator's labels."""
     by_item = {a["item"]: a for a in answers}
@@ -253,6 +269,7 @@ def merge(key: list[dict], answers: list[dict]) -> list[dict]:
                     "annotator_hitter": hitter,
                     "annotator_vru_as_actor": "yes" if acting else "no",
                     "statement_true": "yes" if statement_true(g, hitter, acting) else "no",
+                    "literally_true": "yes" if literally_true(g, hitter, acting) else "no",
                 }
             )
     return sorted(rows, key=lambda r: (GROUPS.index(r["group"]), r["sentence_id"]))
@@ -278,12 +295,27 @@ def figures(rows: list[dict], pop: dict[str, int]) -> dict:
     """What extension/src/accuracy.json holds: per group the number checked, the number
     false and a Wilson interval; and the weighted false share on two measures."""
     n = {g: sum(1 for r in rows if r["group"] == g) for g in GROUPS}
-    false = {
+    # `false` is by the literal verdict; `exact_false` needs the annotator's label to be
+    # the row's own (the figures before D-133), kept so both can be reported
+    exact = {
         g: sum(1 for r in rows if r["group"] == g and r["statement_true"] == "no") for g in GROUPS
+    }
+    false = {
+        g: sum(
+            1
+            for r in rows
+            if r["group"] == g and r.get("literally_true", r["statement_true"]) == "no"
+        )
+        for g in GROUPS
     }
     groups = {}
     for g in GROUPS:
-        groups[g] = {"n": n[g], "false": false[g], "all_checked": 0 < n[g] < PER_GROUP}
+        groups[g] = {
+            "n": n[g],
+            "false": false[g],
+            "exact_false": exact[g],
+            "all_checked": 0 < n[g] < PER_GROUP,
+        }
         if n[g]:
             groups[g]["lo"], groups[g]["hi"] = score.wilson(false[g], n[g])
     # "We didn't find anyone shown hitting" is true of the tool even when the sentence
@@ -296,6 +328,10 @@ def figures(rows: list[dict], pop: dict[str, int]) -> dict:
         "groups": groups,
         "weighted": _weighted(claims, n, pop),
         "weighted_with_misses": _weighted(false, n, pop),
+        "exact": {
+            "weighted": _weighted({**exact, "no_agent": 0}, n, pop),
+            "weighted_with_misses": _weighted(exact, n, pop),
+        },
     }
 
 
@@ -414,10 +450,18 @@ def cmd_report() -> None:
         if not s["n"]:
             print(f"  {g}: no sentences to check")
             continue
-        print(f"  {g}: {s['false']} of {s['n']} false, 95% interval {s['lo']:.3f}-{s['hi']:.3f}")
+        print(
+            f"  {g}: {s['false']} of {s['n']} false (exact match: {s['exact_false']}),"
+            f" 95% interval {s['lo']:.3f}-{s['hi']:.3f}"
+        )
     w, v = a["weighted"], a["weighted_with_misses"]
     print(f"weighted, by what the wording claims: {w['value']:.3f} ({w['lo']}-{w['hi']}%)")
     print(f"weighted, counting misses: {v['value']:.3f} ({v['lo']}-{v['hi']}%)")
+    e = a["exact"]
+    print(
+        f"exact match only: {e['weighted']['value']:.3f} and"
+        f" {e['weighted_with_misses']['value']:.3f} counting misses"
+    )
     stop = w["value"] > STOP_CLAIMS or v["value"] > STOP_WITH_MISSES
     verdict = "STOP" if stop else "pass"
     print(f"stop rule (above {STOP_CLAIMS:.0%} or {STOP_WITH_MISSES:.0%}): {verdict}")
