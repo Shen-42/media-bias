@@ -25,7 +25,8 @@ export function installHighlighter(): void {
   const g = globalThis as unknown as { __cfl?: Highlighter };
   if (g.__cfl) return;
 
-  // registered highlight names: one per tag (cfl-<tag>), and the flash of "Show in article"
+  // registered highlight names: one per tag (cfl-<tag>, or cfl-dark-<tag> for marks on a
+  // dark background), and the flash of "Show in article"
   let names: string[] = [];
 
   // Text that is never read: form fields and editable boxes (PRIVACY.md), code, and the card.
@@ -218,9 +219,39 @@ export function installHighlighter(): void {
     return { sentence: range(ix, at, at + target.length), parts };
   }
 
+  function rgba(color: string): number[] | null {
+    const m = /^rgba?\(([^)]+)\)$/.exec(color);
+    if (m) return m[1].split(/[\s,/]+/).map(Number);
+    // another notation (oklch(), color()): the browser converts it
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  }
+
+  // Whether the text at `node` sits on a dark background. The page's own colours decide,
+  // not the system theme: the first background colour behind the text that is not see-through.
+  // With none, the reader sees the browser's canvas, which is dark only when the page opts
+  // in to dark colours and the system asks for them. Background images are not read.
+  function onDark(node: Node): boolean {
+    for (let el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement; el; el = el.parentElement) {
+      const c = rgba(getComputedStyle(el).backgroundColor);
+      if (!c || c.length < 3 || (c[3] ?? 1) < 0.5) continue;
+      const [r, g, b] = c.slice(0, 3).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      // below this luminance, light lines have more contrast than dark ones
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.179;
+    }
+    const scheme = getComputedStyle(document.documentElement).colorScheme ?? "";
+    return /dark/.test(scheme) && !!globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches;
+  }
+
+  const nameFor = (range: Range, tag: string) => (onDark(range.startContainer) ? `cfl-dark-${tag}` : `cfl-${tag}`);
+
   function unpaint() {
     const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
-    for (const name of [...names, "cfl-flash"]) reg?.delete(name);
+    for (const name of [...names, "cfl-flash", "cfl-dark-flash"]) reg?.delete(name);
     names = [];
   }
 
@@ -229,9 +260,14 @@ export function installHighlighter(): void {
     const H = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
     if (!reg || !H) return;
     unpaint();
-    for (const tag of new Set(marks.map((m) => m.mark.tag))) {
-      reg.set(`cfl-${tag}`, new H(...marks.filter((m) => m.mark.tag === tag).map((m) => m.range)));
-      names.push(`cfl-${tag}`);
+    const byName = new Map<string, Range[]>();
+    for (const m of marks) {
+      const name = nameFor(m.range, m.mark.tag);
+      byName.set(name, [...(byName.get(name) ?? []), m.range]);
+    }
+    for (const [name, ranges] of byName) {
+      reg.set(name, new H(...ranges));
+      names.push(name);
     }
   }
 
@@ -244,16 +280,18 @@ export function installHighlighter(): void {
   let cardMarks: Mark[] = [];
 
   // One card for every mark under the click (two patterns can cover the same words).
-  function openCard(hits: Mark[], x: number, y: number) {
+  // `words`: the box around the clicked marked words. The card goes under it, or over it
+  // when there is more room there, and never on it.
+  function openCard(hits: Mark[], x: number, words: { top: number; bottom: number }) {
     closeCard();
     cardMarks = hits;
     card = document.createElement("div");
     card.id = "cfl-card";
-    card.style.cssText = `position:fixed;z-index:2147483647;left:${Math.max(8, Math.min(x, innerWidth - 328))}px;top:${y + 16 > innerHeight - 180 ? Math.max(8, y - 180) : y + 16}px`;
+    card.style.cssText = `position:fixed;z-index:2147483647;left:${Math.max(8, Math.min(x, innerWidth - 328))}px;top:0`;
     const root = card.attachShadow({ mode: "closed" });
     const style = document.createElement("style");
     style.textContent = `
-      .c { width: 300px; font: 13px/1.45 system-ui, sans-serif; color: #1d1d1f; background: #fff;
+      .c { width: 300px; box-sizing: border-box; overflow-y: auto; font: 13px/1.45 system-ui, sans-serif; color: #1d1d1f; background: #fff;
            border: 1px solid #dadce0; border-radius: 8px; padding: 10px 12px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
       .t { font-weight: 600; margin: 0 0 4px; }
       .e { color: #5f6368; margin: 0 0 8px; }
@@ -293,6 +331,15 @@ export function installHighlighter(): void {
     box.append(row);
     root.append(style, box);
     document.documentElement.append(card);
+    const gap = 8;
+    const below = innerHeight - words.bottom - 2 * gap;
+    const above = words.top - 2 * gap;
+    const height = box.getBoundingClientRect().height;
+    const under = height <= below || below >= above;
+    // too tall for the side it is on: the card scrolls inside
+    box.style.maxHeight = `${Math.max(under ? below : above, 0)}px`;
+    const shown = Math.min(height, Math.max(under ? below : above, 0));
+    card.style.top = `${under ? words.bottom + gap : words.top - gap - shown}px`;
     help.focus({ preventScroll: true });
   }
 
@@ -322,10 +369,15 @@ export function installHighlighter(): void {
     // marked words inside a link: open the card, do not follow the link
     ev.preventDefault();
     ev.stopPropagation();
+    // the box around every marked range under the click (jsdom has no range boxes)
+    const boxes = hits.map((h) => h.range.getBoundingClientRect?.()).filter((b): b is DOMRect => !!b && b.height > 0);
+    const words = boxes.length
+      ? { top: Math.min(...boxes.map((b) => b.top)), bottom: Math.max(...boxes.map((b) => b.bottom)) }
+      : { top: ev.clientY - 8, bottom: ev.clientY + 8 };
     openCard(
       hits.map((h) => h.mark),
       ev.clientX,
-      ev.clientY,
+      words,
     );
   }
 
@@ -364,7 +416,8 @@ export function installHighlighter(): void {
       document.head.append(style);
       paint();
       document.addEventListener("click", onClick, true);
-      document.addEventListener("keydown", onKey, true);
+      // on the window, first in line: a page that stops the key lower down cannot keep the card open
+      addEventListener("keydown", onKey, true);
       return { found, total: sentences.length };
     },
     scrollTo(i) {
@@ -376,9 +429,10 @@ export function installHighlighter(): void {
       const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
       const H = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
       if (reg && H) {
-        reg.set("cfl-flash", new H(r));
+        const flash = nameFor(r, "flash");
+        reg.set(flash, new H(r));
         clearTimeout(flashTimer);
-        flashTimer = setTimeout(() => reg.delete("cfl-flash"), 1500);
+        flashTimer = setTimeout(() => reg.delete(flash), 1500);
       }
       return true;
     },
@@ -387,7 +441,7 @@ export function installHighlighter(): void {
       document.getElementById("cfl-style")?.remove();
       closeCard();
       document.removeEventListener("click", onClick, true);
-      document.removeEventListener("keydown", onKey, true);
+      removeEventListener("keydown", onKey, true);
       marks = [];
       sentenceRanges = [];
     },

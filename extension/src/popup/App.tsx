@@ -7,7 +7,8 @@ import { type Labeler, LabelerError, type Report, type ScoredSentence, type Step
 import { listCss } from "../markStyles";
 import { type Tagged, pageSentences, tagged } from "../marks";
 import { PageError, type PageText, pageOf } from "../pageText";
-import { Summary } from "./Summary";
+import { ROW_PATTERNS } from "../patterns";
+import { Summary, shownRows } from "./Summary";
 
 type State =
   | { kind: "loading" }
@@ -129,8 +130,12 @@ export function App(props: { startLabeler: () => Labeler; browser?: Browser }) {
     setState(next);
   }
 
+  // With every row showing, the counts would leave the list a small box of its own: the
+  // popup then scrolls as one page (popup.css).
+  const onePage = state.kind === "done" && shownRows(state.labeled.summary).length === ROW_PATTERNS.length;
+
   return (
-    <div className="app">
+    <div className={onePage ? "app one-page" : "app"}>
       <style>{listCss()}</style>
       <header>
         <h1>{copy.NAME}</h1>

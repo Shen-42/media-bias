@@ -90,6 +90,21 @@ it("labels the page on open: main line, lines under it, rows, badge, saved resul
   expect(document.body.textContent).not.toMatch(/\/100|score:|grade:/i);
 });
 
+it("scrolls as one page when all five rows show, and keeps the counts pinned otherwise", async () => {
+  const view = render(<App browser={fakeBrowser()} startLabeler={labeler(labeled)} />);
+  await screen.findByText(MAIN);
+  expect(view.container.querySelectorAll(".rows li")).toHaveLength(5);
+  expect(view.container.querySelector(".app")?.className).toBe("app one-page");
+  cleanup();
+  // one row fewer: the list keeps its own scroll box
+  const counts = { ...labeled.summary.body.counts, vru_as_actor: 0 };
+  const four = { ...labeled, summary: { ...labeled.summary, body: { ...labeled.summary.body, counts } } } as Report;
+  const next = render(<App browser={fakeBrowser()} startLabeler={labeler(four)} />);
+  await screen.findByText(MAIN);
+  expect(next.container.querySelectorAll(".rows li")).toHaveLength(4);
+  expect(next.container.querySelector(".app")?.className).toBe("app");
+});
+
 it("puts the main line first in a live region", async () => {
   render(<App startLabeler={labeler(labeled)} browser={fakeBrowser()} />);
   const main = await screen.findByText(MAIN);

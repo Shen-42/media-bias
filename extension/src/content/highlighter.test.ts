@@ -62,6 +62,40 @@ it("registers one highlight per tag and the style it was given, without changing
   expect(document.querySelector("article")?.innerHTML).toBe(before);
 });
 
+it("takes the dark styles for marks on a dark background, whatever the system theme", () => {
+  // the story is dark; the headline sits outside it, on the page's light background
+  document.querySelector("article")!.setAttribute("style", "background-color: rgb(18, 18, 18)");
+  g.__cfl?.show(sentences, CSS_TEXT);
+  expect([...registry.keys()].sort()).toEqual(["cfl-dark-driver_as_vehicle", "cfl-dark-no_agent", "cfl-driver_as_vehicle"]);
+  g.__cfl?.clear();
+  expect(registry.size).toBe(0);
+});
+
+it("looks through a transparent background to the one behind it", () => {
+  document.body.setAttribute("style", "background-color: #101418");
+  document.querySelector("article")!.setAttribute("style", "background-color: rgba(0, 0, 0, 0)");
+  g.__cfl?.show(sentences, CSS_TEXT);
+  expect([...registry.keys()].sort()).toEqual(["cfl-dark-driver_as_vehicle", "cfl-dark-no_agent"]);
+  document.body.removeAttribute("style");
+});
+
+it("closes the card on Escape when the page stops the key at the document", () => {
+  g.__cfl?.show(sentences, CSS_TEXT);
+  const em = document.querySelector("em")!.firstChild!;
+  (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => {
+    const r = document.createRange();
+    r.setStart(em, 2);
+    return r;
+  };
+  document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 10, clientY: 10 }));
+  expect(document.getElementById("cfl-card")).toBeTruthy();
+  const stop = (e: Event) => e.stopPropagation();
+  window.addEventListener("keydown", stop, true);
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  window.removeEventListener("keydown", stop, true);
+  expect(document.getElementById("cfl-card")).toBeNull();
+});
+
 it("ignores text inside scripts", () => {
   document.querySelector("article p:nth-of-type(2)")?.remove();
   expect(g.__cfl?.show([sentences[2]], CSS_TEXT)).toEqual({ found: 0, total: 1 });

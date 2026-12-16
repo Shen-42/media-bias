@@ -41,20 +41,22 @@ function rules(selector: (tag: Tag) => string, mode: 0 | 1): string {
   }).join("\n");
 }
 
-function sheet(selector: (tag: Tag) => string, extra: [string, string]): string {
-  return `${rules(selector, 0)}\n${extra[0]}\n@media (prefers-color-scheme: dark) {\n${rules(selector, 1)}\n${extra[1]}\n}`;
-}
-
-// For the article: the CSS Custom Highlight API. `cfl-flash` marks a sentence for a moment
-// after "Show in article".
+// For the article: the CSS Custom Highlight API. The colours follow the page's own
+// background, not the system theme: a dark site is dark for every reader. The highlighter
+// names a mark `cfl-<tag>` on a light background and `cfl-dark-<tag>` on a dark one.
+// `cfl-flash` marks a sentence for a moment after "Show in article".
 export function highlightCss(): string {
-  return sheet((tag) => `::highlight(cfl-${tag})`, [
+  return [
+    rules((tag) => `::highlight(cfl-${tag})`, 0),
     "::highlight(cfl-flash) { background-color: rgba(217,119,6,.4); }",
-    "::highlight(cfl-flash) { background-color: rgba(245,158,11,.4); }",
-  ]);
+    rules((tag) => `::highlight(cfl-dark-${tag})`, 1),
+    "::highlight(cfl-dark-flash) { background-color: rgba(245,158,11,.4); }",
+  ].join("\n");
 }
 
-// For the popup's list: the same styles on <mark> elements.
+// For the popup's list: the same styles on <mark> elements. The popup is the extension's
+// own page and follows the system theme, as popup.css does.
 export function listCss(): string {
-  return sheet((tag) => `mark.cfl-${tag}`, ["", ""]);
+  const selector = (tag: Tag) => `mark.cfl-${tag}`;
+  return `${rules(selector, 0)}\n@media (prefers-color-scheme: dark) {\n${rules(selector, 1)}\n}`;
 }

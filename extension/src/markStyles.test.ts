@@ -58,11 +58,18 @@ it.each([
   }
 });
 
-it("writes one rule per tag for the page and for the list, in both modes", () => {
+it("writes one rule per tag for a light and for a dark page, and both modes for the list", () => {
   for (const tag of TAG_NAMES) {
-    expect(highlightCss().split(`::highlight(cfl-${tag}) {`).length).toBe(3);
+    expect(highlightCss().split(`::highlight(cfl-${tag}) {`).length).toBe(2);
+    expect(highlightCss().split(`::highlight(cfl-dark-${tag}) {`).length).toBe(2);
     expect(listCss().split(`mark.cfl-${tag} {`).length).toBe(3);
   }
   // ::highlight() does not accept outline
   expect(highlightCss()).not.toMatch(/outline/);
+});
+
+it("does not ask the system theme which colours go on the page", () => {
+  // the page's own background decides (highlighter.ts); the popup follows the system theme
+  expect(highlightCss()).not.toContain("prefers-color-scheme");
+  expect(listCss()).toContain("prefers-color-scheme: dark");
 });

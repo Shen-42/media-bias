@@ -11,6 +11,11 @@ export function headlineState(sentences: ScoredSentence[]): copy.HeadlineState {
   return h.patterns.driver_not_agent ? "not_shown" : "shown";
 }
 
+// The rows shown under the main line: the patterns with at least one sentence.
+export function shownRows(summary: S): typeof ROW_PATTERNS {
+  return copy.counts(summary).n ? ROW_PATTERNS.filter((p) => summary.body.counts[p] > 0) : [];
+}
+
 // Counts, not a score. The reader sees how many sentences show a driver hitting; the study
 // counts the other direction, which "Researcher details" gives.
 export function Summary(props: { summary: S; sentences: ScoredSentence[]; onStudies: () => void }) {
@@ -18,7 +23,7 @@ export function Summary(props: { summary: S; sentences: ScoredSentence[]; onStud
   const { n, shown } = copy.counts(props.summary);
   const headline = copy.headlineLine(headlineState(props.sentences));
   const heading = n ? copy.rowsHeading(n, shown) : null;
-  const rows = ROW_PATTERNS.filter((p) => body.counts[p] > 0);
+  const rows = shownRows(props.summary);
   const shared = rows.reduce((sum, p) => sum + body.counts[p], 0) > body.k;
   const accident = n ? copy.accidentLine(body.counts.accident_term) : null;
   return (
