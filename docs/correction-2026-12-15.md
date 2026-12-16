@@ -1,5 +1,7 @@
 # Correction, 15 December 2026
 
+**Superseded in part.** The second correction of 16 December 2026 changed several figures given below, including the main figure (now 92.3%) and the CityNews and CTV comparison on naming a vehicle in body text. This note is kept as it was written. See `docs/correction-2026-12-16.md`.
+
 This is the full correction to `docs/writeup.md` (codebook v1.8, D-109). Intervals are 95% bootstrap intervals over articles. Every annotator mentioned here is an LLM annotator, not a human.
 
 **The main count.** The share of crash sentences that do not show a driver doing the hitting (Toronto body text, initial reports, outside quotation marks) was published as 87.1%. It changes in two steps, and they are different kinds of change.

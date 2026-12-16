@@ -32,6 +32,19 @@ PREP_IMPACT = {
     "back": {"into"},
 }
 
+# What a collision does to the party struck. Joined to an impact verb, with no subject of its
+# own, such a verb carries the struck party or the by-phrase: "struck and killed a pedestrian",
+# "hit and injured by a driver" (codebook 2.1, D-116).
+HARM_LEMMAS = {"kill", "injure", "hurt", "wound", "drag", "pin", "knock", "throw", "crush", "trap"}
+
+# Cues that a person struck was in a vehicle (D-39; codebook 3.3). The possessives need a word
+# boundary: "another car" is not "her car" (D-117).
+OCCUPANT_RE = re.compile(
+    r"driver of|\b(?:his|her|their) car\b|passenger|behind the wheel|inside the vehicle"
+    r"|occupants?|motorcyclist",
+    re.I,
+)
+
 # Codebook 0 (D-03, D-31).
 COLLISION_NOUNS = {"crash", "collision", "accident", "hit-and-run"}
 
@@ -76,6 +89,29 @@ VEHICLE_NOUNS = {
     "ambulance",
     "cruiser",
 }
+# General kinds of vehicle added in v1.10 (D-130). Never makes or models.
+VEHICLE_NOUNS |= {
+    "robotaxi",
+    "tractor",
+    "atv",
+    "utv",
+    "snowmobile",
+    "moped",
+    "motorbike",
+    "minibus",
+}
+# Parts of a vehicle: "the driver's side of the truck" shows the truck hitting (D-130).
+VEHICLE_PARTS = {"side", "front", "rear", "back", "bumper", "mirror", "door", "hood", "wheel"}
+# What a pedestrian or cyclist rides, and what a motorcyclist rides (D-130). A rider of the
+# first kind is the cyclist; a rider of the second stays a person.
+VRU_VEHICLE_RE = re.compile(r"\b(bicycle|e-?bike|e-?scooter|bike|scooter)s?\b", re.I)
+MOTOR_RIDE_RE = re.compile(
+    r"\b(motorcycle|motorbike|dirt bike|moped|minibike|motor scooter)s?\b", re.I
+)
+# Lemmas and word forms: the small parser lemmatizes "riding" as "rid".
+DRIVE_LEMMAS = {"drive", "drives", "driving", "drove", "driven"}
+RIDE_LEMMAS = {"ride", "rides", "riding", "rode", "ridden", "cycle", "cycling", "cycled"}
+
 PERSON_NOUNS = {
     "man",
     "woman",

@@ -4,6 +4,7 @@ Every function takes a parsed spaCy sentence (Span or Doc) and returns (value, e
 Evidence names the rule and the matched tokens so the dashboard can show why.
 """
 
+import re
 from dataclasses import dataclass
 
 from spacy.tokens import Span, Token
@@ -75,14 +76,15 @@ def find_impact(sent: Span) -> Impact:
     if verbs:
         v, prt = verbs[0]
         toks = clause_tokens(v)
+        # "struck and killed a pedestrian", "struck and killed by a bus": the struck party's
+        # and the agent's words join the impact clause (D-109, D-116)
+        extra = [o for j in _joined(v) for o in _own_objects(j)]
         if _by_agent(v) is None:
-            # "struck and killed by a bus": the agent's words join the impact clause (D-109)
-            a = _conj_agent(v)
-            if a is not None:
-                seen = {t.i for t in toks}
-                toks = sorted(
-                    [*toks, *[t for t in a.subtree if t.i not in seen]], key=lambda t: t.i
-                )
+            extra += [a for a in [_conj_agent(v)] if a is not None]
+        if extra:
+            seen = {t.i for t in toks}
+            more = {t.i: t for x in extra for t in x.subtree if t.i not in seen}
+            toks = sorted([*toks, *more.values()], key=lambda t: t.i)
         return Impact(v, prt, toks)
     return Impact(None, None, list(sent))
 
@@ -128,6 +130,8 @@ def category(t: Token) -> str | None:
         return "pronoun"
     if _is_semi(t) or _is_uhaul(t):  # D-109
         return "vehicle"
+    if _is_side_by_side(t) or _is_dirt_bike(t):  # D-130
+        return "vehicle"
     return None
 
 
@@ -146,6 +150,23 @@ def _is_semi(t: Token) -> bool:
     if nxt is not None and nxt.text == "-":
         return nn is not None and _lower(nn) in ("truck", "trucks", "trailer", "trailers")
     return True
+
+
+def _is_side_by_side(t: Token) -> bool:
+    """The off-road vehicle "side-by-side", which the tokenizer splits into five tokens."""
+    if _lower(t) == "side-by-side":
+        return True
+    if _lower(t) != "side":
+        return False
+    for start in (t.i, t.i - 4):
+        if start >= 0 and t.doc[start : start + 5].text.lower().replace(" ", "") == "side-by-side":
+            return True
+    return False
+
+
+def _is_dirt_bike(t: Token) -> bool:
+    prv = _tok(t.doc, t.i - 1)
+    return _lower(t) in ("bike", "bikes") and prv is not None and _lower(prv) == "dirt"
 
 
 def _is_uhaul(t: Token) -> bool:
@@ -181,7 +202,9 @@ def _separate_collision(imp: Impact, sent: Span) -> bool:
     """A vehicle hits an object or parked car and no VRU or person is named (D-69)."""
     if imp.verb is None or any(category(t) in ("vru", "person", "pronoun") for t in sent):
         return False
-    objs = _objects(imp.verb)
+    # the impact verb's own objects only: a struck party read from a joined verb gives the
+    # hitter and the voice, and never removes a crash sentence (D-118)
+    objs = _own_objects(imp.verb)
     return bool(objs) and all(
         category(o) is None or any(_lower(c) == "parked" for c in o.children) for o in objs
     )
@@ -232,7 +255,27 @@ def _subject(imp: Impact, sent: Span) -> Token | None:
     return None
 
 
+def _joined(v: Token) -> list[Token]:
+    """Verbs joined to the impact verb that say what the collision did and have no subject
+    of their own: "struck and killed", "hit, dragged and injured". Both parsers hang the
+    struck party on the last of them (D-116)."""
+    out = []
+    for c in v.children:
+        if (
+            c.dep_ == "conj"
+            and not any(g.dep_ in ("nsubj", "nsubjpass") for g in c.children)
+            and (_lemma(c) in lx.HARM_LEMMAS or _lemma(c) in lx.IMPACT_LEMMAS or _particle(c))
+        ):
+            out += [c, *_joined(c)]
+    return out
+
+
 def _objects(v: Token) -> list[Token]:
+    """The struck party: objects of the impact verb and of the verbs joined to it."""
+    return _own_objects(v) + [o for j in _joined(v) for o in _own_objects(j)]
+
+
+def _own_objects(v: Token) -> list[Token]:
     objs = [c for c in v.children if c.dep_ in ("dobj", "obj", "dative")]
     for c in v.children:
         phrasal = (_lemma(v), _lower(c)) in lx.IMPACT_PHRASAL
@@ -254,14 +297,15 @@ def _by_agent(v: Token) -> Token | None:
 
 def _conj_agent(v: Token) -> Token | None:
     """By-agent of a bare passive conjunct with no subject of its own: in "struck and killed
-    by a bus" the parser hangs "by a bus" on "killed" (D-109)."""
+    by a bus" the parser hangs "by a bus" on "killed" (D-109), and in "struck, dragged and
+    killed by a bus" on the last of the three (D-116)."""
     for c in v.children:
         if (
             c.dep_ == "conj"
             and c.tag_ == "VBN"
             and not any(g.dep_ in ("nsubj", "nsubjpass") for g in c.children)
         ):
-            a = _by_agent(c)
+            a = _by_agent(c) or _conj_agent(c)
             if a is not None:
                 return a
     return None
@@ -367,10 +411,15 @@ def driver_reference(sent: Span) -> tuple[str, str]:
 
 
 def _vru_like(t: Token) -> bool:
+    words = " ".join(x.text for x in t.subtree)
+    # codebook 0: motorcyclists are not VRUs ("the motorcycle rider", "a teen riding a dirt
+    # bike"), v1.10
+    if lx.MOTOR_RIDE_RE.search(words):
+        return False
     if category(t) == "vru":
         return True
     if category(t) in ("person", "pronoun"):
-        return bool(lx.VRU_CONTEXT.search(" ".join(x.text for x in t.subtree)))
+        return bool(lx.VRU_CONTEXT.search(words))
     return False
 
 
@@ -419,7 +468,87 @@ NO_AGENT_VOICES = {"agentless_passive", "intransitive", "nominal"}
 
 
 def _person_kind(h: Token) -> str:
-    return "driver" if _has_driving_modifier(h) else "person"
+    return "driver" if _has_driving_modifier(h) or _said_driving(h) else "person"
+
+
+def _clause_subject(v: Token) -> Token | None:
+    """The subject a verb has, or shares with the verb it hangs on: "hit a man while
+    driving", "the woman driving the bus", "was driving and struck"."""
+    for _ in range(6):
+        s = next((c for c in v.children if c.dep_ in ("nsubj", "nsubjpass")), None)
+        if s is not None and _lower(s) not in RELATIVE:
+            return s
+        if v.dep_ in ("acl", "relcl"):
+            return v.head
+        if v.dep_ == "pcomp" and v.head.head is not v.head:
+            v = v.head.head
+        elif v.dep_ in ("advcl", "xcomp", "conj") and v.head is not v:
+            v = v.head
+        else:
+            return None
+    return None
+
+
+def _said(h: Token, lemmas: set[str], ok) -> bool:
+    """The sentence says the one hitting was doing this: `h` is the subject of such a
+    verb, or `h` is "he", "she" or "they" and an earlier person is (D-130)."""
+    for d in h.sent:
+        if d.pos_ not in ("VERB", "AUX") or d.dep_ in ("compound", "amod"):
+            continue
+        if _lemma(d) not in lemmas and _lower(d) not in lemmas:
+            continue
+        if not ok(d):
+            continue
+        subj = _clause_subject(d)
+        if subj is None:
+            continue
+        if subj.i == h.i:
+            return True
+        if category(h) == "pronoun" and subj.i < h.i and category(subj) != "vehicle":
+            return True
+    return False
+
+
+def _clause_words(d: Token) -> str:
+    """The verb's own clause, without the clauses joined to it ("… when he collided …")."""
+    skip = {t.i for c in d.children if c.dep_ in ("advcl", "conj", "ccomp") for t in c.subtree}
+    return re.sub(r"\s*-\s*", "-", " ".join(t.text for t in d.subtree if t.i not in skip))
+
+
+def _said_driving(h: Token) -> bool:
+    return _said(h, lx.DRIVE_LEMMAS, lambda d: True)
+
+
+def _said_riding(h: Token) -> bool:
+    """Riding a bike, e-bike or e-scooter. Riding a motorcycle does not count."""
+
+    def ok(d: Token) -> bool:
+        words = _clause_words(d)
+        if lx.MOTOR_RIDE_RE.search(words):
+            return False
+        subj = _clause_subject(d)
+        return bool(lx.VRU_VEHICLE_RE.search(words)) or (
+            subj is not None and category(subj) == "vru"
+        )
+
+    if _said(h, lx.RIDE_LEMMAS, ok):
+        return True
+    # "collided with a car while on a bicycle"
+    words = re.sub(r"\s*-\s*", "-", h.sent.text)
+    m = re.search(r"\bwhile on (?:a|an|his|her|their) ([\w-]+ )?([\w-]+)", words, re.I)
+    return bool(
+        m and lx.VRU_VEHICLE_RE.search(m.group(0)) and not lx.MOTOR_RIDE_RE.search(m.group(0))
+    )
+
+
+def _own_words(h: Token) -> str:
+    """The noun with the words before it, without its clauses: "the e-bike" of "the e-bike
+    he was riding". The tokenizer splits "e-bike" in three, so a hyphen is followed."""
+    end = h.i + 1
+    nxt = _tok(h.doc, end)
+    if nxt is not None and nxt.text == "-":
+        end += 2
+    return re.sub(r"\s*-\s*", "-", h.doc[h.left_edge.i : end].text)
 
 
 def _resolve_hitter(h: Token | None) -> tuple[Token | None, str]:
@@ -436,15 +565,19 @@ def _resolve_hitter(h: Token | None) -> tuple[Token | None, str]:
         else:
             return h, "unclear"
     low, cat = _lower(h), category(h)
+    # "the motorcycle rider", "a teen riding a dirt bike": a person here, not the cyclist
+    motor = bool(lx.MOTOR_RIDE_RE.search(" ".join(x.text for x in h.subtree)))
+    if cat == "vru" and motor:
+        return h, _person_kind(h)
     if cat in ("driver", "vru", "vehicle"):
         return h, cat
     if cat in ("person", "pronoun"):
-        if _has_driving_modifier(h):
+        if _has_driving_modifier(h) or _said_driving(h):
             return h, "driver"
         # a personal pronoun after a driver noun in the same sentence refers to that driver
         if cat == "pronoun" and any(category(t) == "driver" for t in h.doc[: h.i]):
             return h, "driver"
-        return h, "vru" if _vru_like(h) else "person"
+        return h, "vru" if not motor and (_vru_like(h) or _said_riding(h)) else "person"
     if low in HITTER_PERSONS or _lemma(h) in HITTER_PERSONS:
         return h, _person_kind(h)
     # a named person: NER PERSON with no determiner ("Smith", not "a Toyota Sienna")
@@ -458,8 +591,24 @@ def _resolve_hitter(h: Token | None) -> tuple[Token | None, str]:
                 return h, "driver" if category(t) == "driver" else "person"
     if low == "it":
         return h, "other"
+    if low in ("someone", "somebody"):  # a person, though not which one (D-130)
+        return h, "person"
     if h.pos_ == "PRON":
         return h, "unclear"
+    # a part of a vehicle: "the driver's side of the truck", "a tractor unit"
+    if _lemma(h) in lx.VEHICLE_PARTS | {"unit"}:
+        for c in h.children:
+            if c.dep_ == "compound" and category(c) == "vehicle":
+                return c, "vehicle"
+        for c in h.children:
+            if c.dep_ == "prep" and _lower(c) == "of":
+                for g in c.children:
+                    if g.dep_ == "pobj" and category(g) == "vehicle":
+                        return g, "vehicle"
+    # the cyclist's own bike: "the e-bike he was riding collided with a car"
+    own = _own_words(h)
+    if lx.VRU_VEHICLE_RE.search(own) and not lx.MOTOR_RIDE_RE.search(own):
+        return h, "vru"
     return h, "other"
 
 
@@ -478,6 +627,68 @@ def hitter(sent: Span) -> tuple[str, str]:
             f" ('{tok.text}')" if tok is not None else ""
         )
     return kind, f"'{' '.join(t.text for t in tok.subtree)}' is shown hitting"
+
+
+def _hitting_side(sent: Span) -> set[int]:
+    """Tokens of the phrase for the one hitting: the subject of an active impact verb or
+    the by-agent of a passive one, the noun phrase that holds it ("the driver of the
+    vehicle that struck him"), and what an active hitter struck with ("with his car").
+    The struck party's own words are never part of it."""
+    imp = find_impact(sent)
+    v = imp.verb
+    if v is None:
+        return set()
+    vo, _ = voice(sent)
+    if vo == "passive_with_agent":
+        h = _agent(v)
+    elif vo == "active":
+        h = _subject(imp, sent)
+    else:
+        return set()
+    if h is None:
+        return set()
+    if _lower(h) in RELATIVE and v.dep_ in ("relcl", "acl") and v.head is not v:
+        h = v.head
+    while h.dep_ == "pobj" and h.head.dep_ == "prep" and h.head.head.pos_ in ("NOUN", "PROPN"):
+        h = h.head.head
+    side = {t.i for t in h.subtree}
+    if vo == "active":
+        for j in [v, *_joined(v)]:
+            for c in j.children:
+                if c.dep_ == "prep" and _lower(c) == "with":
+                    side |= {t.i for t in c.subtree}
+    return side - {t.i for o in _objects(v) for t in o.subtree}
+
+
+def _struck(sent: Span) -> list[Token]:
+    imp = find_impact(sent)
+    v = imp.verb
+    if v is None:
+        return []
+    out = list(_objects(v))
+    subj = _subject(imp, sent)
+    if subj is not None and voice(sent)[0] in ("passive_with_agent", "agentless_passive"):
+        out.append(subj)
+    return out
+
+
+def occupant_cue(sent: Span) -> tuple[bool, str]:
+    """Whether the sentence has a cue that the person struck was in a vehicle (codebook 3.3,
+    D-39, D-117). Used by the article filter (`collect.crash.is_crash_article`), not shown
+    as a label."""
+    for t in _struck(sent):
+        if category(t) == "vehicle" and any(c.dep_ == "poss" for c in t.children):
+            return True, f"the party struck is a person's vehicle ('{t.text}')"
+    cues = list(lx.OCCUPANT_RE.finditer(sent.text))
+    if not cues:
+        return False, "no occupant cue"
+    side = _hitting_side(sent)
+    base = sent[0].idx
+    for m in cues:
+        toks = [t for t in sent if t.idx - base < m.end() and t.idx - base + len(t) > m.start()]
+        if not toks or not all(t.i in side for t in toks):
+            return True, f"'{m.group(0)}'"
+    return False, f"'{cues[0].group(0)}' is in the phrase for the one hitting"
 
 
 def label_crash_sentence(sent: Span) -> dict[str, tuple]:

@@ -34,8 +34,17 @@ def test_decide_binary_and_categorical():
 
 @pytest.mark.models
 def test_nli_runs_on_device():
-    from common import db
+    from huggingface_hub import snapshot_download
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    from common import config, db
     from nlp.labeling.nli import NLI
+
+    m = config.load()["models"]["nli"]
+    try:
+        snapshot_download(m["name"], revision=m["revision"], local_files_only=True)
+    except LocalEntryNotFoundError:
+        pytest.skip("the zero-shot model is not on this machine")
 
     con = db.connect(":memory:")
     s = NLI(con).scores("t1", "A cyclist was not wearing a helmet.", "vru_conduct_detail")

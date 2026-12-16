@@ -12,25 +12,25 @@ Toronto crash coverage mostly describes the impact as something that happened to
 
 ## Corpus
 
-979 in-scope articles and 3,123 crash sentences (codebook v1.8). Of the articles, 218 are linked to a police release. Four planned outlets were dropped (Toronto Sun, blogTO, Toronto Today, CBC). CTV covers 2025 onward only.
+997 in-scope articles and 3,197 crash sentences (codebook v1.10). Of the articles, 222 are linked to a police release. Four planned outlets were dropped (Toronto Sun, blogTO, Toronto Today, CBC). CTV covers 2025 onward only.
 
 ## Main results (newsroom text)
 
 | Measure | Rate (95% CI) |
 |---|---|
 | Passive with agent | 52% (49–55) |
-| No agent (agentless passive, intransitive, nominal) | 38% |
-| Vehicle, when a driver or vehicle is mentioned in the impact clause | 83% (81–86) |
-| Focus on the pedestrian or cyclist | 63% (60–66) |
-| "Accident" | 0.7% (0.2–1.2) |
+| No agent (agentless passive, intransitive, nominal) | 37% |
+| Vehicle, when a driver or vehicle is mentioned in the impact clause | 83% (80–85) |
+| Focus on the pedestrian or cyclist | 63% (61–66) |
+| "Accident" | 0.6% (0.2–1.2) |
 | Articles that mention a driver (exceptional / ordinary) | 86% / 79%, intervals overlap |
 
-Corrected 15 December 2026; see the [correction](docs/correction-2026-12-15.md). The extension now on the Chrome Web Store still uses the old rules and the old Toronto rate until its next update.
+Corrected 15 December 2026; see the [correction](docs/correction-2026-12-15.md). Corrected again 16 December 2026; see the [second correction](docs/correction-2026-12-16.md). The extension now on the Chrome Web Store still uses the old rules and the old Toronto rate until its next update.
 
-- Police-matched sentences use the active voice about three times as often as newsroom sentences (30% vs 11%).
+- Police-matched sentences use the active voice about three times as often as newsroom sentences (31% vs 11%).
 - Headlines lean further toward the victim than body text.
-- Outlets mostly overlap: 5 of 72 outlet comparisons do not, all CityNews against CTV; one of those ("accident", 0 of 404 CityNews sentences) is an artifact of a zero-width interval. In headlines CityNews names the vehicle more often (76% vs 59%). The body-text difference (63% vs 52%) no longer separates after the December 2026 correction (D-103, D-109).
-- Against police records (City of Toronto KSI data), 26% (23–30) of pedestrian and cyclist crashes that killed or seriously injured someone got an initial report in the corpus: 53% of fatal and 21% of serious-injury crashes. On 257 linked reports, `road_users` agreed with police on 98% and `severity` on 90%; most severity disagreements are victims who died after the first report (D-95).
+- Outlets mostly overlap: 6 of 72 outlet comparisons do not, all CityNews against CTV; one of those ("accident", 0 of 419 CityNews sentences) is an artifact of a zero-width interval. Four held in all three versions of the tables (original, first correction, second correction): in headlines CityNews names the vehicle more often (76% (70–82) against 58% (51–65)), names the driver as a person less often and leaves the driver unnamed more often, and in body text it uses fewer nominal sentences. One changed: the vehicle named in body text separates again after the second correction (63% (58–67) against 52% (47–56)), after the first correction said it no longer separated. It has changed with each correction (D-103, D-109), so this report does not treat that comparison as a finding. With 72 comparisons, a few gaps can arise by chance.
+- Against police records (City of Toronto KSI data), 26% (23–30) of pedestrian and cyclist crashes that killed or seriously injured someone got an initial report in the corpus: 54% of fatal and 21% of serious-injury crashes. On 260 linked reports, `road_users` agreed with police on 98% and `severity` on 90%; most severity disagreements are victims who died after the first report (D-95).
 
 ## Evaluation
 
@@ -74,7 +74,7 @@ Positions on bike lanes and transit in Toronto news almost always belong to sour
 
 Rule labels on non-quoted body sentences of initial crash reports (codebook §10). Full tables: `analysis/tables/compare_*.csv`; write-up section "Comparison corpora".
 
-- Driver not named in crash sentences: Toronto mainstream 88% (86–90), Vancouver 76% (71–81), Montreal English 85% (81–88), Montreal French 78% (68–86), Canadian Cycling Magazine 59% (44–72, 13 articles).
+- Driver not named in crash sentences: Toronto mainstream 87% (85–89), Vancouver 74% (68–79), Montreal English 85% (81–88), Montreal French 78% (68–86), Canadian Cycling Magazine 59% (44–72, 13 articles).
 - Outlet's own position in sentences naming bike infrastructure (annotated): Spacing 46% (30–63), Cycling Magazine 6% (4–10), Toronto mainstream 1% (0–1).
 - French rules on 80 annotated test sentences: crash precision 0.72, recall 0.95; voice 0.95, focus 0.74 on agreed crash sentences.
 - Also built: rule-based rewrite suggestions (38/40 acceptable on a held-out sample) and a browser extension that runs the rules in the browser with spaCy's small model (tested in Chromium; the toolbar-click permission step was simulated).
