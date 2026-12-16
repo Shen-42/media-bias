@@ -1,8 +1,8 @@
-# Codebook: crash framing (v1.1) and bike lane / transit coverage (v1.5 draft)
+# Codebook: crash framing (v1.10) and bike lane / transit coverage (v1.5 draft)
 
-Status: v1.0, frozen for Phase 2 (2026-11-19). Every example sentence is **synthetic**, written to illustrate a rule. Synthetic examples keep article text out of the repo and out of the Qwen prompts, so no test sentence can leak into a prompt.
+The current version is v1.10; the change log is at the end. Every example sentence is **synthetic**, written to illustrate a rule. Synthetic examples keep article text out of the repo and out of the Qwen prompts, so no test sentence can leak into a prompt.
 
-This file is the source of truth for labels. Code must not add, rename, or redefine a label without changing this file first. Decisions that resolved earlier ambiguities are tagged with their `DECISIONS.md` entry, for example (D-03).
+This file is the source of truth for labels. Code must not add, rename, or redefine a label without changing this file first. Decisions that resolved earlier ambiguities are tagged with their entry in [`docs/decisions.md`](docs/decisions.md), for example (D-03).
 
 Labels follow the five dimensions shared across the crash-reporting literature: focus, agency, grammatical voice, language, and narrative framing. Mappings to prior studies are in `docs/related-work.md`.
 
@@ -400,7 +400,7 @@ The role of the person or body quoted, from how the article identifies them.
 Decision rules:
 - Use the role the article gives in that quote. If a person has two roles, use the one the article states next to the quote.
 - Court rulings are `other`; v1.5 reports court quotes separately in the Bill 212 timeline.
-- `agency_staff` is added to the PLAN.md list because transit stories quote TTC and Metrolinx staff often, and they fit no listed role (D-63).
+- `agency_staff` is added to the usual list of roles because transit stories quote TTC and Metrolinx staff often, and they fit no listed role (D-63).
 - A body speaking as itself takes the role of its people: "the Ministry of Transportation" or "the province" is `politician_province`; "the city" or a City notice is `agency_staff`; a court ruling or decision is `other` (D-66).
 - Opposition MPPs and party critics are `politician_province`. Ride-hail drivers are `driver_group` (D-66).
 - A bare surname takes the role the article gives that person at first mention (D-66).
@@ -468,7 +468,7 @@ Complaints about service quality alone are `none` here; they usually carry the `
 `loaded_language` is the score of `mediabiasgroup/da-roberta-babe-ft` on each sentence. It is reported as a descriptive feature next to the stance results, never as a stance label or labeling function. It was trained on US political news and does not measure stance on bike lanes or transit.
 
 
-## 10. Comparison corpora (nice-to-haves, D-99 to D-101)
+## 10. Comparison corpora (D-99 to D-101)
 
 The comparison corpora use the v1 crash labels in §2 unchanged. They live in their own databases and never enter the Toronto results.
 
@@ -496,8 +496,8 @@ Same five grammatical labels and values. The rules (`nlp/rules_fr.py`) read Univ
 
 ## Change log
 
-- v1.10 (2026-12-16, on branch `study-correction-2`, not yet applied to the data): §3.2 `hitter` reads what the same sentence says the one hitting was doing: driving makes a `driver`, riding a bike, e-bike or e-scooter makes a `vru`, and a motorcycle rider stays a `person`. A part of a vehicle is the vehicle. *Someone* is a `person`. Ten general vehicle words added. §2.4: a motorcycle rider is no longer read as a cyclist shown as acting. The fixes come from the extension's row check, whose sentences are not study dev or test rows (D-130).
-- v1.9 (2026-12-16, on branch `study-correction-2`, not yet applied to the data): §2.1, a verb joined to the impact verb carries the struck party ("struck and killed a pedestrian" is `active`). §3.3 `occupant_cue`, a derived attribute for the article filter: an occupant cue in the phrase for the one hitting no longer excludes an article, the possessive cues match whole words, and a struck vehicle with a possessor is a cue (D-116, D-117).
+- v1.10 (2026-12-16): §3.2 `hitter` reads what the same sentence says the one hitting was doing: driving makes a `driver`, riding a bike, e-bike or e-scooter makes a `vru`, and a motorcycle rider stays a `person`. A part of a vehicle is the vehicle. *Someone* is a `person`. Ten general vehicle words added. §2.4: a motorcycle rider is no longer read as a cyclist shown as acting. The fixes come from the extension's row check, whose sentences are not study dev or test rows (D-130).
+- v1.9 (2026-12-16): §2.1, a verb joined to the impact verb carries the struck party ("struck and killed a pedestrian" is `active`). §3.3 `occupant_cue`, a derived attribute for the article filter: an occupant cue in the phrase for the one hitting no longer excludes an article, the possessive cues match whole words, and a struck vehicle with a possessor is a cue (D-116, D-117).
 - v1.8 (2026-12-15): §3.2 `hitter`, a derived attribute: who or what the impact clause shows hitting. §4.9 now counts from `hitter`: sentences that do not show a driver doing the hitting, with `driver_not_agent_people` (people against objects) beside it. *Semi* and *U-Haul* added as vehicle words. The by-agent of a bare coordinated passive ("struck and killed by") is passed to the impact verb. Motorcyclists, suspects, accused and officers are `person` in `hitter` only. Rule labels rebuilt; published rates corrected (D-109).
 - v1.7.1 (2026-11-28): §1.1 charge names include "leaving the scene of an accident" after a charge cue (D-108). Rule labels rebuilt for the affected articles.
 - v1.7 (2026-11-28): §4.9 `driver_not_agent` count, a derived article summary for the extension and pipeline. No label changed (D-106).
