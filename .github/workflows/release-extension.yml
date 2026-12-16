@@ -44,7 +44,7 @@ jobs:
           PYTHON: python
       - run: npm ci
       - run: npm test
-      - name: Release check (rows account for the count)
+      - name: Release check (rows account for the count; accuracy figures measured)
         run: npm run release-check
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e

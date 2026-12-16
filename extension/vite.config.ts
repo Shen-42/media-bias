@@ -13,13 +13,7 @@ export default defineConfig({
   server: { port: 5173, strictPort: true, hmr: { port: 5173 }, cors: { origin: [/chrome-extension:\/\//] } },
   test: {
     environment: "jsdom",
-    // The release check fails until the popup's rows are rebuilt, so it runs only through
-    // `npm run release-check`. Playwright specs under e2e/ are not vitest tests.
-    exclude: [
-      ...configDefaults.exclude,
-      "e2e/**",
-      "dist-e2e/**",
-      ...(process.env.RELEASE_CHECK ? [] : ["src/releaseCheck.test.ts"]),
-    ],
+    // Playwright specs under e2e/ are not vitest tests.
+    exclude: [...configDefaults.exclude, "e2e/**", "dist-e2e/**"],
   },
 });

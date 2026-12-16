@@ -50,8 +50,9 @@ def test_a_missing_file_is_caught(tmp_path):
     assert r.returncode != 0
 
 
-# Files the extension build reads besides those in py-files.txt (extension/scripts/).
-EXTRA_BUILD_INPUTS = ["codebook.md", "eval/reports/extension_parser.csv"]
+# Files the extension's bundled text is generated from besides those in py-files.txt:
+# extension/src/accuracy.json comes from the committed accuracy check.
+EXTRA_BUILD_INPUTS = ["eval/reports/extension_rows.csv"]
 
 
 def test_build_workflow_runs_when_a_build_input_changes():

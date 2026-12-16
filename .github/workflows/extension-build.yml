@@ -24,8 +24,7 @@ on:
       - "common/db.py"
       - "config/config.toml"
       - "analysis/tables/score_reference.csv"
-      - "codebook.md"
-      - "eval/reports/extension_parser.csv"
+      - "eval/reports/extension_rows.csv"
       - ".github/workflows/extension-build.yml"
   pull_request:
     paths:
@@ -45,8 +44,7 @@ on:
       - "common/db.py"
       - "config/config.toml"
       - "analysis/tables/score_reference.csv"
-      - "codebook.md"
-      - "eval/reports/extension_parser.csv"
+      - "eval/reports/extension_rows.csv"
       - ".github/workflows/extension-build.yml"
 
 jobs:
