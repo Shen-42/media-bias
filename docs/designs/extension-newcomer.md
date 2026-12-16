@@ -317,6 +317,7 @@ Fixture pages, tested in a real browser, one per case:
 
 - A click on a highlight inside a link opens the card and does not follow the link (`preventDefault` and `stopPropagation` in the existing capture-phase click handler).
 - Where two marks cover the clicked word, one card lists both.
+- The card opens under the clicked words, or over them when there is more room there, and never on them. Escape closes it, also on a page that stops keys from reaching the document (added 2026-12-16).
 - "Show in article" reports when the sentence is not on the page. A failed re-highlight is caught and reported the same way.
 
 **1g. CI (bug 15).** A new workflow builds the extension and runs Playwright against a test build. It runs when a push or pull request changes `extension/**`, a file listed in `extension/pyodide/py-files.txt`, another build input (`codebook.md` and `eval/reports/extension_parser.csv` until stage 2 removes the bundled rules page; `eval/reports/extension_rows.csv` from stage 2), or the workflow itself. The compiled wheels are cached under the release workflow's key, and the 1 GB Emscripten install runs only on a cache miss. A pytest fails if a build input is missing from the workflow's path list. The existing extension job (type check and unit tests) still runs on every push.
@@ -388,7 +389,7 @@ Each of these has its own highlight style: a `text-decoration` line style and th
 | Unclear | dotted 1.5px | #5f6368 (6.0:1) / #a8adb3 (7.1:1) | rgba(95,99,104,.14) (13.9:1) / rgba(168,173,179,.2) (9.0:1) |
 | Inside quotation marks | solid 1px | #5f6368 (6.0:1) / #a8adb3 (7.1:1) | none (16.8:1 / 13.4:1) |
 
-On a news page the marks sit on that page's own colours, which the extension does not control; the dark values are used when the reader's system is in dark mode. *Known limit:* a page with a light background shown on a system in dark mode gets the dark-mode line colours, which are weaker on white.
+On a news page the marks sit on that page's own colours, which the extension does not control. The dark values are used for a mark whose text sits on a dark background: the first background colour behind the text that is not see-through, whatever the reader's system theme (changed 2026-12-16; before, the system theme decided, and a light page read on a dark system got the weaker lines). *Known limit:* a background image or gradient is not read.
 
 **2f. Errors and "Technical details" (bug 12).** The worker reports a failure as `{step, name}` and nothing else. `step` is one of the fixed names below. `name` is the error's class name ("TypeError"; "PythonError" for any error raised in Python). The error's message never leaves the worker, so page text cannot reach the popup through an error.
 
@@ -534,7 +535,7 @@ A card's title is the tag. Card buttons: "How this works" and "Close". Where two
 - On every page that has a count: "For comparison, in first reports of Toronto crashes by CityNews, CTV and Global (2023–2026), {t}% of crash sentences in article text showed a driver doing the hitting. Counting any person shown hitting as a driver, it's {tp}%. This isn't a target, and it isn't an average for other places." `{t}` is `round(100 × (1 − reference.body.driver_not_agent))` and `{tp}` the same from `driver_not_agent_people`, the count that treats a person shown hitting as a driver. Today they are 6 and 9.
 - "Police and newsroom wording are counted together here. The study reports them separately."
 - The accuracy lines, built from `accuracy.json` (2g) (**Default**: these templates):
-    - "How often the tool was wrong, in {N} sentences from Toronto news, judged by an LLM annotator, not a human:" (`{N}` is the number of distinct sentences checked)
+    - "How often the tool was wrong, in {N} sentences from crash stories by CityNews, CTV and Global, {T} of them about Toronto, judged by an LLM annotator, not a human:" (`{N}` is the number of distinct sentences checked and `{T}` the number from stories about a Toronto crash; changed on 2026-12-16 from "sentences from Toronto news", which was wrong: the check drew from the study's crash stories in every city)
     - for the no-hitter row: "We didn't find anyone shown hitting: in {f} of {m}, the sentence did show one ({pct}%, 95% interval {lo}–{hi}%)."
     - one line for each other group: "{tag}: {f} of {m} false ({pct}%, 95% interval {lo}–{hi}%)." with " All {m} available sentences were checked." added when the group had fewer than 60
     - "Across all statements, weighted by how common each is: {w}% false ({wlo}–{whi}%)."
@@ -610,7 +611,7 @@ In the "Source" column, "Chrome rule" is a requirement or policy in the saved do
 | Light and dark mode | Own; Chrome advice suggests themes ("Colors") | `prefers-color-scheme`; screenshots of every state in both |
 | Screen reader announces the result | Own | The result region is a live region; the main line is first in it |
 | Controls have names a screen reader can read | Own | Every button and link has visible text; the help page uses headings in order |
-| Popup size between 25×25 and 800×600 | Chrome rule: `chrome/docs_extensions_reference_api_action.md`, "Popup" | Counts stay pinned; the sentence list scrolls |
+| Popup size between 25×25 and 800×600 | Chrome rule: `chrome/docs_extensions_reference_api_action.md`, "Popup" | Counts stay pinned and the sentence list scrolls; with all five rows showing, the popup scrolls as one page (changed 2026-12-16) |
 | Badge text of four characters or fewer | Chrome advice: same doc, "Badge" | "{shown}/{n}" or nothing |
 | Tooltip | Own | Default title, then the main line |
 | Privacy disclosure matches the policy | Chrome rule: `chrome/docs_webstore_best-practices.md`, "Privacy" | `PRIVACY.md` and the store's privacy tab updated together |
@@ -1070,7 +1071,7 @@ Approved by the author on 2026-12-16 with the changes applied here. `{…}` are 
 
 > The tool uses a small language model so that it fits in your browser. It makes mistakes. One known mistake is missing a driver or vehicle that the sentence does name.
 >
-> We checked {N} sentences from Toronto news. An LLM annotator, not a human, judged each one.
+> We checked {N} sentences from crash stories by CityNews, CTV and Global, {T} of them about Toronto. An LLM annotator, not a human, judged each one.
 >
 > [one line per group, as in the popup]
 >

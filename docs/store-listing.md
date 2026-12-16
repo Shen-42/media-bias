@@ -53,5 +53,5 @@ Shows grammatical framing labels and counts, with their evidence, for the crash-
 ## Images to prepare
 
 - Store icon: `extension/public/icons/icon-128.png`
-- Screenshot (1280×800): `extension/store-assets/screenshot-1280x800.png`, the extension's real output on a made-up example page: the article with its marked words and a card, next to the popup. Put together on 2026-12-16 from two screenshots of the v0.4.0 test run (`extension/e2e/screenshots/page-card.light.png` and `popup-report.light.png`).
+- Screenshot (1280×800): `extension/store-assets/screenshot-1280x800.png`, the extension's real output on a made-up example page: the article with its marked words and a card, next to the popup. Put together on 2026-12-16 from two screenshots of the v0.4.0 test run (`extension/e2e/screenshots/page-card.light.png` and `popup-report.light.png`), and again later that day after the card moved under the clicked words.
 - Small promo tile (440×280): `extension/store-assets/promo-tile-440x280.png`
