@@ -291,10 +291,12 @@ def _weighted(false: dict[str, int], n: dict[str, int], pop: dict[str, int]) -> 
     return {"value": p, "pct": round(100 * p), "lo": round(100 * lo), "hi": round(100 * hi)}
 
 
-def figures(rows: list[dict], pop: dict[str, int]) -> dict:
+def figures(rows: list[dict], pop: dict[str, int], drawn: dict[str, int] | None = None) -> dict:
     """What extension/src/accuracy.json holds: per group the number checked, the number
     false and a Wilson interval; and the weighted false share on two measures."""
     n = {g: sum(1 for r in rows if r["group"] == g) for g in GROUPS}
+    # a row was exhausted when its draw came up short, however many rows moved afterwards
+    drawn = n if drawn is None else drawn
     # `false` is by the literal verdict; `exact_false` needs the annotator's label to be
     # the row's own (the figures before D-133), kept so both can be reported
     exact = {
@@ -314,7 +316,7 @@ def figures(rows: list[dict], pop: dict[str, int]) -> dict:
             "n": n[g],
             "false": false[g],
             "exact_false": exact[g],
-            "all_checked": 0 < n[g] < PER_GROUP,
+            "all_checked": 0 < drawn.get(g, n[g]) < PER_GROUP,
         }
         if n[g]:
             groups[g]["lo"], groups[g]["hi"] = score.wilson(false[g], n[g])
@@ -342,8 +344,10 @@ def accuracy() -> dict:
     with open(ROWS) as f:
         rows = list(csv.DictReader(f))
     with open(POPULATION) as f:
-        pop = {r["group"]: int(r["statements"]) for r in csv.DictReader(f)}
-    return figures(rows, pop)
+        table = list(csv.DictReader(f))
+    pop = {r["group"]: int(r["statements"]) for r in table}
+    drawn = {r["group"]: int(r["drawn"]) for r in table if r.get("drawn")}
+    return figures(rows, pop, drawn)
 
 
 def write_jsonl(path, rows) -> None:
@@ -398,17 +402,22 @@ def cmd_merge2() -> None:
         key = [json.loads(line) for line in f]
     with open(ROUND2 / "annot.jsonl") as f:
         answers = [json.loads(line) for line in f]
-    # Rows are taken from the final scoring: a rule fix made after the draw (D-131) moved a
-    # few sampled sentences to another row, and a sentence no longer counted is left out.
-    final = {r["sentence_id"]: r["groups"] for r in score_articles(ROUND2 / "final.jsonl")}
+    # Rows are taken from the scoring of the code that ships: rule fixes made after the draw
+    # (D-131, and the shared joined-verb rule merged in D-135) moved a few sampled sentences
+    # to another row, and a sentence no longer counted is left out.
+    final = {r["sentence_id"]: r["groups"] for r in score_articles(ROUND2 / "merged.jsonl")}
     redone = {g for k in key for g in k["groups"]}
+    at_draw = [k["groups"] for k in key]
     key = [{**k, "groups": final[k["sentence_id"]]} for k in key if k["sentence_id"] in final]
     new = merge(key, answers)
-    pop = population(score_articles(ROUND2 / "final.jsonl"))
+    pop = population(score_articles(ROUND2 / "merged.jsonl"))
     with open(POPULATION, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["group", "statements", "sampled"])
-        w.writerows([g, pop[g], sum(1 for r in new if r["group"] == g)] for g in GROUPS)
+        w.writerow(["group", "statements", "sampled", "drawn"])
+        w.writerows(
+            [g, pop[g], sum(1 for r in new if r["group"] == g), sum(g in k for k in at_draw)]
+            for g in GROUPS
+        )
     with open(ROWS) as f:
         kept = [r for r in csv.DictReader(f) if r["group"] not in redone]
     _write_rows(sorted(kept + new, key=lambda r: (GROUPS.index(r["group"]), r["sentence_id"])))

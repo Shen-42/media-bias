@@ -50,7 +50,6 @@ c1ac8f40e84233ef:b:0,no_agent,none,no,yes,yes,no
 c719d6c95a5e446a:b:401,no_agent,unclear,no,no,yes,no
 cdd9907af39d0156:b:328,no_agent,none,no,yes,yes,yes
 da0cc452e44aa70e:b:275,no_agent,none,no,yes,yes,no
-dac8d586641099bf:b:2577,no_agent,vehicle,no,no,no,no
 e48754dfcaf03ca2:b:602,no_agent,none,no,yes,yes,no
 e717e55aba7dfd15:b:257,no_agent,none,no,yes,yes,yes
 e83f8e64679fb819:b:426,no_agent,none,no,yes,yes,no
@@ -113,6 +112,7 @@ cb8183811ebb4247:b:0,driver_as_vehicle,vehicle,no,yes,yes,no
 ce7dc727c2bd8ec6:b:0,driver_as_vehicle,vehicle,no,yes,yes,yes
 d81bff79b117e61a:b:302,driver_as_vehicle,vehicle,no,yes,yes,no
 d9896ba3feb3fa69:b:0,driver_as_vehicle,vehicle,no,yes,yes,yes
+dac8d586641099bf:b:2577,driver_as_vehicle,vehicle,no,yes,yes,no
 de1f2710c6da7f54:b:0,driver_as_vehicle,vehicle,no,yes,yes,no
 e3f836d4e13d1b4a:b:0,driver_as_vehicle,vehicle,no,yes,yes,no
 e6694f66f6392f13:b:0,driver_as_vehicle,vehicle,no,yes,yes,no
@@ -154,7 +154,6 @@ fdb5a07d74350179:b:347,driver_as_vehicle,vehicle,no,yes,yes,no
 9a71b93af51a1b01:b:269,other_agent,other,no,yes,yes,no
 a443525abe97dddc:b:287,other_agent,other,no,yes,yes,no
 a48cf02b92986d2a:b:218,other_agent,person,no,no,no,no
-a56dae406074508a:b:25,other_agent,vehicle,no,no,yes,no
 ada262cdf538c1f9:b:77,other_agent,vehicle,no,no,yes,yes
 b43075bcf8946a23:b:244,other_agent,other,no,yes,yes,no
 b55aa4a2c44fbb0b:b:133,other_agent,other,no,yes,yes,no
@@ -192,7 +191,6 @@ fcaf87f14a3fa5bf:b:81,other_agent,other,no,yes,yes,no
 8f220520d9339c26:b:226,person_not_driver,vru,no,no,yes,no
 a242782e77bad335:b:113,person_not_driver,person,no,yes,yes,no
 b7aea8e02c89308b:b:0,person_not_driver,other,no,no,no,no
-db64dc6a6738f31e:b:29,person_not_driver,person,no,yes,yes,no
 df39ea2542b5b2eb:b:1346,person_not_driver,person,no,yes,yes,no
 f829ac49afb86482:b:681,person_not_driver,person,no,yes,yes,no
 1380f51855904331:b:383,vru_as_actor,other,no,no,no,yes

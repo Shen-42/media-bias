@@ -312,3 +312,12 @@ def test_figures_use_the_literal_verdict_and_keep_the_exact_one():
     assert f["groups"]["other_agent"]["exact_false"] == 15
     assert f["weighted"]["value"] == pytest.approx(5 / 60)
     assert f["exact"]["weighted"]["value"] == pytest.approx(15 / 60)
+
+
+def test_all_checked_goes_by_the_draw_not_by_the_rows_left():
+    # 60 were drawn and one later moved to another row: the row was not exhausted
+    made = checked("no_agent", 59, 4) + checked("driver", 15, 1)
+    pop = dict.fromkeys(er.GROUPS, 0) | {"no_agent": 500, "driver": 100}
+    f = er.figures(made, pop, drawn={"no_agent": 60, "driver": 16})
+    assert f["groups"]["no_agent"]["all_checked"] is False
+    assert f["groups"]["driver"]["all_checked"] is True
