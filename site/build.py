@@ -13,6 +13,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TABLES = ROOT / "analysis" / "tables"
 REPO = "https://github.com/Shen-42/media-bias"
+STORE = (
+    "https://chromewebstore.google.com/detail/crash-framing-labels/hcgjpegpfefnjjjeoipkmjomfcfholnj"
+)
 
 
 def load(name: str) -> dict:
@@ -36,6 +39,10 @@ def pct(x: float) -> str:
     if v == 0:
         return "0%"
     return f"{v:.1f}%" if v < 2 else f"{v:.0f}%"
+
+
+def pct1(x: float) -> str:
+    return f"{x * 100:.1f}%"
 
 
 def rc(r: dict) -> str:
@@ -116,30 +123,30 @@ def figure(fid: str, caption: str, rows: str, tbl: str, legend: str = "", source
 
 
 def bars_figure(fid, caption, items, source, label_head=""):
-    """items: (label_html, sub_html, row, name)."""
+    """items: (label_html, sub_html, row, name, table_label). The table view keeps codebook names."""
     rows, trows = [], []
-    for label, sub, r, name in items:
+    for label, sub, r, name, tlabel in items:
         subhtml = f'<div class="sub">{sub}</div>' if sub else ""
         rows.append(
             f'<div class="row"><div class="lab">{label}{subhtml}</div>'
             f'<div class="track">{bar(r, name)}</div><div class="val">{value(r)}</div></div>'
         )
-        trows.append([label, pct(r["rate"]), ci(r), f"{r['n']:,}"])
+        trows.append([tlabel, pct(r["rate"]), ci(r), f"{r['n']:,}"])
     tbl = table([label_head, "Rate", "95% CI", "Sentences"], trows)
     return figure(fid, caption, "".join(rows), tbl, source=source)
 
 
 def pair_figure(fid, caption, measures, a, b, a_name, b_name, cls_a, cls_b, source, legend):
-    """Two lanes per measure. measures: (key, label_html)."""
+    """Two lanes per measure. measures: (key, label_html, table_label)."""
     rows, trows = [], []
-    for key, label in measures:
+    for key, label, tlabel in measures:
         ra, rb = a[key], b[key]
         rows.append(
             f'<div class="row pair"><div class="lab">{label}</div>'
             f'<div class="track">{mark(ra, cls_a, a_name)}{mark(rb, cls_b, b_name)}</div>'
             f'<div class="val"><div>{value(ra)}</div><div>{value(rb)}</div></div></div>'
         )
-        trows.append([label, f"{pct(ra['rate'])} ({ci(ra)})", f"{pct(rb['rate'])} ({ci(rb)})"])
+        trows.append([tlabel, f"{pct(ra['rate'])} ({ci(ra)})", f"{pct(rb['rate'])} ({ci(rb)})"])
     tbl = table(["Measure", a_name, b_name], trows)
     return figure(fid, caption, "".join(rows), tbl, legend=legend, source=source)
 
@@ -150,9 +157,9 @@ def legend(items: list[tuple[str, str]]) -> str:
 
 
 def group_figure(fid, caption, groups, source):
-    """groups: (heading_html, [(label, row, name)])."""
+    """groups: (heading_html, table_heading, [(label, row, name)])."""
     parts, trows = [], []
-    for heading, items in groups:
+    for heading, theading, items in groups:
         parts.append(f'<div class="ghead">{heading}</div>')
         for label, r, name in items:
             parts.append(
@@ -160,7 +167,7 @@ def group_figure(fid, caption, groups, source):
                 f'<div class="sub">{r["articles"]:,} articles</div></div>'
                 f'<div class="track">{mark(r, "ink", name)}</div><div class="val">{value(r)}</div></div>'
             )
-            trows.append([heading, label, pct(r["rate"]), ci(r), f"{r['articles']:,}"])
+            trows.append([theading, label, pct(r["rate"]), ci(r), f"{r['articles']:,}"])
     tbl = table(["Measure", "Group", "Rate", "95% CI", "Articles"], trows)
     return figure(fid, caption, "".join(parts), tbl, source=source)
 
@@ -177,6 +184,13 @@ cities = load("compare_cities")
 infra = load("v15m_infra_by_source")
 transit = load("v15m_transit_by_source")
 dm = load("driver_mentioned_by_exceptional")
+
+with open(TABLES / "score_reference.csv") as f:
+    sr = {(r["part"], r["text_source"], r["measure"]): r for r in csv.DictReader(f)}
+# The main figure: body sentences outside quotation marks, first reports.
+main = sr[("body", "non_quoted", "driver_not_agent")]
+main_rate = pct1(float(main["rate"]))
+main_ci = f"{float(main['ci_lo']) * 100:.1f}–{float(main['ci_hi']) * 100:.1f}"
 
 with open(TABLES / "ksi_coverage.csv") as f:
     ksi = {(r["group"], r["value"]): r for r in csv.DictReader(f)}
@@ -198,50 +212,70 @@ no_agent = sum(
 # ---------- figures ----------
 
 VOICE = [
-    ("voice_active", "active", "A dump truck hit a cyclist."),
-    ("voice_passive_with_agent", "passive_with_agent", "A cyclist was struck by a car."),
-    ("voice_agentless_passive", "agentless_passive", "A cyclist was struck near Spadina Avenue."),
-    ("voice_intransitive", "intransitive", "A cyclist and a car collided at Harbord and Spadina."),
-    ("voice_nominal", "nominal", "A cyclist is in hospital following a crash."),
+    ("voice_active", "active", "Active", "A dump truck hit a cyclist."),
+    (
+        "voice_passive_with_agent",
+        "passive_with_agent",
+        "Passive with “by …”",
+        "A cyclist was struck by a car.",
+    ),
+    (
+        "voice_agentless_passive",
+        "agentless_passive",
+        "Passive, nothing named as hitting",
+        "A cyclist was struck near Spadina Avenue.",
+    ),
+    (
+        "voice_intransitive",
+        "intransitive",
+        "Two parties “collided”",
+        "A cyclist and a car collided at Harbord and Spadina.",
+    ),
+    (
+        "voice_nominal",
+        "nominal",
+        "The crash as a noun",
+        "A cyclist is in hospital following a crash.",
+    ),
 ]
 
 fig_voice = bars_figure(
     "fig-voice",
-    f"Share of newsroom crash sentences in each voice form, first reports (n&nbsp;=&nbsp;{n_news:,}). "
+    f"Share of newsroom crash sentences in each form, first reports (n&nbsp;=&nbsp;{n_news:,}). "
     "Bars show the rate, whiskers the 95% interval. Example sentences are constructed, from the codebook.",
-    [(code(lab), f"“{esc(ex)}”", news[m], lab) for m, lab, ex in VOICE],
+    [(esc(plain), f"“{esc(ex)}”", news[m], plain, code(lab)) for m, lab, plain, ex in VOICE],
     link("analysis/tables/overall_by_text_source.csv"),
-    label_head="Voice",
+    label_head="voice",
 )
 
 DRIVER = [
-    ("driver_ref_person", "person", "a driver, a motorist"),
-    ("driver_ref_vehicle", "vehicle", "a car, an SUV, a truck"),
-    ("driver_ref_absent", "absent", "neither appears in the impact clause"),
+    ("driver_ref_person", "person", "A person", "a driver, a motorist"),
+    ("driver_ref_vehicle", "vehicle", "A vehicle", "a car, an SUV, a truck"),
+    ("driver_ref_absent", "absent", "Neither", "no driver or vehicle in the impact clause"),
 ]
 
 fig_driver = bars_figure(
     "fig-driver",
     "How the impact clause refers to whoever struck the pedestrian or cyclist, newsroom crash sentences in first reports.",
-    [(code(lab), esc(desc), news[m], lab) for m, lab, desc in DRIVER],
+    [(esc(plain), esc(desc), news[m], plain, code(lab)) for m, lab, plain, desc in DRIVER],
     link("analysis/tables/overall_by_text_source.csv"),
     label_head="driver_reference",
 )
 
 SOURCE_MEASURES = [
-    ("voice_active", code("voice = active")),
-    ("voice_passive_with_agent", code("voice = passive_with_agent")),
-    ("driver_ref_person", code("driver_reference = person")),
-    ("driver_ref_vehicle", code("driver_reference = vehicle")),
-    ("driver_ref_absent", code("driver_reference = absent")),
-    ("focus_vru", code("focus = vru")),
+    ("voice_active", "Active voice", code("voice = active")),
+    ("voice_passive_with_agent", "Passive with “by …”", code("voice = passive_with_agent")),
+    ("driver_ref_person", "Driver named as a person", code("driver_reference = person")),
+    ("driver_ref_vehicle", "Vehicle named instead", code("driver_reference = vehicle")),
+    ("driver_ref_absent", "Neither named", code("driver_reference = absent")),
+    ("focus_vru", "Pedestrian or cyclist is the subject", code("focus = vru")),
 ]
 
 fig_source = pair_figure(
     "fig-source",
     f"Newsroom sentences (n&nbsp;=&nbsp;{n_news:,}) against sentences that closely restate a linked "
     f"Toronto Police release (n&nbsp;=&nbsp;{police['voice_active']['n']}), first reports. "
-    f"<code>focus</code> is the least reliable rule (macro-F1 {float(metrics['focus']['macro_f1']):.2f}; "
+    f"The subject measure is the least reliable rule (macro-F1 {float(metrics['focus']['macro_f1']):.2f}; "
     'see <a href="#checks">checks</a>).',
     SOURCE_MEASURES,
     news,
@@ -260,12 +294,12 @@ fig_headline = pair_figure(
     "fig-headline",
     f"Headlines (n&nbsp;=&nbsp;{head['voice_active']['n']:,}) against body crash sentences outside quotation marks "
     f"(n&nbsp;=&nbsp;{body['voice_active']['n']:,}), first reports only. "
-    f"<code>focus</code> is the least reliable rule (macro-F1 {float(metrics['focus']['macro_f1']):.2f}; "
+    f"The subject measure is the least reliable rule (macro-F1 {float(metrics['focus']['macro_f1']):.2f}; "
     'see <a href="#checks">checks</a>).',
     [
-        ("voice_passive_with_agent", code("voice = passive_with_agent")),
-        ("focus_vru", code("focus = vru")),
-        ("voice_active", code("voice = active")),
+        ("voice_passive_with_agent", "Passive with “by …”", code("voice = passive_with_agent")),
+        ("focus_vru", "Pedestrian or cyclist is the subject", code("focus = vru")),
+        ("voice_active", "Active voice", code("voice = active")),
     ],
     head,
     body,
@@ -285,8 +319,8 @@ fig_follow = pair_figure(
     f"(n&nbsp;=&nbsp;{foll['voice_active']['n']}): later articles about the same crash, such as a victim being identified or a vigil. "
     "Quoted text excluded.",
     [
-        ("voice_active", code("voice = active")),
-        ("driver_ref_vehicle", code("driver_reference = vehicle")),
+        ("voice_active", "Active voice", code("voice = active")),
+        ("driver_ref_vehicle", "Vehicle named, not the driver", code("driver_reference = vehicle")),
     ],
     init,
     foll,
@@ -306,12 +340,17 @@ fig_outlets = group_figure(
     [
         (
             heading,
-            [(name, ow[(key, m)], f"{name}, {lab}") for key, name in OUTLETS],
+            theading,
+            [(name, ow[(key, m)], f"{name}, {heading}") for key, name in OUTLETS],
         )
-        for m, heading, lab in [
-            ("driver_ref_vehicle", code("driver_reference = vehicle"), "driver as vehicle"),
-            ("voice_nominal", code("voice = nominal"), "nominal voice"),
-            ("voice_active", code("voice = active"), "active voice"),
+        for m, heading, theading in [
+            (
+                "driver_ref_vehicle",
+                "Vehicle named, not the driver",
+                code("driver_reference = vehicle"),
+            ),
+            ("voice_nominal", "The crash as a noun", code("voice = nominal")),
+            ("voice_active", "Active voice", code("voice = active")),
         ]
     ],
     link("analysis/tables/outlet_without_wire.csv"),
@@ -351,25 +390,28 @@ CITIES = [
 ]
 fig_cities = group_figure(
     "fig-cities",
-    "Share of crash sentences that do not name a driver (driver is the "
-    + code("vehicle")
-    + " or "
-    + code("absent")
-    + "). Body sentences of first reports, quoted text excluded, police-matched text included.",
-    [("Driver not named", [(name, cities[(key, "driver_hidden")], name) for key, name in CITIES])],
+    "Share of crash sentences that do not name a driver: they name a vehicle or neither. "
+    "Body sentences of first reports, quoted text excluded, police-matched text included.",
+    [
+        (
+            "Driver not named",
+            code("driver_reference = vehicle or absent"),
+            [(name, cities[(key, "driver_hidden")], name) for key, name in CITIES],
+        )
+    ],
     link("analysis/tables/compare_cities.csv"),
 )
 
 SOURCES = [
-    ("quoted", code("quoted")),
-    ("attributed", code("attributed")),
-    ("newsroom", code("newsroom")),
+    ("quoted", "Quoted", code("quoted")),
+    ("attributed", "Attributed to a source", code("attributed")),
+    ("newsroom", "Other newsroom text", code("newsroom")),
 ]
 
 
 def stance_figure(fid, caption, t, prefix, source):
-    sup = {k: t[(k, f"{prefix}_support")] for k, _ in SOURCES}
-    opp = {k: t[(k, f"{prefix}_oppose")] for k, _ in SOURCES}
+    sup = {k: t[(k, f"{prefix}_support")] for k, _, _ in SOURCES}
+    opp = {k: t[(k, f"{prefix}_oppose")] for k, _, _ in SOURCES}
     return pair_figure(
         fid,
         caption,
@@ -430,7 +472,7 @@ def mrow(label, name):
 
 eval_rows = "".join(
     "<tr>" + "".join(f"<td>{c}</td>" for c in mrow(lbl, lbl)) + "</tr>"
-    for lbl in ("voice", "driver_reference", "focus", "text_source")
+    for lbl in ("voice", "driver_reference", "focus", "text_source")  # a table: codebook names
 )
 
 # ---------- page ----------
@@ -451,8 +493,11 @@ PAGE = f"""<!doctype html>
 <header class="masthead">
   <p class="kicker">Media framing study · Toronto, 2023–2026</p>
   <h1>How Toronto news describes crashes involving pedestrians and cyclists</h1>
-  <p class="lede">In newsroom-written crash sentences from CityNews, CTV and Global, the person struck is usually the grammatical subject and the vehicle is usually the agent. Half of these sentences ({pct(news["voice_passive_with_agent"]["rate"])}, 95% CI {ci(news["voice_passive_with_agent"])}) are passives like “a cyclist was struck by a car.” When the sentence names whoever struck the person, it names the vehicle rather than the driver {vehicle_share * 100:.0f}% of the time. Sentences that restate Toronto Police releases use the active voice more often than the newsroom's own sentences. In an LLM-annotated sample of bike lane and transit coverage, the positions reported almost always belong to sources, not to the outlets.</p>
-  <p class="meta">The corpus holds 997 in-scope crash articles from January 2023 to October 2026. Rates use each outlet's first report on a crash, with wire copy counted once: {n_news:,} newsroom crash sentences from {news["voice_active"]["articles"]:,} articles. Crash labels come from grammar rules, shown with their evidence; bike lane and transit stance labels came from an LLM annotator. Test labels came from an LLM annotator, not a human (<a href="#checks">what that limits</a>).</p>
+  <p class="lede"><strong>{main_rate} of crash sentences in Toronto news articles don't show a driver doing the hitting</strong> (95% CI {main_ci}; {int(main["n_units"]):,} sentences outside quotation marks, in the body of first reports from CityNews, CTV and Global). Most say a vehicle did it, or that someone “was struck.”</p>
+  <p class="cta"><a href="{STORE}">Get the Chrome extension</a> It shows the same count on any article you read.</p>
+  <p class="meta">In newsroom-written crash sentences, half ({pct(news["voice_passive_with_agent"]["rate"])}, 95% CI {ci(news["voice_passive_with_agent"])}) are passives like “a cyclist was struck by a car.” When the sentence names whoever struck the person, it names the vehicle rather than the driver {vehicle_share * 100:.0f}% of the time. Sentences that restate Toronto Police releases use the active voice more often. In bike lane and transit coverage, the positions reported almost always belong to sources, not to the outlets.</p>
+  <p class="meta">The corpus holds 997 in-scope crash articles from January 2023 to October 2026. Unless noted, rates use each outlet's first report on a crash, with wire copy counted once: {n_news:,} newsroom crash sentences from {news["voice_active"]["articles"]:,} articles. Crash labels come from grammar rules. Test labels came from an LLM annotator, not a human (<a href="#checks">what that limits</a>).</p>
+  <p class="meta"><strong>Corrected 15 and 16 December 2026.</strong> The main figure was first published as 87.1%, then corrected to 93.9%, and is now {main_rate}. The {link("docs/corrections.md", "corrections")} give the reasons and every changed figure. Version 0.4.0 and later of the extension use the corrected rules.</p>
   <nav class="toc" aria-label="Contents">
     <a href="#forms">Five ways to write a crash</a>
     <a href="#source">Where the wording comes from</a>
@@ -464,12 +509,11 @@ PAGE = f"""<!doctype html>
 </header>
 
 <main>
-<p class="meta"><strong>Corrected 15 December 2026.</strong> Two rule errors were fixed and the corpus was relabeled; two comparisons changed. See the {link("docs/correction-2026-12-15.md", "correction")}. <strong>Corrected again 16 December 2026.</strong> See the {link("docs/correction-2026-12-16.md", "second correction")}. The extension now on the Chrome Web Store still uses the old rules and the old Toronto rate until its next update.</p>
 <section id="forms">
   <h2>Five ways to write the same crash</h2>
-  <p>The codebook sorts every crash sentence by the grammar of its impact clause. The forms differ in who acts. In the active voice a vehicle or driver is the subject that does the striking. In a passive the person struck is the subject, and the vehicle moves into a “by” phrase or drops out. Intransitive and nominal sentences describe a collision without anyone striking anyone.</p>
+  <p>Crash sentences differ in who acts. In the active voice a vehicle or driver does the striking. In a passive the person struck is the subject, and the vehicle moves into a “by” phrase or drops out. Other sentences describe a collision without anyone striking anyone.</p>
   {fig_voice}
-  <p>Together, the three forms with no agent ({code("agentless_passive")}, {code("intransitive")}, {code("nominal")}) make up {no_agent * 100:.0f}% of newsroom crash sentences. Ralph et al. (2019) found “one-third” in US local news. The word “accident” appears in {pct(news["accident_term"]["rate"])} ({ci(news["accident_term"])}) of crash sentences, far below the 47% Ralph et al. reported. That gap was checked against the raw text: most remaining uses are charge names such as “leaving the scene of an accident.”</p>
+  <p>Together, the last three forms, which name nothing as hitting, make up {no_agent * 100:.0f}% of newsroom crash sentences. Ralph et al. (2019) found “one-third” in US local news. The word “accident” appears in {pct(news["accident_term"]["rate"])} ({ci(news["accident_term"])}) of crash sentences, far below the 47% Ralph et al. reported. That gap was checked against the raw text: most remaining uses are charge names such as “leaving the scene of an accident.”</p>
   {fig_driver}
   <p>When a driver or vehicle is mentioned in the impact clause, it is the vehicle {vehicle_share * 100:.0f}% of the time. Ralph et al. found 81%. Across whole articles the driver is usually present somewhere: {pct(orda["rate"])} ({ci(orda)}) of ordinary crash reports mention a driver, and {pct(exc["rate"])} ({ci(exc)}) of reports where the driver fled, was impaired or was charged. Those intervals overlap, so this corpus does not show the “rogue driver” gap described by Fevyer and Aldred (2022).</p>
 </section>
@@ -488,7 +532,10 @@ PAGE = f"""<!doctype html>
   <h3>Follow-up articles are more often active</h3>
   {fig_follow}
   <h3>Outlets overlap on most measures; CityNews and CTV differ on a few</h3>
-  <p>Of 72 outlet comparisons (12 measures, three pairs of outlets, body text and headlines), 6 have intervals that do not overlap, all CityNews against CTV. Four had separate intervals in all three versions of the tables (the original, the first correction and the second): nominal sentences in body text and, in headlines, the vehicle named, the driver named as a person and the driver left unnamed. One changed between versions: the vehicle named in body text. In body text, CityNews wrote fewer nominal sentences, {rc(ow[("citynews", "voice_nominal")])} against {rc(ow[("ctv", "voice_nominal")])}. In headlines, CityNews named the vehicle more often, {rc(oh[("citynews", "driver_ref_vehicle")])} against {rc(oh[("ctv", "driver_ref_vehicle")])}, and the driver as a person less often, {rc(oh[("citynews", "driver_ref_person")])} against {rc(oh[("ctv", "driver_ref_person")])}. The vehicle named in body text separates again ({rc(ow[("citynews", "driver_ref_vehicle")])} against {rc(ow[("ctv", "driver_ref_vehicle")])}). The first correction said those intervals overlapped. That comparison has changed with each correction, so this report does not treat it as a finding. The sixth is “accident” in body text: CityNews used it in none of 419 sentences and CTV in 4 of 477. The intervals do not overlap only because a bootstrap interval around zero uses is 0–0; a Wilson interval for 0 of 419 (0–0.9%) overlaps CTV’s, so it is not read as a difference. With 72 comparisons, a few gaps can arise by chance. Global has only 31 articles in the common window, so its intervals are wide. The Toronto Sun, blogTO, Toronto Today and CBC were planned but could not be collected within their terms or robots.txt, so these outlets cover a narrow range of editorial positions.</p>
+  <p>Of 72 outlet comparisons (12 measures, three pairs of outlets, body text and headlines), 6 have intervals that do not overlap, all CityNews against CTV. With 72 comparisons, a few gaps can arise by chance.</p>
+  <p>Four held in every version of the tables. In body text, CityNews wrote fewer sentences with the crash as a noun, {rc(ow[("citynews", "voice_nominal")])} against {rc(ow[("ctv", "voice_nominal")])}. In headlines, CityNews named the vehicle more often, {rc(oh[("citynews", "driver_ref_vehicle")])} against {rc(oh[("ctv", "driver_ref_vehicle")])}, named the driver as a person less often, {rc(oh[("citynews", "driver_ref_person")])} against {rc(oh[("ctv", "driver_ref_person")])}, and so left the driver unnamed more often.</p>
+  <p>One comparison, the vehicle named in body text ({rc(ow[("citynews", "driver_ref_vehicle")])} against {rc(ow[("ctv", "driver_ref_vehicle")])}), has changed with each correction, so it is not treated as a finding. The sixth is “accident” in body text: CityNews 0 of 419 sentences, CTV 4 of 477. It is not read as a difference, because a bootstrap interval around zero is 0–0 and a Wilson interval (0–0.9%) overlaps CTV’s.</p>
+  <p>Global has only 31 articles in the common window, so its intervals are wide. The Toronto Sun, blogTO, Toronto Today and CBC could not be collected within their terms or robots.txt, so these outlets cover a narrow range of editorial positions.</p>
   {fig_outlets}
   <h3>Vancouver coverage leaves the driver unnamed less often</h3>
   {fig_cities}
@@ -499,10 +546,10 @@ PAGE = f"""<!doctype html>
   <h2>Bike lanes and transit: positions belong to sources</h2>
   <p>In coverage of bike lanes and transit, the outlets almost never state a position in their own voice. Across the annotated sample of about 1,600 sentences, 511 state a position and 7 of those give it as the outlet's own: 5 of CityNews's 450 body sentences that name bike infrastructure (CTV 0 of 212, Global 0 of 293), and one transit sentence each at CityNews and Global.</p>
   <p class="caveat-inline">These stance labels came from an LLM annotator reading the codebook, not from a trained model, and no human checked them. A second run of the same model on 100 sentences agreed with kappa 0.94 for bike infrastructure and 1.0 for transit, which is self-consistency, not accuracy. No stance model passed validation.</p>
-  <p>Positions from sources are common, especially on bike lanes. For this study the newsroom text is split by who is speaking: {code("quoted")} sentences sit inside quotation marks, {code("attributed")} sentences report what a named source said without quoting it, and {code("newsroom")} is the rest. Police matching is not used here. {code("newsroom")} sentences with a position still mostly report what a person or group said, because the attribution detector misses about a quarter of reported speech.</p>
+  <p>Positions from sources are common, especially on bike lanes. Here the text is split by who is speaking: quoted sentences sit inside quotation marks, attributed sentences report what a named source said without quoting it, and the rest is other newsroom text. Other newsroom sentences with a position still mostly report what a person or group said, because the attribution detector misses about a quarter of reported speech.</p>
   {fig_infra}
   {fig_transit}
-  <p>CityNews bike-lane sentences carry a source's position more often than at least one other outlet in each text source; for quoted sentences, 80% (71–88) against 54% (38–68) at CTV. This is a difference in which positions get reported, not in the outlets' own views. In {code("newsroom")} bike-lane sentences the most common policy frame is law, at 39% (33–45). Across the periods of Ontario's Bill 212, legal framing was 19% before the plan, 33% at its announcement, 55% while the law was in force, 64% under the court injunction, 47% after the law was struck down and 31% after the appeal was allowed. Some periods hold fewer than 30 sentences; the {link("docs/writeup.md", "write-up")} gives the intervals.</p>
+  <p>CityNews bike-lane sentences carry a source's position more often than at least one other outlet in each kind of text; for quoted sentences, 80% (71–88) against 54% (38–68) at CTV. This is a difference in which positions get reported, not in the outlets' own views. In other newsroom bike-lane sentences the most common policy frame is law, at 39% (33–45). Legal framing moved with Ontario's Bill 212: 19% before the plan, 55% while the law was in force and 64% under the court injunction. Some periods hold fewer than 30 sentences; the {link("docs/writeup.md", "write-up")} gives every period and the intervals.</p>
 </section>
 
 <section id="checks">
@@ -514,18 +561,18 @@ PAGE = f"""<!doctype html>
     <thead><tr><th>Label</th><th>n</th><th>Accuracy</th><th>F1</th><th>95% CI</th></tr></thead>
     <tbody>{eval_rows}</tbody>
   </table>
-  <p class="note">Random test rows only; F1 is macro-averaged over each label's values. Voice detection was also checked on human-labeled public data (UD English EWT passives: F1 0.85). Two labels, {code("thematic_cue")} and {code("vru_conduct_detail")}, did not reach a usable accuracy across the corpus, so the article rates built from them are not reported as findings.</p>
+  <p class="note">Random test rows only; F1 is macro-averaged over each label's values. Voice detection was also checked on human-labeled public data (UD English EWT passives: F1 0.85). Two labels, thematic framing and details of the pedestrian's or cyclist's conduct, did not reach a usable accuracy across the corpus, so the article rates built from them are not reported as findings. Those two rates also cannot currently be reproduced, because the model behind them was not saved ({link("docs/corrections.md", "corrections")}).</p>
   <h3>Coverage against police-reported crashes</h3>
   <p>The corpus covers a minority of serious crashes. Of the police-reported pedestrian and cyclist crashes that killed or seriously injured someone (City of Toronto KSI open data), {kpct(k_all)} got a first report in the corpus: {kpct(k_fatal)} of fatal crashes and {kpct(k_ser)} of serious-injury crashes. These are lower bounds, since a report has to name both streets of the crash location to link.</p>
-  <p>Every judgment call is logged in {link("DECISIONS.md")}, and label definitions are in {link("codebook.md")}. Scope rules were tightened after annotators found US wire stories and car-only crashes in the sample, which cut the corpus from 1,671 to 942 articles before later collection.</p>
+  <p>Every judgment call is logged in {link("docs/decisions.md")}, and label definitions are in {link("codebook.md")}. Scope rules were tightened after annotators found US wire stories and car-only crashes in the sample, which cut the corpus from 1,671 to 942 articles before later collection.</p>
 </section>
 
 <section id="extension">
   <h2>Label crash sentences while you read</h2>
-  <p>The browser extension counts how many of an article's crash sentences show a driver doing the hitting, and marks the words behind each count. It lists every crash sentence with a plain explanation. It uses the same rules as the study. It gives no article score or grade. For sentences outside quotation marks it shows suggestions based on the Road Collision Reporting Guidelines, marked as suggestions, not measured results.</p>
+  <p>The browser extension counts how many of an article's crash sentences show a driver doing the hitting, and marks the words behind each count. It uses the same rules as the study and gives no article score or grade. For sentences outside quotation marks it shows suggestions based on the Road Collision Reporting Guidelines, marked as suggestions, not measured results.</p>
   <div class="ext">
     <ol class="steps">
-      <li><span>Install the extension in Chrome or another Chromium browser.</span> Get it from the <a href="https://chromewebstore.google.com/detail/crash-framing-labels/hcgjpegpfefnjjjeoipkmjomfcfholnj">Chrome Web Store</a>. To run a build yourself, download <code>media-bias-extension-vX.Y.Z.zip</code> from the <a href="{REPO}/releases/latest">latest release</a>, unzip it, open <code>chrome://extensions</code>, turn on Developer mode, choose <em>Load unpacked</em>, and pick the unzipped folder.</li>
+      <li><span>Install the extension in Chrome or another Chromium browser.</span> Get it from the <a href="{STORE}">Chrome Web Store</a>, or load the zip from the <a href="{REPO}/releases/latest">latest release</a> as an unpacked extension.</li>
       <li><span>Open a news article and click the extension's toolbar button</span>. Labeling takes several seconds; keep the window open while it works. Click marked words in the article, or open a sentence in the list, to see what was found.</li>
       <li><span>Nothing leaves your browser.</span> The rules and spaCy run inside the extension (Python compiled to WebAssembly), so page text is never sent anywhere. See the <a href="{REPO}/blob/main/PRIVACY.md">privacy policy</a>. The extension uses spaCy's small English model, which fits in a browser; on the test set it matches the study's parser on every label except focus (0.73 accuracy against 0.85). English pages only.</li>
     </ol>

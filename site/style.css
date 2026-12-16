@@ -67,6 +67,14 @@ code { font-size: 0.85em; }
 h1 { font-size: 40px; line-height: 1.15; font-weight: 600; margin: 0 0 20px; letter-spacing: -0.01em; }
 .lede { font-size: 21px; line-height: 1.55; margin: 0 0 16px; }
 .meta { color: var(--ink-2); font-size: 16px; margin: 0 0 24px; }
+.cta { color: var(--ink-2); font-size: 16px; margin: 0 0 24px; }
+.cta a {
+  display: inline-block; margin: 0 12px 6px 0; padding: 10px 18px; border-radius: 4px;
+  background: var(--ink); color: var(--surface); text-decoration: none;
+  font: 500 15px "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+.cta a:hover { background: var(--ink-2); }
+.cta a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 .toc { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; }
 .toc a { color: var(--ink-2); }
 
