@@ -15,12 +15,12 @@ The project started with the debate over Toronto's bike lanes. In October 2024, 
 
 Studies in the US, UK and elsewhere found that crash reports often hide the driver: "a cyclist was hit by a car" rather than "a driver hit a cyclist" ([Ralph et al. 2019](https://doi.org/10.1177/0361198119825637)). This project checks how often Toronto outlets do this, and how much of that wording comes from Toronto Police news releases rather than the newsroom.
 
-In 1,684 newsroom crash sentences from CityNews, CTV and Global (2023–2026):
+In 1,726 newsroom crash sentences from CityNews, CTV and Global (2023–2026):
 
 - 52% are passives with an agent ("a pedestrian was struck by a vehicle").
 - When a driver or vehicle appears in the impact clause, it is the vehicle 83% of the time.
-- "Accident" appears in 0.7% of crash sentences. Ralph et al. found it in 47%.
-- Sentences that restate a police release use the active voice about three times as often as newsroom sentences (30% vs 11%).
+- "Accident" appears in 0.6% of crash sentences. Ralph et al. found it in 47%.
+- Sentences that restate a police release use the active voice about three times as often as newsroom sentences (31% vs 11%).
 
 ## What you can do
 

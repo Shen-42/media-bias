@@ -76,14 +76,15 @@ def find_impact(sent: Span) -> Impact:
     if verbs:
         v, prt = verbs[0]
         toks = clause_tokens(v)
+        # "struck and killed a pedestrian", "struck and killed by a bus": the struck party's
+        # and the agent's words join the impact clause (D-109, D-116)
+        extra = [o for j in _joined(v) for o in _own_objects(j)]
         if _by_agent(v) is None:
-            # "struck and killed by a bus": the agent's words join the impact clause (D-109)
-            a = _conj_agent(v)
-            if a is not None:
-                seen = {t.i for t in toks}
-                toks = sorted(
-                    [*toks, *[t for t in a.subtree if t.i not in seen]], key=lambda t: t.i
-                )
+            extra += [a for a in [_conj_agent(v)] if a is not None]
+        if extra:
+            seen = {t.i for t in toks}
+            more = {t.i: t for x in extra for t in x.subtree if t.i not in seen}
+            toks = sorted([*toks, *more.values()], key=lambda t: t.i)
         return Impact(v, prt, toks)
     return Impact(None, None, list(sent))
 
@@ -201,7 +202,9 @@ def _separate_collision(imp: Impact, sent: Span) -> bool:
     """A vehicle hits an object or parked car and no VRU or person is named (D-69)."""
     if imp.verb is None or any(category(t) in ("vru", "person", "pronoun") for t in sent):
         return False
-    objs = _objects(imp.verb)
+    # the impact verb's own objects only: a struck party read from a joined verb gives the
+    # hitter and the voice, and never removes a crash sentence (D-118)
+    objs = _own_objects(imp.verb)
     return bool(objs) and all(
         category(o) is None or any(_lower(c) == "parked" for c in o.children) for o in objs
     )
@@ -252,7 +255,27 @@ def _subject(imp: Impact, sent: Span) -> Token | None:
     return None
 
 
+def _joined(v: Token) -> list[Token]:
+    """Verbs joined to the impact verb that say what the collision did and have no subject
+    of their own: "struck and killed", "hit, dragged and injured". Both parsers hang the
+    struck party on the last of them (D-116)."""
+    out = []
+    for c in v.children:
+        if (
+            c.dep_ == "conj"
+            and not any(g.dep_ in ("nsubj", "nsubjpass") for g in c.children)
+            and (_lemma(c) in lx.HARM_LEMMAS or _lemma(c) in lx.IMPACT_LEMMAS or _particle(c))
+        ):
+            out += [c, *_joined(c)]
+    return out
+
+
 def _objects(v: Token) -> list[Token]:
+    """The struck party: objects of the impact verb and of the verbs joined to it."""
+    return _own_objects(v) + [o for j in _joined(v) for o in _own_objects(j)]
+
+
+def _own_objects(v: Token) -> list[Token]:
     objs = [c for c in v.children if c.dep_ in ("dobj", "obj", "dative")]
     for c in v.children:
         phrasal = (_lemma(v), _lower(c)) in lx.IMPACT_PHRASAL
@@ -274,14 +297,15 @@ def _by_agent(v: Token) -> Token | None:
 
 def _conj_agent(v: Token) -> Token | None:
     """By-agent of a bare passive conjunct with no subject of its own: in "struck and killed
-    by a bus" the parser hangs "by a bus" on "killed" (D-109)."""
+    by a bus" the parser hangs "by a bus" on "killed" (D-109), and in "struck, dragged and
+    killed by a bus" on the last of the three (D-116)."""
     for c in v.children:
         if (
             c.dep_ == "conj"
             and c.tag_ == "VBN"
             and not any(g.dep_ in ("nsubj", "nsubjpass") for g in c.children)
         ):
-            a = _by_agent(c)
+            a = _by_agent(c) or _conj_agent(c)
             if a is not None:
                 return a
     return None
@@ -603,6 +627,68 @@ def hitter(sent: Span) -> tuple[str, str]:
             f" ('{tok.text}')" if tok is not None else ""
         )
     return kind, f"'{' '.join(t.text for t in tok.subtree)}' is shown hitting"
+
+
+def _hitting_side(sent: Span) -> set[int]:
+    """Tokens of the phrase for the one hitting: the subject of an active impact verb or
+    the by-agent of a passive one, the noun phrase that holds it ("the driver of the
+    vehicle that struck him"), and what an active hitter struck with ("with his car").
+    The struck party's own words are never part of it."""
+    imp = find_impact(sent)
+    v = imp.verb
+    if v is None:
+        return set()
+    vo, _ = voice(sent)
+    if vo == "passive_with_agent":
+        h = _agent(v)
+    elif vo == "active":
+        h = _subject(imp, sent)
+    else:
+        return set()
+    if h is None:
+        return set()
+    if _lower(h) in RELATIVE and v.dep_ in ("relcl", "acl") and v.head is not v:
+        h = v.head
+    while h.dep_ == "pobj" and h.head.dep_ == "prep" and h.head.head.pos_ in ("NOUN", "PROPN"):
+        h = h.head.head
+    side = {t.i for t in h.subtree}
+    if vo == "active":
+        for j in [v, *_joined(v)]:
+            for c in j.children:
+                if c.dep_ == "prep" and _lower(c) == "with":
+                    side |= {t.i for t in c.subtree}
+    return side - {t.i for o in _objects(v) for t in o.subtree}
+
+
+def _struck(sent: Span) -> list[Token]:
+    imp = find_impact(sent)
+    v = imp.verb
+    if v is None:
+        return []
+    out = list(_objects(v))
+    subj = _subject(imp, sent)
+    if subj is not None and voice(sent)[0] in ("passive_with_agent", "agentless_passive"):
+        out.append(subj)
+    return out
+
+
+def occupant_cue(sent: Span) -> tuple[bool, str]:
+    """Whether the sentence has a cue that the person struck was in a vehicle (codebook 3.3,
+    D-39, D-117). Used by the article filter (`collect.crash.is_crash_article`), not shown
+    as a label."""
+    for t in _struck(sent):
+        if category(t) == "vehicle" and any(c.dep_ == "poss" for c in t.children):
+            return True, f"the party struck is a person's vehicle ('{t.text}')"
+    cues = list(lx.OCCUPANT_RE.finditer(sent.text))
+    if not cues:
+        return False, "no occupant cue"
+    side = _hitting_side(sent)
+    base = sent[0].idx
+    for m in cues:
+        toks = [t for t in sent if t.idx - base < m.end() and t.idx - base + len(t) > m.start()]
+        if not toks or not all(t.i in side for t in toks):
+            return True, f"'{m.group(0)}'"
+    return False, f"'{cues[0].group(0)}' is in the phrase for the one hitting"
 
 
 def label_crash_sentence(sent: Span) -> dict[str, tuple]:
