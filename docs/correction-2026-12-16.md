@@ -2,7 +2,7 @@
 
 Applied on 16 December 2026 (codebook v1.10; D-116 to D-119, D-125, D-130, D-132, D-134). It follows the first correction (`docs/correction-2026-12-15.md`) and replaces the figures given there where the two differ. The databases were backed up, rerun, and matched the dry run with no differences. Every annotator mentioned here is an LLM annotator, not a human.
 
-**In short.** The main figure is 92.3% (91.0–93.5), not 93.9%. Counting any person shown hitting as a driver, it is 90.4%, not 90.9%. The CityNews and CTV comparison on naming a vehicle separates again; it has changed with each correction, so the report does not treat it as a finding. The rates for thematic framing and for pedestrian or cyclist conduct cannot currently be reproduced (see "The conduct and thematic labels").
+**In short.** The main figure is 92.3% (91.0–93.5), not 93.9%. Counting any person shown hitting as a driver, it is 90.4%, not 90.9%. The CityNews and CTV comparison on naming a vehicle in body text separates again. It has changed with each correction, so this report does not treat it as a finding. The same comparison in headlines held in all three versions. The rates for thematic framing and for pedestrian or cyclist conduct cannot currently be reproduced (see "The conduct and thematic labels").
 
 **What was wrong.** Three errors, all found while checking the browser extension against the study's articles.
 
