@@ -10,7 +10,6 @@ import { type BrowserContext, type Page, type Worker, chromium, expect, test } f
 // hidden text, CSS capitals, real clicks) and the popup with the real labeler.
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "..", "dist-e2e");
-const shots = join(here, "screenshots");
 
 const HEADLINE = "Cyclist struck by pickup truck driver on Bloor Street";
 const FIRST = "A cyclist was struck by the driver of a pickup truck on Bloor Street on Monday night, Toronto police say.";
@@ -116,8 +115,6 @@ test("labels a crash story and reads a headline styled as capitals as it was typ
   expect((await marks(page)).length).toBeGreaterThan(0);
   expect(await badge(id)).not.toBe("");
   expect((await saved(id))?.url).toBe(page.url());
-  await popup.screenshot({ path: join(shots, "popup-report.png"), fullPage: true });
-  await page.screenshot({ path: join(shots, "page-marked.png") });
 });
 
 test("reads the real article when a related-story card comes first (bug 7)", async () => {
@@ -209,7 +206,6 @@ test("opens the card and does not follow the link when marked words are inside a
   await page.mouse.click(at.x, at.y);
   await expect.poll(() => cardText(id).then((c) => c.length)).toBeGreaterThan(0);
   expect(page.url()).toBe(url);
-  await page.screenshot({ path: join(shots, "page-card.png") });
   await page.keyboard.press("Escape");
   expect(await cardText(id)).toEqual([]);
 });
@@ -255,16 +251,15 @@ test("saves, sets and marks nothing when the tab moves on while the labeler work
   expect(await saved(id)).toBeNull();
   expect(await badge(id)).toBe("");
   expect(await marks(page)).toEqual([]);
-  await popup.screenshot({ path: join(shots, "popup-page-changed.png") });
 });
 
-const MESSAGES: [fixture: string, shot: string, message: string][] = [
-  ["baseball", "none", NONE],
-  ["car-only", "car-only", "This looks like a crash story, but we didn't find a sentence about someone walking or cycling being hit."],
-  ["french", "language", "This page is in French. This tool reads English only."],
-  ["short", "no-text", "We couldn't find article text on this page."],
+const MESSAGES: [fixture: string, message: string][] = [
+  ["baseball", NONE],
+  ["car-only", "This looks like a crash story, but we didn't find a sentence about someone walking or cycling being hit."],
+  ["french", "This page is in French. This tool reads English only."],
+  ["short", "We couldn't find article text on this page."],
 ];
-for (const [fixture, shot, message] of MESSAGES) {
+for (const [fixture, message] of MESSAGES) {
   test(`gives the message for ${fixture}, with no badge, marks or saved result`, async () => {
     const { page, popup, id } = await label(fixture);
     await expect(popup.locator(".status")).toHaveText(message);
@@ -272,7 +267,6 @@ for (const [fixture, shot, message] of MESSAGES) {
     expect(await saved(id)).toBeNull();
     expect(await badge(id)).toBe("");
     expect(await marks(page)).toEqual([]);
-    await popup.screenshot({ path: join(shots, `popup-${shot}.png`) });
   });
 }
 
@@ -283,7 +277,6 @@ test("gives the message for a page Chrome does not let extensions read", async (
   const id = await sw.evaluate(async () => Math.max(...(await chrome.tabs.query({})).map((t) => t.id!)));
   const popup = await openPopup(id);
   await expect(popup.locator(".status")).toHaveText("Chrome doesn't let extensions read this page.");
-  await popup.screenshot({ path: join(shots, "popup-restricted.png") });
 });
 
 test("gives the message when the labeler cannot start", async () => {
@@ -296,7 +289,6 @@ test("gives the message when the labeler cannot start", async () => {
     /^Crash Framing Labels \d+\.\d+\.\d+, Chrome \d+/,
     "This includes no page address and no page text.",
   ]);
-  await popup.screenshot({ path: join(shots, "popup-could-not-start.png") });
 });
 
 test("says so when Show cannot find the sentence on the page (bug 9)", async () => {
@@ -306,7 +298,6 @@ test("says so when Show cannot find the sentence on the page (bug 9)", async () 
   await expect(popup.getByText("We couldn't find this sentence on the page.")).toHaveCount(0);
   await popup.locator(".sentences > ol > li").nth(1).getByRole("button", { name: "Show in article" }).click();
   await expect(popup.getByText("We couldn't find this sentence on the page.")).toBeVisible();
-  await popup.screenshot({ path: join(shots, "popup-sentence-not-found.png"), fullPage: true });
 });
 
 test("the manifest check fails on the test build, so it cannot be zipped", () => {
