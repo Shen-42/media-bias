@@ -20,6 +20,8 @@ PAST = {"run": "ran", "mown": "mowed", "stricken": "struck", "ridden": "rode"}
 OBJECT_PRONOUN = {"he": "him", "she": "her", "they": "them", "i": "me", "we": "us"}
 CHARGE_RE = re.compile(r"scene of (?:an|the) accident", re.I)
 ACCIDENT_RE = re.compile(r"\b(an? )?(accident)(s?)\b", re.I)
+# What a by-phrase holds, by `hitter`: the words the row uses.
+BY_PHRASE = {"driver": "the driver", "vehicle": "the vehicle", "person": "the person shown hitting"}
 
 
 def replace_accident(text: str) -> str:
@@ -204,34 +206,42 @@ def suggest(sent: Span, vru_conduct: bool = False) -> list[dict]:
     """Suggestions for one crash sentence: [{point, note, rewrite}]."""
     out = []
     voice = rules.voice(sent)[0]
-    dref = rules.driver_reference(sent)[0]
+    # Advice never contradicts the row the sentence is shown in: it speaks of a driver or a
+    # vehicle only where `hitter` (codebook 3.2) says that is what the sentence shows hitting.
+    hit = rules.hitter(sent)[0]
     # a charge name ("leaving the scene of an accident") is quoted law, not word choice
     has_accident = rules.accident_term(sent)[0] and not CHARGE_RE.search(sent.text)
     rewrite = None
-    if voice in ("agentless_passive", "passive_with_agent"):
+    actor = "Say who did what: name the driver as the actor"
+    if voice == "agentless_passive" and hit == "none":
         rewrite = passive_rewrite(sent)
         out.append(
             {
-                "point": "Say who did what: name the driver as the actor",
-                "note": "Passive voice puts the person struck first and "
-                + (
-                    "leaves out who was driving."
-                    if voice == "agentless_passive"
-                    else "moves the driver or vehicle into a by-phrase."
-                ),
+                "point": actor,
+                "note": "Passive voice puts the person struck first and leaves out who was driving.",
                 "rewrite": rewrite,
             }
         )
-    elif voice in ("intransitive", "nominal"):
+    elif voice == "passive_with_agent" and hit in BY_PHRASE:
+        rewrite = passive_rewrite(sent)
         out.append(
             {
-                "point": "Say who did what: name the driver as the actor",
-                "note": f"The sentence ({voice}) reports a collision without saying a driver "
-                "struck someone. If police describe it that way, say so: 'A driver struck …'.",
+                "point": actor,
+                "note": f"Passive voice puts the person struck first and moves {BY_PHRASE[hit]} "
+                "into a by-phrase.",
+                "rewrite": rewrite,
+            }
+        )
+    elif voice in ("intransitive", "nominal") and hit == "none":
+        out.append(
+            {
+                "point": actor,
+                "note": "The sentence reports a collision without saying a driver struck "
+                "someone. If police describe it that way, say so: 'A driver struck …'.",
                 "rewrite": None,
             }
         )
-    if dref == "vehicle" and voice == "active":
+    elif voice == "active" and hit == "vehicle":
         rewrite = vehicle_subject_rewrite(sent)
         out.append(
             {
@@ -245,7 +255,9 @@ def suggest(sent: Span, vru_conduct: bool = False) -> list[dict]:
         out.append(
             {
                 "point": "Prefer 'crash' or 'collision' to 'accident'",
-                "note": "'Accident' implies no one was at fault before that is known.",
+                "note": "'Accident' implies no one was at fault before that is known."
+                # the advice above asked for a driver and this rewrite does not name one
+                + (" This rewrite changes only that word." if out and not rewrite else ""),
                 "rewrite": replace_accident(base),
             }
         )

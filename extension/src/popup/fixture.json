@@ -48,7 +48,7 @@
    "suggestions": [
     {
      "point": "Say who did what: name the driver as the actor",
-     "note": "Passive voice puts the person struck first and moves the driver or vehicle into a by-phrase.",
+     "note": "Passive voice puts the person struck first and moves the vehicle into a by-phrase.",
      "rewrite": null
     }
    ],
@@ -221,7 +221,7 @@
    "suggestions": [
     {
      "point": "Say who did what: name the driver as the actor",
-     "note": "Passive voice puts the person struck first and moves the driver or vehicle into a by-phrase.",
+     "note": "Passive voice puts the person struck first and moves the vehicle into a by-phrase.",
      "rewrite": "The driver of a white pickup truck on Bloor struck a cyclist."
     }
    ],
@@ -386,13 +386,7 @@
     "accident_term": false,
     "unclear": false
    },
-   "suggestions": [
-    {
-     "point": "Refer to the driver, not only the vehicle",
-     "note": "The vehicle is the actor; vehicles are driven by people.",
-     "rewrite": null
-    }
-   ],
+   "suggestions": [],
    "spans": [
     {
      "pattern": "hitter",
@@ -454,12 +448,12 @@
    "suggestions": [
     {
      "point": "Say who did what: name the driver as the actor",
-     "note": "The sentence (nominal) reports a collision without saying a driver struck someone. If police describe it that way, say so: 'A driver struck …'.",
+     "note": "The sentence reports a collision without saying a driver struck someone. If police describe it that way, say so: 'A driver struck …'.",
      "rewrite": null
     },
     {
      "point": "Prefer 'crash' or 'collision' to 'accident'",
-     "note": "'Accident' implies no one was at fault before that is known.",
+     "note": "'Accident' implies no one was at fault before that is known. This rewrite changes only that word.",
      "rewrite": "A cyclist was killed in a crash with a truck on Bloor."
     }
    ],

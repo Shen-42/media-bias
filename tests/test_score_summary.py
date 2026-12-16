@@ -217,6 +217,16 @@ def test_fixture_has_every_row_a_driver_an_unclear_and_a_quote(nlp):
     assert any(s["patterns"]["accident_term"] for s in body)
 
 
+def test_fixture_advice_agrees_with_each_row(nlp):
+    # the row names what is shown hitting; the advice may not name something else
+    for s in fixture_article(nlp)["sentences"]:
+        text = " ".join(g["note"] for g in s["suggestions"])
+        if s["patterns"]["vru_as_actor"] or s["patterns"]["unclear"] or s["patterns"]["other_agent"]:
+            assert "vehicle" not in text and "driver" not in text.replace("no one was", ""), s["text"]
+        if "The vehicle is the actor" in text:
+            assert s["patterns"]["driver_as_vehicle"], s["text"]
+
+
 def test_extension_fixture_matches_python(nlp):
     # The popup tests render this file; regenerate with UPDATE_FIXTURE=1 pytest -k fixture
     fresh = fixture_article(nlp)
