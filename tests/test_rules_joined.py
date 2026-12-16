@@ -80,7 +80,21 @@ def test_a_joined_verb_with_its_own_subject_adds_no_struck_party(nlp):
     assert rules.hitter(sent)[0] == "none"
 
 
-def test_an_animal_on_a_joined_verb_is_a_separate_collision(nlp):
-    # D-69: a vehicle hits something that is not a road user, and no person is named
-    assert not rules.is_crash_sentence(s(nlp, "A truck struck and killed a deer on Highway 7."))[0]
-    assert rules.is_crash_sentence(s(nlp, "A truck struck and killed a man on Highway 7."))[0]
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A truck struck and killed a deer on Highway 7.",
+        "A car struck and knocked down a pole on Main Street.",
+        "A car struck and killed Maria Lopez on Main Street.",
+        "A truck struck and killed a man on Highway 7.",
+    ],
+)
+def test_a_joined_verb_never_removes_a_crash_sentence(nlp, text):
+    # The struck party on a joined verb is read for the hitter and the voice only. The
+    # separate-collision rule (D-69) sees the impact verb's own objects, as it did before
+    # D-116, so the first two stay crash sentences: a known limit (D-118).
+    assert rules.is_crash_sentence(s(nlp, text))[0]
+
+
+def test_one_verb_and_an_object_is_still_a_separate_collision(nlp):
+    assert not rules.is_crash_sentence(s(nlp, "A truck struck a pole on Highway 7."))[0]

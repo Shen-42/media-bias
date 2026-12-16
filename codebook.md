@@ -64,7 +64,7 @@ Values: `active`, `passive_with_agent`, `agentless_passive`, `intransitive`, `no
 - Two impact clauses → label the first in sentence order.
 - "A cyclist died after being struck" → `agentless_passive` (the impact clause is "being struck").
 - A bare passive verb coordinated with the impact verb shares its by-phrase: "A woman was struck and killed by a TTC bus" → `passive_with_agent`, and the bus is in the impact clause (D-109).
-- A verb joined to the impact verb, with no subject of its own, that says what the collision did (kill, injure, hurt, wound, drag, pin, knock, throw, crush, trap, or another impact verb) carries the struck party for it: "A driver struck and killed a pedestrian" → `active`, and "a pedestrian" is in the impact clause. The same holds across three verbs ("struck, dragged and killed by a truck" → `passive_with_agent`). A joined verb of another kind adds nothing: "strike down parts of the law and replace them" (D-116).
+- A verb joined to the impact verb, with no subject of its own, that says what the collision did (kill, injure, hurt, wound, drag, pin, knock, throw, crush, trap, or another impact verb) carries the struck party for it: "A driver struck and killed a pedestrian" → `active`, and "a pedestrian" is in the impact clause. The same holds across three verbs ("struck, dragged and killed by a truck" → `passive_with_agent`). A joined verb of another kind adds nothing: "strike down parts of the law and replace them" (D-116). The struck party read this way gives the hitter and the voice only. It does not decide whether the sentence is a crash sentence: "A car struck and knocked down a pole" stays a crash sentence, a known limit (D-118).
 
 | Value | Positive | Negative |
 |---|---|---|

@@ -182,7 +182,9 @@ def _separate_collision(imp: Impact, sent: Span) -> bool:
     """A vehicle hits an object or parked car and no VRU or person is named (D-69)."""
     if imp.verb is None or any(category(t) in ("vru", "person", "pronoun") for t in sent):
         return False
-    objs = _objects(imp.verb)
+    # the impact verb's own objects only: a struck party read from a joined verb gives the
+    # hitter and the voice, and never removes a crash sentence (D-118)
+    objs = _own_objects(imp.verb)
     return bool(objs) and all(
         category(o) is None or any(_lower(c) == "parked" for c in o.children) for o in objs
     )
