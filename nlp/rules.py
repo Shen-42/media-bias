@@ -387,10 +387,15 @@ def driver_reference(sent: Span) -> tuple[str, str]:
 
 
 def _vru_like(t: Token) -> bool:
+    words = " ".join(x.text for x in t.subtree)
+    # codebook 0: motorcyclists are not VRUs ("the motorcycle rider", "a teen riding a dirt
+    # bike"), v1.10
+    if lx.MOTOR_RIDE_RE.search(words):
+        return False
     if category(t) == "vru":
         return True
     if category(t) in ("person", "pronoun"):
-        return bool(lx.VRU_CONTEXT.search(" ".join(x.text for x in t.subtree)))
+        return bool(lx.VRU_CONTEXT.search(words))
     return False
 
 
