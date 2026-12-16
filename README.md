@@ -16,7 +16,7 @@
 
 ## Why this exists
 
-The project started with the debate over Toronto's bike lanes. Ontario's Bill 212 (November 2024) ordered the removal of the bike lanes on Bloor Street, Yonge Street and University Avenue. After a court challenge, removal began in September 2026. Safety was a central argument in that debate, and much of what readers learn about road safety comes from crash reports. This project measures how those reports are worded. It does not take a side on the policy. Bike lane and transit coverage is measured separately in the [write-up](docs/writeup.md#bike-lane-and-transit-coverage).
+The project started with the debate over Toronto's bike lanes. Ontario's Bill 212 (November 2024) ordered the removal of the bike lanes on Bloor Street, Yonge Street and University Avenue. After a court challenge, removal began in September 2026. Safety was a central argument in that debate, and much of what readers learn about road safety comes from crash reports. This project measures how those reports are worded. It does not take a side on the policy. Bike lane and transit coverage is [measured separately](docs/bike-lanes-transit.md).
 
 Studies in the US, UK and elsewhere found that crash reports often hide the driver: "a cyclist was hit by a car" rather than "a driver hit a cyclist" ([Ralph et al. 2019](https://doi.org/10.1177/0361198119825637)). This project checks how often Toronto outlets do this, and how much of that wording comes from Toronto Police news releases rather than the newsroom.
 
@@ -67,6 +67,7 @@ For collecting articles, running the pipeline and building the extension, see [D
 | Summary site | https://shen-42.github.io/media-bias/ |
 | Chrome extension | [Chrome Web Store](https://chromewebstore.google.com/detail/crash-framing-labels/hcgjpegpfefnjjjeoipkmjomfcfholnj) |
 | Results and limitations | [docs/writeup.md](docs/writeup.md) |
+| Bike lanes and transit | [docs/bike-lanes-transit.md](docs/bike-lanes-transit.md) |
 | Corrections | [docs/corrections.md](docs/corrections.md) |
 | Codebook (label definitions) | [codebook.md](codebook.md) |
 | Method | [docs/method.md](docs/method.md) |
