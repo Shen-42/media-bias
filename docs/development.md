@@ -98,21 +98,26 @@ npm run package     # builds and writes media-bias-extension-vX.Y.Z.zip
 ```
 
 - Every other wheel is pinned by URL and sha256 in `extension/pyodide/packages.json`. Before each build, `scripts/prepare-pyodide.mjs` copies them, the Pyodide runtime and the labeler's Python files (`extension/pyodide/py-files.txt`) into `extension/public/`. The zip is about 32 MB.
-- All reader-facing text is in `extension/src/copy.ts`; the bundled help page ("How this works") is `extension/src/help/`. The Toronto figures in the popup come from `analysis/tables/score_reference.csv` through the labeler's output. None is typed into the extension, and `copy.test.ts` fails if a percentage is.
+- All reader-facing text is in `extension/src/copy.ts`; the bundled About page is `extension/src/help/`. The Toronto figures on that page are read from `analysis/tables/score_reference.csv` at build time (`help/main.ts`). None is typed into the extension, and `copy.test.ts` fails if a percentage is.
 - `npm run e2e` builds with `E2E=1` into `dist-e2e/`, never `dist/`. That build adds an `<all_urls>` host permission for automated browser tests only, because Playwright cannot click the toolbar icon to trigger `activeTab`. `scripts/check-manifest.mjs` refuses to package it.
 - `.github/workflows/extension-build.yml` builds the extension and runs the browser tests when a build input changes.
 
-### Accuracy figures in the popup
+### Accuracy figures on the About page
 
-`eval/extension_rows.py` measures how often each statement the popup makes is false (design `docs/designs/extension-newcomer.md`, 2g). The judgments come from an LLM annotator subagent, not a human.
+`eval/extension_rows.py` measures how often each tag the popup gives is false (design `docs/designs/extension-newcomer.md`, 2g). The judgments come from an LLM annotator subagent, not a human.
 
 ```bash
 python -m eval.extension_rows sample   # scores the study's crash articles (about 7 minutes; cached in data/), draws 60 per group
 # an annotator subagent labels data/eval/extension_rows/packet.jsonl into annot.jsonl
 python -m eval.extension_rows merge    # writes eval/reports/extension_rows.csv (IDs and labels only)
 python -m eval.extension_rows report   # per-group and weighted figures, and the stop rule
+python -m eval.extension_rows sample-headlines   # 60 counted headlines at random, none checked before
+# an annotator subagent labels data/eval/extension_rows/headlines/packet.jsonl into annot.jsonl
+python -m eval.extension_rows merge-headlines    # writes eval/reports/extension_headlines.csv
 UPDATE_FIXTURE=1 pytest tests/test_extension_accuracy.py   # writes extension/src/accuracy.json
 ```
+
+The groups' figures cover article text only. Headlines have their own figure, from their own sample, and the About page shows the two apart.
 
 Until the check is merged, `accuracy.json` is the placeholder `{"pending": true}` and `npm run release-check` fails.
 

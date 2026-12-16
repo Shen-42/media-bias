@@ -1,5 +1,7 @@
 # Newcomer test of the popup (2026-12-16)
 
+**Note, 2026-12-16 (D-138):** the popup was simplified after this test. The fault line, the experiments line and researcher details that the readers quote below are now on the About page, and the main count includes the headline. The test was not run again on the simplified popup, so the result below is for the popup as it was. R2, with three people, is still the author's to run, on the simplified popup.
+
 Both the old popup (0.3.1) and the new popup (0.4.0) pass the test as the design defines it. **The readers were LLM subagents, not people.** A pass here does not show that a person can read the popup in ten seconds. That check is R2, which the author runs with three people, using the script at the end.
 
 The test did not separate the two versions on its pass rule. It did show a difference in how the readers reached their answers. Every reader of the new popup answered the fault question by quoting "This doesn't show who was at fault." Every reader of the old popup had to infer it, and two said the old popup never states that it makes no judgment. Readers of the old popup also could not say where "Toronto initial reports: 87%" comes from or whether a higher number is better.

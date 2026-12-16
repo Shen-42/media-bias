@@ -2,7 +2,8 @@
 
 The study's crash articles are scored as the extension scores a page (`score_page`, small
 parser). The counted sentences (article text, outside quotation marks, not unclear) fall
-into six groups: the popup's five rows, and "A driver shown hitting". A fixed-seed sample
+into six groups: the popup's five tags for a sentence that shows no driver, and
+"Driver shown hitting". A fixed-seed sample
 of each group is judged by an annotator subagent that sees only the sentence and its
 neighbours. Measurement only: nothing is tuned on it.
 

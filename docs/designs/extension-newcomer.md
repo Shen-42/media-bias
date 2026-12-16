@@ -1,7 +1,7 @@
 # Crash Framing Labels v0.4.0: correctness fixes and a popup a newcomer can read
 
 *   **Author:** kevinchen
-*   **Status:** Approved by the author 2026-12-16, with the changes of that date applied; covers v0.4.0 only
+*   **Status:** Approved by the author 2026-12-16, with the changes of that date applied; covers v0.4.0 only. The popup was simplified the same day (D-138): see "Exact popup text" and "About page"
 *   **Date:** 2026-12-15
 
 Labeling after the popup closes (bug 11) is a separate draft for v0.5.0: [`extension-background-labeling.md`](extension-background-labeling.md).
@@ -424,127 +424,90 @@ Curly braces are numbers or words filled in. Nothing else varies. **Default** ma
 
 **Voice.** "We" is used for what happened on this page ("We didn't find…", "We couldn't read this page."). "This tool" is used for what the tool is or cannot do ("This tool reads English only.").
 
-**Layout.** In a 400 × 600 popup with five counted sentences, after the first-run note is dismissed, the first sentence of the list is visible without scrolling. A Playwright test checks it. If it fails with the why-it-matters lines directly under the main line, those two lines move into one short block below the rows.
+**Simplified on 2026-12-16 (D-138), at the author's direction, before v0.4.0 shipped.** The popup first built from this document was accurate but long: on a story with one crash sentence and a headline it filled 600px and said "a vehicle, not a driver" five times. The text below replaces the earlier layout, lines, rows, list, card and researcher details. Other sections of this document that describe rows, "How this works", the first-run note, "Show in article", "What this means" or "Researcher details" describe the popup before this change.
 
-**Header.** "Crash Framing Labels" and a button, "How this works".
+**Limits, each with a test** (unit and Playwright, on a made-up story with a headline and one crash sentence):
 
-**First-run note** (until dismissed): "This tool looks at news about crashes involving someone walking or cycling. It counts how many sentences show a driver doing the hitting, and shows how the others are worded. It gives no score. It runs in your browser, and the page text is never sent anywhere." Button: "Got it".
+- At most 35 words of the tool's own text on first view. Article sentences and the opened explanation do not count.
+- The popup is at most 400px high and does not scroll.
+- No fact appears twice on first view, apart from the sentence tags.
+
+**Layout.** Header, main line, sentence list. The header and the main line stay put and the list scrolls; if the text is so large that the list would get no room, the whole popup scrolls.
+
+```
+Crash Framing Labels                 [Highlights ●] [About]
+
+Neither of the 2 crash sentences shows a driver
+doing the hitting.
+
+HEADLINE
+Cyclist seriously injured after getting hit by a [car] downtown
+Vehicle shown hitting                                      v
+This sentence shows “car” doing the hitting.
+
+Toronto police are investigating after a cyclist was hit by a [car]
+Vehicle shown hitting                                      >
+```
+
+**Header.** "Crash Framing Labels"; a switch, "Highlights", shown only with a result; a button, "About". The switch clears the marks in the article and puts them back.
+
+**Removed from the popup.** The first-run note, the experiments line and "This doesn't show who was at fault.", "This tool can miss a driver that a sentence mentions.", the separate "Headline:" line, the unclear and quoted lines, the rows and their heading, "A sentence can be in more than one row.", the "accident" count line, the list heading, the marked-words instruction, "Marked words: …", the guideline point and note of a suggestion, and researcher details with its per-page rate line and per-sentence code names. There is no caveat line. What the tool is, the fault and mistakes caveats, the experiments, the Toronto comparison, the accuracy figures, the limits, privacy and the codebook link are on the About page.
 
 **While working.** "Reading this page… Keep this window open."
 
-**Main line** (`n` = counted sentences; `shown` = those that show a driver hitting).
+**Main line: one count.** `n` = counted sentences, the headline included when it is a counted crash sentence; `shown` = those that show a driver hitting. The count matches the list and the badge.
 
 | Case | Text |
 |---|---|
-| n ≥ 3, shown = 1 | "1 of {n} crash sentences in the article text shows a driver doing the hitting." |
-| n ≥ 3, 1 < shown < n | "{shown} of {n} crash sentences in the article text show a driver doing the hitting." |
-| n ≥ 3, shown = 0 | "None of the {n} crash sentences in the article text shows a driver doing the hitting." |
-| n ≥ 3, shown = n | "All {n} crash sentences in the article text show a driver doing the hitting." |
-| n = 2, shown = 1 | "1 of 2 crash sentences in the article text shows a driver doing the hitting." |
-| n = 2, shown = 0 | "Neither of the 2 crash sentences in the article text shows a driver doing the hitting." |
-| n = 2, shown = 2 | "Both crash sentences in the article text show a driver doing the hitting." |
-| n = 1, shown = 1 | "There is 1 crash sentence in the article text. It shows a driver doing the hitting." |
-| n = 1, shown = 0 | "There is 1 crash sentence in the article text. It doesn't show a driver doing the hitting." |
+| n ≥ 3, shown = 1 | "1 of {n} crash sentences shows a driver doing the hitting." |
+| n ≥ 3, 1 < shown < n | "{shown} of {n} crash sentences show a driver doing the hitting." |
+| n ≥ 3, shown = 0 | "None of the {n} crash sentences shows a driver doing the hitting." |
+| n ≥ 3, shown = n | "All {n} crash sentences show a driver doing the hitting." |
+| n = 2, shown = 1 | "1 of 2 crash sentences shows a driver doing the hitting." |
+| n = 2, shown = 0 | "Neither of the 2 crash sentences shows a driver doing the hitting." |
+| n = 2, shown = 2 | "Both crash sentences show a driver doing the hitting." |
+| n = 1, shown = 1 | "The 1 crash sentence shows a driver doing the hitting." |
+| n = 1, shown = 0 | "The 1 crash sentence doesn't show a driver doing the hitting." |
 
 No main line contains "only" or "just".
 
-**Main line when nothing in the article text can be counted** (n = 0). The popup never shows "0 of 0".
+**Nothing countable** (n = 0: every crash sentence is a quote or unclear). "We found {m} crash sentences, but couldn't count them." or "We found 1 crash sentence, but couldn't count it." Those sentences are then the list, each with its tag, and there is no "{m} not counted" line and no badge text. The popup never shows "0 of 0".
 
-| Case | Text |
-|---|---|
-| No crash sentence in the article text; the headline is one | "We didn't find a crash sentence in the article text." Then the "Headline:" line |
-| Crash sentences in the article text, all quoted or unclear, 2 or more | "We found {m} crash sentences in the article text, but couldn't count them." Then the reasons |
-| The same, with 1 | "We found 1 crash sentence in the article text, but couldn't count it." Then the reason |
+**Sentence list: the list is the breakdown.** One entry per counted sentence, in page order. Each entry is one control, a button holding:
 
-Reasons, quotes first, each only when it applies: "1 is a quote." or "{q} are quotes."; "1 is unclear." or "{u} are unclear." With one sentence: "It is a quote." or "It is unclear." (**Default**: the plural and one-sentence forms, and the order.)
+1. The label "Headline", for the headline.
+2. The sentence's original text, with the marked words underlined in the same style as in the article.
+3. Its tags.
 
-In these three cases there are no rows, no Toronto line, no badge text and no "{k} of {n}" line in researcher details. The "Headline:" line follows when the headline is a crash sentence. The sentence list still shows the sentences with their tags. "This tool can miss a driver that a sentence mentions." and the why-it-matters lines stay. The reasons replace the "not counted" lines below (**Default**).
+Clicking it scrolls the article to the sentence and opens it; clicking it again closes it. One sentence is open at a time. The first sentence starts open, without scrolling the page. Scrolling to a sentence puts the highlights back if the switch is off, because the page finds a sentence by its marks. Opened, an entry shows:
 
-**Lines under the main line**, in this order, each only when it applies:
+- each tag's explanation (table below);
+- after an explanation, that tag's accuracy warning, when it has one;
+- "Suggested wording: {rewrite}" for each rewritten sentence the existing suggestions offer. A suggestion with a note and no rewrite shows nothing. The label marks it as a suggestion, as the Road Collision Reporting Guidelines text must be.
 
-| When | Text |
-|---|---|
-| Always, with a result | "This tool can miss a driver that a sentence mentions." |
-| Headline counted, shows a driver | "Headline: shows a driver doing the hitting." |
-| Headline counted, does not | "Headline: doesn't show a driver doing the hitting." |
-| Headline is not a crash sentence | No line |
-| Headline is a crash sentence, unclear | "Headline: unclear, not counted." |
-| Headline is a crash sentence, inside quotation marks | "Headline: a quote, not counted." |
-| 1 unclear sentence in the article text | "1 sentence unclear, not counted." |
-| More than 1 | "{u} sentences unclear, not counted." |
-| 1 quoted sentence in the article text | "1 sentence inside quotation marks, not counted." |
-| More than 1 | "{q} sentences inside quotation marks, not counted." |
+**Tags**, the same wording in the popup, on a card and on the About page: "We didn't find anyone shown hitting"; "Vehicle shown hitting"; "Something other than a person shown hitting"; "A person shown hitting, but not called a driver"; "The pedestrian or cyclist shown as acting"; "Driver shown hitting"; "Uses the word “accident”"; "Quote"; "Unclear".
 
-**Why it matters** (always, with a result):
+**Uncounted sentences.** Quotes and unclear sentences go in one collapsed line under the list: "{m} not counted". Opened, it lists them like the others, tagged "Quote" or "Unclear". The line is absent when there are none.
 
-- "In two experiments, rewriting a crash story changed how much readers blamed the driver and the pedestrian." followed by the link "What the studies found".
-- "This doesn't show who was at fault."
+**Accuracy warning (D-131, D-137, reworded D-138).** Shown only inside an opened sentence that carries the tag. Above 20% false among the checked sentences: "We get this tag wrong about {x} in 10 times.", or with fewer than 30 checked, "We often get this tag wrong. We could check only {m} sentences." At 20% or less with fewer than 30 checked: "We could check only {m} sentences for this tag." A tag above 40% may not ship: its sentences have to be treated as unclear. The release check enforces all of this.
 
-**Rows heading** (`other = n − shown`; omitted when `other` = 0).
-
-| Case | Text |
-|---|---|
-| shown > 0, other > 1 | "How the other {other} are worded" |
-| shown > 0, other = 1 | "How the other sentence is worded" |
-| shown = 0, n > 1 | "How the {n} sentences are worded" |
-| shown = 0, n = 1 | "How it is worded" |
-
-**Rows** (count, then text; only rows with a count above 0):
-
-- "We didn't find anyone shown hitting"
-- "A vehicle shown hitting"
-- "Something other than a person shown hitting"
-- "A person shown hitting, but not called a driver"
-- "The pedestrian or cyclist shown as acting"
-
-Under the rows, when two rows share a sentence: "A sentence can be in more than one row."
-
-Separate line, only when present: "{a} sentence uses the word “accident”." or "{a} sentences use the word “accident”."
-
-**Row warning (added 2026-12-16, D-131).** A row whose statement was false in more than 20% of the checked sentences shows "We get this row wrong about {x} in 10 times." after its label, with {x} the false share times ten, rounded. With fewer than 30 checked sentences no rate is given: "We often get this row wrong. We could check only {m} sentences." The false share is by the literal verdict: imprecise but true is not false (D-133). Above 40% the release check fails until that row's sentences are treated as "Unclear, not counted". A row checked on fewer than 30 sentences says so even at 20% or less: "We could check only {m} sentences for this row." (author's decision, 2026-12-16, D-137).
-
-**Sentence list.** Heading: "The sentences ({count})" when the main line counts every listed sentence; otherwise "The sentences ({count}): {counted} counted, {rest} not counted", so the count matches the main line (changed 2026-12-16). Each item gives everything a card gives (author's decision 9):
-
-1. The sentence's original text, with the marked words underlined in the same style as in the article. The headline has the label "Headline" before it.
-2. One tag per row it is in, using the row text (none for a quoted or unclear sentence). Other tags: "A driver shown hitting"; "Unclear"; "Inside quotation marks: not counted"; "Uses the word “accident”".
-3. A button, "Show in article".
-4. A control, "What this means", that opens one block per tag: the tag, then "Marked words: “{phrase}”" (left out for a quoted sentence, where the whole sentence is marked), then the explanation (the same text as the card).
-5. A control, "A clearer way to write it", that opens the existing rewrite suggestion under this line: "A suggestion based on the Road Collision Reporting Guidelines. It is not a measured result." Not offered for quoted sentences.
-
-Both controls are `<details>` elements. Above the list while highlights are on: a button, "Clear highlights", and the line "Marked words in the article open with a click or tap. Everything they show is also in this list." (**Default**: this line.)
-
-**Explanations** (cards in the article and "What this means" in the list).
+**Explanations** (cards in the article and opened sentences in the list).
 
 | Tag | Explanation |
 |---|---|
 | We didn't find anyone shown hitting | "We didn't find a word in this sentence for who or what did the hitting. This tool can miss some." |
-| A vehicle shown hitting | "This sentence shows “{phrase}” doing the hitting." |
+| Vehicle shown hitting | "This sentence shows “{phrase}” doing the hitting." |
 | Something other than a person shown hitting | "This sentence shows “{phrase}” doing the hitting." |
 | A person shown hitting, but not called a driver | "“{phrase}” is shown hitting. The sentence doesn't call this person a driver." |
 | The pedestrian or cyclist shown as acting | "“{phrase}” is the pedestrian or cyclist, shown as the one acting." |
-| A driver shown hitting | "“{phrase}” is shown hitting." |
+| Driver shown hitting | "“{phrase}” is shown hitting." |
 | Uses the word "accident" | "This sentence uses the word “accident”. The Road Collision Reporting Guidelines suggest “crash” or “collision” instead." |
-| Inside quotation marks: not counted | "Inside quotation marks. These are a source's words, so the sentence is not counted." |
-| Unclear | "We couldn't tell who or what this sentence shows hitting, so it is not counted." (**Default**) |
+| Quote | "Inside quotation marks. These are a source's words, so the sentence is not counted." |
+| Unclear | "We couldn't tell who or what this sentence shows hitting, so it is not counted." |
 
-A card's title is the tag. Card buttons: "How this works" and "Close". Where two marks overlap, one card shows both titles and explanations.
+**In-page card.** The tag, its explanation, "Suggested wording: {rewrite}" when the sentence has one, and one button, "Close". Where two marks overlap, one card shows both tags and explanations. The card no longer opens the About page.
 
-**Toolbar.** Badge: "{shown}/{n}". When that is longer than four characters, no badge text (**Default**: a bare number could be read as a score). Tooltip: the main line. In the no-number cases and when there is no result, no badge text. The badge colour is neutral grey and never changes with the number.
-
-**Researcher details** (collapsed; control text "Researcher details"):
-
-- With n ≥ 3: "{k} of {n} sentences do not show a driver doing the hitting: {pct}% (95% interval {lo}–{hi}%). This is the direction this project's study of Toronto crash news reports." With n < 3: "{k} of {n} sentences do not show a driver doing the hitting. Too few sentences for a rate."
-- On every page that has a count: "For comparison, in first reports of Toronto crashes by CityNews, CTV and Global (2023–2026), {t}% of crash sentences in article text showed a driver doing the hitting. Counting any person shown hitting as a driver, it's {tp}%. This isn't a target, and it isn't an average for other places." `{t}` is `round(100 × (1 − reference.body.driver_not_agent))` and `{tp}` the same from `driver_not_agent_people`, the count that treats a person shown hitting as a driver. Today they are 6 and 9.
-- "Police and newsroom wording are counted together here. This project's study of Toronto crash news reports them separately."
-- The accuracy lines, built from `accuracy.json` (2g) (**Default**: these templates):
-    - "How often the tool was wrong, in {N} sentences from crash stories by CityNews, CTV and Global, {T} of them about Toronto, judged by an LLM annotator, not a human:" (`{N}` is the number of distinct sentences checked and `{T}` the number from stories about a Toronto crash; changed on 2026-12-16 from "sentences from Toronto news", which was wrong: the check drew from the study's crash stories in every city)
-    - for the no-hitter row: "We didn't find anyone shown hitting: in {f} of {m}, the sentence did show one ({pct}%, 95% interval {lo}–{hi}%)."
-    - one line for each other group: "{tag}: {f} of {m} false ({pct}%, 95% interval {lo}–{hi}%)." with " All {m} available sentences were checked." added when the group had fewer than 60
-    - "Across all statements, weighted by how common each is: {w}% false ({wlo}–{whi}%)."
-    - "Counting a miss in “We didn't find anyone shown hitting” as false: {v}% ({vlo}–{vhi}%). The gap between these two figures comes from the wording of that row. The parser is no more accurate."
-- Known limits, as a list: "Car makes and models land in “Something other than a person”."; "Riders of e-scooters and bikes written as “a man” or “a woman” land in the person row."; "This tool reads English only."; "The rules were tuned on Toronto news.". The case in 2b (a driver hitter in a sentence that also shows the pedestrian or cyclist acting) is a limit recorded in this design and is not shown in the popup (author's decision, 2026-12-16)
-- Per sentence: the code names and rule evidence that the main view no longer shows.
-- A link, "Codebook (opens GitHub)", to `https://github.com/Shen-42/media-bias/blob/v{version}/codebook.md`, where `{version}` is the installed version from the manifest. It is an ordinary link, opened only when the reader clicks it.
+**Toolbar.** Badge: "{shown}/{n}", with the headline counted. When that is longer than four characters, no badge text (a bare number could be read as a score). Tooltip: the main line. With nothing countable and when there is no result, no badge text and the default tooltip.
 
 **Messages with no result.**
 
@@ -561,7 +524,7 @@ A card's title is the tag. Card buttons: "How this works" and "Close". Where two
 | Failed at "reading the page" | "We couldn't read this page." (**Default**) | "Try again", "Technical details" |
 | Failed at "loading the labeler" | "This tool couldn't start." | "Try again", "Technical details" |
 | Failed at "labeling" | "Something went wrong while labeling this page." (**Default**) | "Try again", "Technical details" |
-| "Show in article", sentence not on the page | "We couldn't find this sentence on the page." | |
+| A clicked sentence is not on the page | "We couldn't find this sentence on the page." | |
 | Some sentences could not be marked | "{c} of {s} sentences couldn't be marked on the page." | |
 
 The popup never says a page has no crash. It never shows a raw Chrome error, a language code or any text from an error.
@@ -577,9 +540,13 @@ The popup never says a page has no crash. It never shows a raw Chrome error, a l
 
 **Statements that never appear.** No reader-facing string contains the whole words "victim-blaming", "hides" or "bias" (addresses excluded: the repository's name contains "bias"). A test checks this. By review, not by test: no score or grade; no statement that this article changed what readers think; no statement about a reporter's or outlet's intent.
 
-### Help page
+### About page
 
-A bundled page, "How this works", replaces the bundled codebook page. The header button and the cards open it; "What the studies found" opens its `studies` section. Its text is in Appendix A. Sections and their ids: `counts`, `pointer`, `not-told`, `studies`, `accuracy`, `privacy`. The accuracy section is built from `accuracy.json`. The page's only outside links are to the two papers (`https://doi.org/10.1016/j.trip.2019.100073` and `https://doi.org/10.55329/oyoz9269`); they are ordinary links the reader chooses to open.
+A bundled page, "About" (called "How this works" before D-138), replaces the bundled codebook page. The header button opens it. Its text is in `extension/src/help/content.ts`. A three-sentence summary is always visible: "This tool counts how many crash sentences in a news story show a driver doing the hitting. It counts wording and doesn't say who was at fault. It can make mistakes." The rest is in collapsed sections, with these ids: `counts` (what it does), `pointer`, `not-told`, `studies` (the two experiments), `toronto`, `accuracy`, `limits`, `privacy`, `codebook`.
+
+- The Toronto comparison is read at build time from `analysis/tables/score_reference.csv`. It covers article text only, and the section says so, because the popup's count includes the headline.
+- The accuracy section is built from `accuracy.json`. The per-tag figures are labelled "Article text only". The headline figure is separate: 60 counted headlines drawn at random from the study's crash articles, judged by a blind LLM annotator with the same rule (imprecise but true is not false), written by `eval.extension_rows merge-headlines`.
+- The page's only outside links are to the two papers and to the codebook at the installed version's tag. Nothing is fetched.
 
 ### Newcomer test
 
@@ -1019,81 +986,19 @@ Paths are relative to the repository root. Each stage ends with a commit, with t
 
 Approved by the author on 2026-12-16 with the changes applied here. `{…}` are figures from `accuracy.json`.
 
-### Help page ("How this works")
+### About page
 
-**How this works**
-
-> This tool reads the news article you are on and looks at the sentences that describe a crash involving someone walking or cycling. It reports how those sentences are worded. It gives no score or grade.
-
-**What it counts** (`counts`)
-
-> A crash sentence can show who or what did the hitting, or leave it out. The tool sorts each crash sentence in the article text into one or more of these. Sentences inside quotation marks, and sentences it can't sort, are left out.
->
-> - A driver shown hitting: "A driver struck a cyclist."
-> - A vehicle shown hitting: "A cyclist was struck by a pickup truck."
-> - Something other than a person shown hitting: "It struck the cyclist."
-> - A person shown hitting, but not called a driver: "A man struck the cyclist with his car."
-> - The pedestrian or cyclist shown as acting: "A cyclist collided with a car."
-> - We didn't find anyone shown hitting: "A cyclist was struck on Bloor Street."
->
-> The first line of the result says how many crash sentences show a driver doing the hitting. The headline is reported on its own line. The tool also notes sentences that use the word "accident".
->
-> These examples are made up.
-
-**Highlights need a mouse or touch** (`pointer`)
-
-> The tool marks words in the article. Clicking or tapping marked words opens a short explanation. Marked words can't be reached with the keyboard or announced by a screen reader. Everything they show is also in the sentence list in the tool's window, which works with both.
-
-**What it doesn't tell you** (`not-told`)
-
-> - Who was at fault. Wording is not evidence about the crash.
-> - Whether the reporter or the outlet meant anything by the wording. Many crash reports repeat a police release.
-> - Whether this article changed what you think.
-
-**What the studies found** (`studies`)
-
-> Two experiments gave people one of three versions of a made-up crash story. Each reader then split 100% of the responsibility for the crash between the driver, the pedestrian and "other".
->
-> - Goddard and colleagues (2019) tested 999 adults in the United States. https://doi.org/10.1016/j.trip.2019.100073
-> - von Schneidemesser and Caviola (2025) tested 1,537 adults in Germany. https://doi.org/10.55329/oyoz9269
->
-> The figures below compare the first two versions: the original wording and a rewrite. In both studies, people who read the rewrite gave the driver more of the responsibility and the pedestrian less.
->
-> - United States: the driver went from 50% to 66%, and the pedestrian from 43% to 30%.
-> - Germany: the driver went from 44% to 48%, and the pedestrian from 49% to 44%.
->
-> What to keep in mind:
->
-> - Each rewrite changed several things at once. No study tested one of this tool's patterns alone.
-> - The US rewrite also removed a detail about the pedestrian's dark clothing, so it changed more than wording.
-> - The third version added context about road safety. In the US study it lowered the driver's share to 55% and raised "other" from 5% to 17%. In the German study the driver's share rose to 55%, but that version also removed the statement that the driver "overlooked" the pedestrian, so its result can't be credited to context alone.
-> - The stories were written for the experiments. This tool has not measured its own readers, and it does not check for context.
-
-**How often the tool is wrong** (`accuracy`)
-
-> The tool uses a small language model so that it fits in your browser. It makes mistakes. One known mistake is missing a driver or vehicle that the sentence does name.
->
-> We checked {N} sentences from crash stories by CityNews, CTV and Global, {T} of them about Toronto. An LLM annotator, not a human, judged each one.
->
-> [one line per group, as in the popup]
->
-> Across all statements: {w}% were false ({wlo}–{whi}%). Counting every miss in "We didn't find anyone shown hitting" as false: {v}% ({vlo}–{vhi}%).
->
-> Other limits: the tool reads English only. Its rules were tuned on Toronto news. It reads the first 200,000 characters of a page. A car named by its make ("a Honda Civic") is counted as "something other than a person".
-
-**Privacy** (`privacy`)
-
-> The tool runs in your browser. It reads the page only when you click its button. The page's text is never sent anywhere. The result is kept in memory until you leave the page or close the tab. Labeling stops if you close the tool's window.
+The copy approved here on 2026-12-16 was rearranged for the About page (D-138): a three-sentence summary, then collapsed sections. The current text is in `extension/src/help/content.ts` and `extension/src/help/studies.ts`; the experiments' section is unchanged.
 
 ### Store description
 
 > Crash Framing Labels shows how a news article words a traffic crash involving someone walking or cycling.
 >
-> Open an article and click the toolbar button. The tool counts how many of the article's crash sentences show a driver doing the hitting, and how the others are worded: a vehicle shown hitting, a person not called a driver, the pedestrian or cyclist shown as acting, or no word found for who or what did the hitting. It marks the words behind each count in the article, and lists every sentence with a plain explanation.
+> Open an article and click the toolbar button. The tool counts how many of the story's crash sentences, the headline included, show a driver doing the hitting. It lists every crash sentence with a tag that says how it is worded: a vehicle shown hitting, a person not called a driver, the pedestrian or cyclist shown as acting, or no word found for who or what did the hitting. It marks the words behind each tag in the article. Click a sentence for a plain explanation.
 >
 > It gives counts, not a score or grade. It does not say who was at fault, and it does not say an outlet or reporter is biased.
 >
-> The tool can miss things. It uses a small language model, and its measured error rates are shown in the tool. An LLM annotator, not a human, judged them.
+> The tool can miss things. It uses a small language model, and its measured error rates are on its About page. An LLM annotator, not a human, judged them.
 >
 > Private by design: everything runs inside the extension. Page text never leaves your computer and the extension makes no network requests. It does nothing on a page until you click it. Labeling takes several seconds; keep the window open while it works.
 >

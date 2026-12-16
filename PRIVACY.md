@@ -34,19 +34,19 @@ If the extension fails, it shows a message with a control called "Technical deta
 ## What the extension stores
 
 - The labels for the page, with its address, in Chrome's session storage (`chrome.storage.session`). This is kept in memory only, is never written to disk, and is deleted when the tab goes to another page (including when a page changes its address without loading), when the tab closes, or when you quit Chrome. It lets the popup show the result again without relabeling.
-- One setting in `chrome.storage.local`: that you dismissed the first-run note. Nothing else.
+- Nothing else. Versions before 0.4.0 kept one setting in `chrome.storage.local`: that you dismissed a first-run note. Version 0.4.0 has no such note and does not read or write that setting.
 
 ## What the extension changes on the page
 
-It marks the labeled phrases with highlights (the browser's CSS Custom Highlight API) and shows a small card when you click one. It does not change the page's text or send anything. Highlights disappear when you click **Clear highlights** or reload the page.
+It marks the labeled phrases with highlights (the browser's CSS Custom Highlight API) and shows a small card when you click one. It does not change the page's text or send anything. Highlights disappear when you turn off the **Highlights** switch in the popup or reload the page.
 
 ## Permissions
 
 - `activeTab`: lets the extension read the tab you are on, only after you click its toolbar button.
 - `scripting`: runs the small script that copies the headline and article text from that tab and mark the labeled phrases.
-- `storage`: keeps the result in session memory and the first-run setting, as described above.
+- `storage`: keeps the result in session memory, as described above.
 
-The extension's background worker only clears the toolbar badge and the saved result when a tab goes to a new page, and opens the extension's own help page when you ask for it.
+The extension's background worker only clears the toolbar badge and the saved result when a tab goes to a new page, . The popup's **About** button opens the extension's own About page, which is part of the package.
 
 The extension has no access to any website until you click its button.
 
