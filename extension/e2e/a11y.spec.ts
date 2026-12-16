@@ -3,14 +3,14 @@ import { type Server, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type BrowserContext, type Page, type Worker, chromium, expect, test } from "@playwright/test";
+import { closeTabs, launch } from "./ext";
+import { type BrowserContext, type Page, expect, test } from "@playwright/test";
 
 // The popup, the cards and the help page in a real browser: every state in light and dark
 // mode, at 200% text size, with the keyboard alone, and the 400 x 600 layout
 // (docs/designs/extension-newcomer.md, "Accessibility and Chrome standards"). Every
 // screenshot goes to e2e/screenshots/ as <name>.<light|dark>.png.
 const here = dirname(fileURLToPath(import.meta.url));
-const dist = join(here, "..", "dist-e2e");
 const shots = join(here, "screenshots");
 const MODES = ["light", "dark"] as const;
 type Mode = (typeof MODES)[number];
@@ -21,7 +21,7 @@ const PDF = "%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Typ
 let server: Server;
 let base: string;
 let context: BrowserContext;
-let sw: Worker;
+let ext: Page;
 let extension: string;
 
 test.beforeAll(async () => {
@@ -38,21 +38,12 @@ test.beforeAll(async () => {
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  context = await chromium.launchPersistentContext("", {
-    channel: process.env.CFL_CHROME ? undefined : "chromium",
-    executablePath: process.env.CFL_CHROME || undefined,
-    headless: !process.env.CFL_CHROME,
-    args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
-  });
-  sw = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
-  extension = new URL(sw.url()).host;
+  ({ context, extension, ext } = await launch());
 });
 
 test.beforeEach(() => firstRun(false));
 
-test.afterEach(async () => {
-  for (const page of context.pages()) await page.close();
-});
+test.afterEach(() => closeTabs(context, ext));
 
 test.afterAll(async () => {
   await context?.close();
@@ -60,10 +51,10 @@ test.afterAll(async () => {
 });
 
 const firstRun = (on: boolean) =>
-  sw.evaluate((dismissed) => chrome.storage.local.set({ introDismissed: dismissed }), !on);
+  ext.evaluate((dismissed) => chrome.storage.local.set({ introDismissed: dismissed }), !on);
 
 async function tabId(page: Page): Promise<number> {
-  return sw.evaluate(async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)!.id!, page.url());
+  return ext.evaluate(async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)!.id!, page.url());
 }
 
 async function openPopup(id: number, query = "", size = { width: 400, height: 600 }): Promise<Page> {
@@ -94,7 +85,7 @@ async function shoot(page: Page, name: string, opts: { fullPage?: boolean } = {}
 }
 
 function cardText(id: number): Promise<{ title: string; body: string }[]> {
-  return sw.evaluate(async (tab) => {
+  return ext.evaluate(async (tab) => {
     const [r] = await chrome.scripting.executeScript({
       target: { tabId: tab },
       func: () => (globalThis as unknown as { __cfl: { cardText(): unknown } }).__cfl.cardText(),
@@ -142,6 +133,22 @@ test("layout: with five counted sentences, the first sentence of the list shows 
   await shoot(popup, "popup-five-sentences");
 });
 
+test("layout: with all five rows showing, the popup scrolls as one page", async () => {
+  const { popup } = await label("rows.html");
+  await expect(popup.locator(".rows li")).toHaveCount(5);
+  // the list has no scroll box of its own
+  const list = await popup.locator(".scroll").evaluate((e) => ({ own: getComputedStyle(e).overflowY, hidden: e.scrollHeight - e.clientHeight }));
+  expect(list.own).toBe("visible");
+  expect(list.hidden).toBeLessThanOrEqual(1);
+  // one scrollbar takes the reader from the main line to the last sentence
+  const app = popup.locator(".app");
+  expect(await app.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  await expect(popup.locator(".summary .big")).toBeInViewport();
+  await app.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  await expect(popup.locator(".sentences > ol > li").last()).toBeInViewport();
+  await expect(popup.locator(".summary .big")).not.toBeInViewport();
+});
+
 test("report: every row, the list, the marks and the toolbar text", async () => {
   const { page, popup, id } = await label("rows.html");
   const main = "1 of 7 crash sentences in the article text shows a driver doing the hitting.";
@@ -153,8 +160,8 @@ test("report: every row, the list, the marks and the toolbar text", async () => 
     /^1\s*A person shown hitting, but not called a driver$/,
     /^1\s*The pedestrian or cyclist shown as acting$/,
   ]);
-  expect(await sw.evaluate((tab) => chrome.action.getBadgeText({ tabId: tab }), id)).toBe("1/7");
-  expect(await sw.evaluate((tab) => chrome.action.getTitle({ tabId: tab }), id)).toBe(main);
+  expect(await ext.evaluate((tab) => chrome.action.getBadgeText({ tabId: tab }), id)).toBe("1/7");
+  expect(await ext.evaluate((tab) => chrome.action.getTitle({ tabId: tab }), id)).toBe(main);
   // one highlight per tag on the page, each with its own style
   const names = await page.evaluate(() => [...CSS.highlights.keys()].sort());
   expect(names).toEqual(
@@ -164,7 +171,7 @@ test("report: every row, the list, the marks and the toolbar text", async () => 
   );
   await shoot(popup, "popup-report");
   await shoot(popup, "popup-report-full", { fullPage: true });
-  await popup.locator(".scroll").evaluate((e) => e.scrollTo(0, 0));
+  await popup.locator(".app").evaluate((e) => e.scrollTo(0, 0));
 
   // a sentence's "What this means" and "A clearer way to write it"
   const second = popup.locator(".sentences > ol > li").nth(2);
@@ -182,7 +189,7 @@ test("report: every row, the list, the marks and the toolbar text", async () => 
   await expect(researcher).toContainText("6 of 7 sentences do not show a driver doing the hitting");
   await expect(researcher).toContainText(/\d+% of crash sentences in article text showed a driver doing the hitting/);
   await popup.getByText("Researcher details").scrollIntoViewIfNeeded();
-  await popup.locator(".scroll").evaluate((e) => e.scrollBy(0, 300));
+  await popup.locator(".app").evaluate((e) => e.scrollBy(0, 300));
   await shoot(popup, "popup-researcher-details");
 
   // the page: marks, then a card
@@ -317,7 +324,7 @@ for (const [fixture, shot, lines] of NO_NUMBER) {
     const { popup, id } = await label(`${fixture}.html`);
     await expect(popup.locator(".summary > p")).toHaveText(lines);
     await expect(popup.locator(".rows")).toHaveCount(0);
-    expect(await sw.evaluate((tab) => chrome.action.getBadgeText({ tabId: tab }), id)).toBe("");
+    expect(await ext.evaluate((tab) => chrome.action.getBadgeText({ tabId: tab }), id)).toBe("");
     await popup.getByText("Researcher details").click();
     await expect(popup.locator("details.researcher")).not.toContainText("For comparison");
     await expect(popup.locator("details.researcher")).not.toContainText("do not show a driver");
@@ -344,7 +351,7 @@ for (const [fixture, shot, message] of MESSAGES) {
 test("message: restricted", async () => {
   const page = await context.newPage();
   await page.goto("chrome://version");
-  const id = await sw.evaluate(async () => Math.max(...(await chrome.tabs.query({})).map((t) => t.id!)));
+  const id = await ext.evaluate(async () => Math.max(...(await chrome.tabs.query({})).map((t) => t.id!)));
   const popup = await openPopup(id);
   await expect(popup.locator(".status")).toHaveText("Chrome doesn't let extensions read this page.");
   await shoot(popup, "popup-restricted");
