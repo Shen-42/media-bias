@@ -103,9 +103,12 @@ Next (author's order, 2026-11-22): human-labeled sample of this corpus by the au
 
 - Done: design approved by the author 2026-12-16 (`docs/designs/extension-newcomer.md`, v0.4.0 only). Stage 0 (release check) and stage 1 (correctness) are implemented and committed: page check and sentence check in `nlp/score.py`, page reading in the highlighter, plain messages, same-page check, test build with Playwright (`npm run e2e`), manifest check, CI build workflow, minimum Chrome 113, privacy text. D-111 to D-114.
 - Page check (R4): 98 of 2,561 study crash articles get no report (3.8%), above the 2% line; examples shown to the author. 1 of 500 rejected articles gets a report. Dev crash recall 0.917.
-- Waiting on the author: review of stage 1; whether to widen the sentence check (named victims, "a group of pedestrians", relative clauses); the two study findings in D-113.
-- Next: stage 2 (counts, rows, wording, help page, accessibility, accuracy sample R3), only after the author says so. Not yet run: R3, the built extension on Chrome 113 (R5), the newcomer test.
-- `npm run release-check` fails on purpose until stage 2.
+- Stage 1 approved by the author 2026-12-16; the sentence check was widened (D-115). The two study findings in D-113 are handled on branch `study-correction-2` (separate worktree).
+- Stage 2 done 2026-12-16 (D-120 to D-124), design items 19–29 and 31 except the measurement itself: new count direction, five rows, marked phrases and all popup text (`extension/src/copy.ts`); help page replaces the bundled codebook page; errors as step and class name with "Try again"; accessibility run and screenshots of every state in light and dark mode and at 200% (`extension/e2e/a11y.spec.ts`, images in `extension/e2e/screenshots/`, not committed); version 0.4.0; privacy policy, store listing, README and site text; site rebuilt; `site/popup.png` and the store screenshot retaken.
+- Accuracy check (R3): `eval/extension_rows.py sample` has run. Packet for the annotator: `data/eval/extension_rows/packet.jsonl` (322 items: sentence with the one before and after); private key: `data/eval/extension_rows/key.jsonl`. Population in `eval/reports/extension_rows_population.csv`.
+- Next: run the annotator subagent on the packet (codebook `hitter` and `vru_as_actor` sections only), save its answers as `data/eval/extension_rows/annot.jsonl` (`{"item", "hitter", "vru_as_actor"}` per line), then `python -m eval.extension_rows merge`, `report`, and `UPDATE_FIXTURE=1 pytest tests/test_extension_accuracy.py`. Then the newcomer test (item 30) and the Chrome 113 run (item 32, R5).
+- `npm run release-check` fails on purpose, and only because `extension/src/accuracy.json` is the placeholder.
+- For the author: the store's short description comes from `package.json` and was rewritten; `docs/store-listing.md` still has the old one (D-124). The store page's live text and version were not checked.
 
 ## Blockers
 - None.

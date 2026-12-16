@@ -379,6 +379,17 @@ A quoted or unclear sentence gets only its own tag, plus the "accident" tag when
 
 Each of these has its own highlight style: a `text-decoration` line style and thickness with a background tint. `::highlight()` does not accept `outline`. The colour values are chosen in stage 2 so that text on each tint has a contrast of at least 4.5:1 in light and dark mode, and are then recorded in this section.
 
+*Recorded in stage 2 (`extension/src/markStyles.ts`; `markStyles.test.ts` computes the ratios and fails under 4.5:1).* Tags differ in line style and thickness; colour only separates three families. Ratios are the line colour against the popup's background (#ffffff light, #202124 dark), and the popup's text (#1d1d1f, #e8eaed) on the tint over that background.
+
+| Tags | Line style | Line colour, light / dark (contrast) | Tint, light / dark (text on tint) |
+|---|---|---|---|
+| The five rows and "accident" | no hitter: solid 2px; vehicle: dashed 2px; other: dotted 3px; person: wavy 1.5px; pedestrian or cyclist: double 1.5px; "accident": dashed 4px | #b45309 (5.0:1) / #f59e0b (7.5:1) | rgba(217,119,6,.18) (13.9:1) / rgba(245,158,11,.22) (8.7:1) |
+| A driver shown hitting | underline and overline, solid 1px | #1558b0 (6.9:1) / #8ab4f8 (7.6:1) | rgba(21,88,176,.14) (13.6:1) / rgba(138,180,248,.2) (8.9:1) |
+| Unclear | dotted 1.5px | #5f6368 (6.0:1) / #a8adb3 (7.1:1) | rgba(95,99,104,.14) (13.9:1) / rgba(168,173,179,.2) (9.0:1) |
+| Inside quotation marks | solid 1px | #5f6368 (6.0:1) / #a8adb3 (7.1:1) | none (16.8:1 / 13.4:1) |
+
+On a news page the marks sit on that page's own colours, which the extension does not control; the dark values are used when the reader's system is in dark mode. *Known limit:* a page with a light background shown on a system in dark mode gets the dark-mode line colours, which are weaker on white.
+
 **2f. Errors and "Technical details" (bug 12).** The worker reports a failure as `{step, name}` and nothing else. `step` is one of the fixed names below. `name` is the error's class name ("TypeError"; "PythonError" for any error raised in Python). The error's message never leaves the worker, so page text cannot reach the popup through an error.
 
 | Step | When |

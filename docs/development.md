@@ -91,13 +91,30 @@ cd extension
 npm install
 npm run wheels      # once: builds extension/pyodide/wheels/
 npm run dev         # hot reload; load extension/dist as an unpacked extension
-npm test
+npm test            # unit tests, with the rows part of the release check
+npm run e2e         # test build in dist-e2e/, then the Playwright tests; screenshots in e2e/screenshots/
+npm run release-check   # also requires measured accuracy figures (below)
 npm run package     # builds and writes media-bias-extension-vX.Y.Z.zip
 ```
 
 - Every other wheel is pinned by URL and sha256 in `extension/pyodide/packages.json`. Before each build, `scripts/prepare-pyodide.mjs` copies them, the Pyodide runtime and the labeler's Python files (`extension/pyodide/py-files.txt`) into `extension/public/`. The zip is about 32 MB.
-- The rules page is generated from `codebook.md` and `eval/reports/extension_parser.csv` by `scripts/build-rules.mjs` on every build.
-- `E2E=1 npm run build` adds an `<all_urls>` host permission for automated browser tests only, because Playwright cannot click the toolbar icon to trigger `activeTab`. Never ship that build.
+- All reader-facing text is in `extension/src/copy.ts`; the bundled help page ("How this works") is `extension/src/help/`. The Toronto figures in the popup come from `analysis/tables/score_reference.csv` through the labeler's output. None is typed into the extension, and `copy.test.ts` fails if a percentage is.
+- `npm run e2e` builds with `E2E=1` into `dist-e2e/`, never `dist/`. That build adds an `<all_urls>` host permission for automated browser tests only, because Playwright cannot click the toolbar icon to trigger `activeTab`. `scripts/check-manifest.mjs` refuses to package it.
+- `.github/workflows/extension-build.yml` builds the extension and runs the browser tests when a build input changes.
+
+### Accuracy figures in the popup
+
+`eval/extension_rows.py` measures how often each statement the popup makes is false (design `docs/designs/extension-newcomer.md`, 2g). The judgments come from an LLM annotator subagent, not a human.
+
+```bash
+python -m eval.extension_rows sample   # scores the study's crash articles (about 7 minutes; cached in data/), draws 60 per group
+# an annotator subagent labels data/eval/extension_rows/packet.jsonl into annot.jsonl
+python -m eval.extension_rows merge    # writes eval/reports/extension_rows.csv (IDs and labels only)
+python -m eval.extension_rows report   # per-group and weighted figures, and the stop rule
+UPDATE_FIXTURE=1 pytest tests/test_extension_accuracy.py   # writes extension/src/accuracy.json
+```
+
+Until the check is merged, `accuracy.json` is the placeholder `{"pending": true}` and `npm run release-check` fails.
 
 ### Parser accuracy
 
