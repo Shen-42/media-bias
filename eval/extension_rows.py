@@ -10,6 +10,10 @@ neighbours. Measurement only: nothing is tuned on it.
     python -m eval.extension_rows merge    # annotator answers -> eval/reports/extension_rows.csv
     python -m eval.extension_rows report   # print the figures and the stop rule
 
+After a rule change (D-131): `sample2` scores again and draws a new sample for every group
+whose sentences changed, leaving out every sentence checked before; `merge2` replaces those
+groups' rows and keeps the others.
+
 Everything with sentence text is written under data/eval/extension_rows/ (never committed).
 The committed files hold sentence IDs, groups and labels only.
 """
@@ -42,6 +46,10 @@ SAMPLE = LOCAL / "sample.jsonl"
 PACKET = LOCAL / "packet.jsonl"  # what the annotator sees
 KEY = LOCAL / "key.jsonl"  # item -> sentence ID and groups; never shown to the annotator
 ANSWERS = LOCAL / "annot.jsonl"
+ROUND2 = LOCAL / "round2"  # the same files for the second draw
+# One row above this share of false statements carries a warning in the popup; above the
+# second, its sentences are shown as unclear and not counted (author's decision, D-131).
+ROW_WARN, ROW_UNCLEAR = 0.20, 0.40
 
 # Sentences used in the earlier hitter checks are left out, matched by text.
 EARLIER = config.ROOT / "data" / "eval" / "hitter_check"
@@ -103,11 +111,11 @@ def counted(article_id: str, page: dict, body_sentences: list[dict]) -> list[dic
     return out
 
 
-def score_articles() -> list[dict]:
+def score_articles(cache=SCORED) -> list[dict]:
     """Every counted sentence of the study's crash articles. Slow (the parser runs on every
     article), so the result is cached in data/."""
-    if SCORED.exists():
-        with open(SCORED) as f:
+    if cache.exists():
+        with open(cache) as f:
             return [json.loads(line) for line in f]
     import spacy
 
@@ -125,10 +133,19 @@ def score_articles() -> list[dict]:
             continue
         body = [s for s in split(nlp, title, clean_body(title, text)) if s["part"] == "body"]
         rows += counted(a["id"], page, body)
-    LOCAL.mkdir(parents=True, exist_ok=True)
-    with open(SCORED, "w") as f:
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    with open(cache, "w") as f:
         f.writelines(json.dumps(r) + "\n" for r in rows)
     return rows
+
+
+def changed_groups(old: list[dict], new: list[dict]) -> list[str]:
+    """The groups whose set of sentences differs between two scorings."""
+
+    def ids(rows, g):
+        return {r["sentence_id"] for r in rows if g in r["groups"]}
+
+    return [g for g in GROUPS if ids(old, g) != ids(new, g)]
 
 
 def excluded_texts() -> set[str]:
@@ -165,7 +182,9 @@ def population(rows: list[dict]) -> dict[str, int]:
     return {g: n[g] for g in GROUPS}
 
 
-def draw(rows: list[dict], excluded: set[str], seed: int = SEED) -> dict[str, list[dict]]:
+def draw(
+    rows: list[dict], excluded: set[str], seed: int = SEED, groups: list[str] | None = None
+) -> dict[str, list[dict]]:
     """Up to PER_GROUP sentences per group. One text is one sentence: wire copy that several
     outlets ran is drawn once."""
     eligible, seen = [], set()
@@ -180,6 +199,8 @@ def draw(rows: list[dict], excluded: set[str], seed: int = SEED) -> dict[str, li
     for g in GROUPS:
         pool = [r for r in eligible if g in r["groups"]]
         out[g] = rng.sample(pool, min(PER_GROUP, len(pool)))
+        if groups is not None and g not in groups:
+            out[g] = []
     return out
 
 
@@ -312,12 +333,51 @@ def cmd_sample() -> None:
         print(f"  {g}: {pop[g]} statements, {len(sample[g])} sampled")
 
 
+def cmd_sample2() -> None:
+    with open(SCORED) as f:
+        old = [json.loads(line) for line in f]
+    rows = score_articles(ROUND2 / "scored.jsonl")
+    groups = changed_groups(old, rows)
+    with open(SAMPLE) as f:
+        checked = {norm(json.loads(line)["sentence"]) for line in f}
+    sample = draw(rows, excluded_texts() | checked, SEED + 100, groups)
+    pack, key = packet(sample, SEED + 100)
+    write_jsonl(ROUND2 / "sample.jsonl", [{**r, "group": g} for g in GROUPS for r in sample[g]])
+    write_jsonl(ROUND2 / "packet.jsonl", pack)
+    write_jsonl(ROUND2 / "key.jsonl", key)
+    pop = population(rows)
+    with open(POPULATION) as f:
+        before = {r["group"]: r["sampled"] for r in csv.DictReader(f)}
+    with open(POPULATION, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["group", "statements", "sampled"])
+        w.writerows([g, pop[g], len(sample[g]) if g in groups else before[g]] for g in GROUPS)
+    print(f"counted sentences: {len(rows)}; changed groups: {groups}; items: {len(pack)}")
+    for g in GROUPS:
+        print(f"  {g}: {pop[g]} statements, {len(sample[g])} newly sampled")
+
+
+def cmd_merge2() -> None:
+    with open(ROUND2 / "key.jsonl") as f:
+        key = [json.loads(line) for line in f]
+    with open(ROUND2 / "annot.jsonl") as f:
+        answers = [json.loads(line) for line in f]
+    new = merge(key, answers)
+    redone = {g for k in key for g in k["groups"]}
+    with open(ROWS) as f:
+        kept = [r for r in csv.DictReader(f) if r["group"] not in redone]
+    _write_rows(sorted(kept + new, key=lambda r: (GROUPS.index(r["group"]), r["sentence_id"])))
+
+
 def cmd_merge() -> None:
     with open(KEY) as f:
         key = [json.loads(line) for line in f]
     with open(ANSWERS) as f:
         answers = [json.loads(line) for line in f]
-    rows = merge(key, answers)
+    _write_rows(merge(key, answers))
+
+
+def _write_rows(rows: list[dict]) -> None:
     from common import db
 
     con = db.connect()
@@ -325,7 +385,7 @@ def cmd_merge() -> None:
     for r in rows:
         r["toronto"] = "yes" if r["sentence_id"].split(":")[0] in toronto else "no"
     with open(ROWS, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w = csv.DictWriter(f, fieldnames=[*[k for k in rows[0] if k != "toronto"], "toronto"])
         w.writeheader()
         w.writerows(rows)
     print(f"{len(rows)} statements written to {ROWS.relative_to(config.ROOT)}")
@@ -356,8 +416,15 @@ def cmd_report() -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=["sample", "merge", "report"])
-    {"sample": cmd_sample, "merge": cmd_merge, "report": cmd_report}[ap.parse_args().command]()
+    commands = {
+        "sample": cmd_sample,
+        "merge": cmd_merge,
+        "report": cmd_report,
+        "sample2": cmd_sample2,
+        "merge2": cmd_merge2,
+    }
+    ap.add_argument("command", choices=list(commands))
+    commands[ap.parse_args().command]()
 
 
 if __name__ == "__main__":

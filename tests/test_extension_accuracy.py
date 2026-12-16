@@ -221,3 +221,29 @@ def test_committed_check_holds_ids_and_labels_only():
         "statement_true",
         "toronto",
     ]
+
+
+def test_changed_groups_are_those_whose_sentences_differ():
+    old = [
+        {"sentence_id": "a:b:1", "groups": ["person_not_driver"]},
+        {"sentence_id": "a:b:2", "groups": ["driver_as_vehicle"]},
+        {"sentence_id": "a:b:3", "groups": ["no_agent"]},
+    ]
+    new = [
+        {"sentence_id": "a:b:1", "groups": ["driver"]},
+        {"sentence_id": "a:b:2", "groups": ["driver_as_vehicle"]},
+        {"sentence_id": "a:b:3", "groups": ["no_agent"]},
+    ]
+    assert er.changed_groups(old, new) == ["person_not_driver", "driver"]
+    assert er.changed_groups(old, old) == []
+
+
+def test_a_second_draw_takes_only_the_changed_groups():
+    rows = [
+        {"sentence_id": f"a:b:{i}", "groups": [g], "sentence": f"Sentence {g} {i}."}
+        for g in er.GROUPS
+        for i in range(5)
+    ]
+    out = er.draw(rows, set(), groups=["driver"])
+    assert len(out["driver"]) == 5
+    assert all(out[g] == [] for g in er.GROUPS if g != "driver")
