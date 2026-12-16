@@ -3,7 +3,7 @@
     python site/build.py
 
 Every rate on the page is read from analysis/tables/ or eval/reports/, so the site
-cannot drift from the published tables. Design brief: docs/site-design.md.
+cannot drift from the published tables.
 """
 
 import csv

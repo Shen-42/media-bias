@@ -15,8 +15,8 @@ import contract from "./rows.contract.json";
 // 1. The popup's tags must account for its count: every counted sentence that does not
 //    show a driver hitting carries a tag that says how it is worded. The contract file is
 //    written by tests/test_score_summary.py from nlp/score.py. Part of `npm test`.
-// 2. The accuracy figures must be measured (docs/designs/extension-newcomer.md, 2g) and
-//    under the stop rule (R3). In `npm test` this part starts to run once the measurement
+// 2. The accuracy figures must be measured (eval/extension_rows.py) and
+//    under the stop rule. In `npm test` this part starts to run once the measurement
 //    is committed (eval/reports/extension_rows.csv), so a placeholder cannot come back.
 
 it("has a tag for every counted pattern", () => {

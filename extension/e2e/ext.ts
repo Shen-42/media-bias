@@ -8,7 +8,7 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist-e2e");
 // The helpers ask Chrome for a tab id, a stored value or the badge from that tab. They used
 // to ask through the background worker. Chrome stops an idle worker, and on Chrome 113 the
 // handle Playwright held then lost chrome.tabs and chrome.storage part-way through a file
-// (e2e/min-version.md). A tab of the extension has the same chrome.* calls and stays open.
+// (docs/development.md, "Minimum Chrome version"). A tab of the extension has the same chrome.* calls and stays open.
 export async function launch(): Promise<{ context: BrowserContext; extension: string; ext: Page }> {
   const context = await chromium.launchPersistentContext("", {
     channel: process.env.CFL_CHROME ? undefined : "chromium",

@@ -12,7 +12,7 @@ import pkg from "./package.json";
 export default defineManifest({
   manifest_version: 3,
   // The oldest Chrome the bundled labeler was seen to work on
-  // (docs/designs/extension-newcomer.md, 1j).
+  // (docs/development.md, "Minimum Chrome version").
   minimum_chrome_version: "113",
   name: "Crash Framing Labels",
   version: pkg.version,

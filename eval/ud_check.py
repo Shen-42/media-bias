@@ -1,7 +1,7 @@
 """Component check: passive detection (nlp.rules.is_passive) on UD English EWT test.
 
 Gold: a participle (xpos VBN) is passive if it carries Voice=Pass or has an aux:pass /
-nsubj:pass / csubj:pass dependent. Reported separately from end-to-end metrics (CLAUDE.md).
+nsubj:pass / csubj:pass dependent. Reported separately from end-to-end metrics.
 Data: UD_English-EWT (CC BY-SA 4.0), downloaded to data/ud/ (not committed).
 """
 

@@ -22,7 +22,7 @@ export interface PageSentence {
 
 // The tags of one sentence. A quoted or unclear sentence gets only its own tag, plus the
 // "accident" tag: it is not counted. "Driver shown hitting" goes only to a
-// sentence that is not in the counted group (docs/designs/extension-newcomer.md, 2b).
+// sentence that is not in the counted group, so the tags account for the count.
 export function tagsFor(s: ScoredSentence): Tag[] {
   const p = s.patterns;
   const own: Tag[] = s.quoted ? ["quoted"] : p.unclear ? ["unclear"] : p.driver_not_agent ? rowsFor(p) : ["driver"];

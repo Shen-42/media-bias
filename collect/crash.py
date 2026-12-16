@@ -1,4 +1,4 @@
-"""Article metadata, crash linking and police-release linking (PLAN.md §6 steps 4, 5, 7).
+"""Article metadata, crash linking and police-release linking.
 
 Runs after nlp.sentences (it needs crash sentences). All rules are lexical and explainable.
 """

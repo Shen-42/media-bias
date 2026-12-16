@@ -13,7 +13,7 @@ user_agent = "media-bias-research/0.1 (non-commercial academic crawler)"
 min_delay_s = 2.0
 timeout_s = 45
 
-# Outlets in scope after the Phase 0 source check (docs/sources.md, DECISIONS.md D-19..D-23).
+# Outlets in scope after the source check (docs/sources.md, D-19..D-23).
 [outlets.citynews]
 name = "CityNews Toronto"
 domain = "toronto.citynews.ca"
@@ -36,7 +36,7 @@ domain = "www.cbc.ca"
 path_prefix = "/news/canada/toronto/"
 crawl_delay_s = 2.0
 
-# Comparison outlets (PLAN.md nice-to-haves, D-99). Stored in data/compare.sqlite, never in
+# Comparison outlets (D-99). Stored in data/compare.sqlite, never in
 # the main corpus. group = "urbanist": Toronto cycling or urbanist outlets.
 [outlets.spacing]
 name = "Spacing Toronto"

@@ -1,4 +1,4 @@
-"""Sample test and dev sentences for the annotator subagents (PLAN.md §10, D-26, D-37).
+"""Sample test and dev sentences for the annotator subagents (D-26, D-37).
 
 Three sets, each with a random part (headline metrics) and, for test, a disagreement part:
 - crash: crash sentences, labels voice, driver_reference, focus, vru_as_actor, accident_term

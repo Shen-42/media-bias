@@ -2,7 +2,7 @@ import { beforeEach, expect, it } from "vitest";
 import type { PageText } from "../pageText";
 import { type Highlighter, installHighlighter } from "./highlighter";
 
-// How the page is read (docs/designs/extension-newcomer.md, 1e). jsdom has no layout, so
+// How the page is read. jsdom has no layout, so
 // hidden text and CSS text-transform are tested in a real browser (e2e/page.spec.ts).
 const g = globalThis as typeof globalThis & { __cfl?: Highlighter };
 const P = "A cyclist was struck by a pickup truck on Bloor Street on Monday night, police say. ";

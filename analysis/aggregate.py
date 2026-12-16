@@ -1,4 +1,4 @@
-"""Aggregate framing rates with bootstrap CIs over articles (PLAN.md §10, §11 Phase 3).
+"""Aggregate framing rates with bootstrap CIs over articles.
 
 Outputs only aggregates (analysis/tables/*.csv), which may be published. Primary analysis:
 initial reports, canonical copies, newsroom + police-matched text kept separate from quotes.
@@ -258,7 +258,7 @@ def build_tables(
 
 
 def matched_bias_check(arts: pd.DataFrame, sents: pd.DataFrame) -> pd.DataFrame:
-    """Compare articles with and without an archived, linked release (PLAN.md §6 step 2)."""
+    """Compare articles with and without an archived, linked release."""
     rows = []
     for linked, sub in arts.groupby("linked"):
         users = sub["road_users"].map(lambda s: json.loads(s) if s else [])

@@ -1,6 +1,6 @@
 // Every reader-facing string of the popup, the cards, the toolbar and the About page's
-// figures (docs/designs/extension-newcomer.md, "Exact popup text"). Each function takes
-// numbers or words and returns the exact text; copy.test.ts holds the design's tables.
+// figures, kept in one file so the wording can be checked. Each function takes
+// numbers or words and returns the exact text; copy.test.ts holds the expected text.
 //
 // Voice: "we" for what happened on this page, "this tool" for what the tool is or cannot do.
 // No Toronto figure is typed here: the Toronto line takes its numbers from the study's

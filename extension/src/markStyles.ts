@@ -1,6 +1,6 @@
 import type { Tag } from "./copy";
 
-// One style per tag (docs/designs/extension-newcomer.md, 2e), used for the marks in the
+// One style per tag, used for the marks in the
 // article and for the same words in the popup's list. Tags differ in the line's style and
 // thickness, not only in colour. Each colour is [light mode, dark mode]. The tints are
 // faint, so the text on them keeps a contrast of at least 4.5:1 (markStyles.test.ts).

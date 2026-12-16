@@ -1,4 +1,4 @@
-"""Comparison tables for the nice-to-haves (D-99 to D-101).
+"""Comparison tables for the comparison corpora (D-99 to D-101).
 
 Crash framing rates in body sentences of initial reports, by comparison group:
   urbanist: Toronto mainstream outlets (main corpus) against Spacing, The Local and

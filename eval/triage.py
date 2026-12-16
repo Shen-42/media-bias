@@ -1,4 +1,4 @@
-"""Agreement-based triage (PLAN.md §9.5). Agreement is not accuracy; this only picks rows."""
+"""Agreement-based triage. Agreement is not accuracy; this only picks rows."""
 
 from collections import defaultdict
 

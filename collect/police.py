@@ -1,4 +1,4 @@
-"""Toronto Police news releases from Wayback Machine copies only (PLAN.md §6 step 2).
+"""Toronto Police news releases from Wayback Machine copies only.
 
 The TPS site blocks scripted access, so releases are read from the Internet Archive.
 Release IDs are sequential; only archived IDs can be collected (about 42% of the window).

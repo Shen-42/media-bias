@@ -1,4 +1,4 @@
-"""SetFit end model (all-MiniLM-L6-v2) trained on Snorkel labels (PLAN.md §8.1, D-35)."""
+"""SetFit end model (all-MiniLM-L6-v2) trained on Snorkel labels (D-35)."""
 
 import random
 
