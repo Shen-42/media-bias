@@ -151,7 +151,11 @@ export function accidentLine(a: number): string | null {
 // --- sentence list ----------------------------------------------------------------------
 
 export const LIST = {
-  heading: (count: number) => `The sentences (${count})`,
+  // The count matches the main line: how many of the listed sentences it counts.
+  heading: (count: number, counted: number) =>
+    counted === count
+      ? `The sentences (${count})`
+      : `The sentences (${count}): ${counted} counted, ${count - counted} not counted`,
   headline: "Headline",
   show: "Show in article",
   means: "What this means",
@@ -192,12 +196,14 @@ export function badgeTitle(summary: Summary): string {
 const pct = (x: number) => Math.round(100 * x);
 
 export const RESEARCHER = "Researcher details";
+// The popup never says "the study" without saying which one.
+export const STUDY = "this project's study of Toronto crash news";
 
 export function studyDirection(part: Summary["body"]): string {
   const base = `${part.k} of ${part.n} sentences do not show a driver doing the hitting`;
   if (!part.rate) return `${base}. Too few sentences for a rate.`;
   const { value, lo, hi } = part.rate;
-  return `${base}: ${pct(value)}% (95% interval ${pct(lo)}–${pct(hi)}%). This is the direction the study reports.`;
+  return `${base}: ${pct(value)}% (95% interval ${pct(lo)}–${pct(hi)}%). This is the direction ${STUDY} reports.`;
 }
 
 // The share of Toronto crash sentences that showed a driver hitting, from the study's
@@ -212,7 +218,7 @@ export function torontoLine(reference: Summary["reference"]): string | null {
   return `For comparison, in first reports of Toronto crashes by CityNews, CTV and Global (2023–2026), ${t}% of crash sentences in article text showed a driver doing the hitting. Counting any person shown hitting as a driver, it's ${tp}%. This isn't a target, and it isn't an average for other places.`;
 }
 
-export const POOLED = "Police and newsroom wording are counted together here. The study reports them separately.";
+export const POOLED = `Police and newsroom wording are counted together here. ${STUDY[0].toUpperCase()}${STUDY.slice(1)} reports them separately.`;
 
 export const LIMITS = [
   "Car makes and models land in “Something other than a person”.",

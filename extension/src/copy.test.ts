@@ -225,3 +225,15 @@ it("writes the accuracy lines from the measured figures", () => {
   expect(lines.weighted).toContain("4% false (2–7%)");
   expect(lines.misses).toContain("9% (6–13%)");
 });
+
+it("the list heading says how many of its sentences the main line counts", () => {
+  expect(copy.LIST.heading(10, 7)).toBe("The sentences (10): 7 counted, 3 not counted");
+  expect(copy.LIST.heading(5, 5)).toBe("The sentences (5)");
+});
+
+it("the popup names the study", () => {
+  expect(copy.POOLED).toContain("This project's study of Toronto crash news reports them");
+  const part = { n: 10, k: 7, rate: { value: 0.7, lo: 0.4, hi: 0.9 } } as never;
+  expect(copy.studyDirection(part)).toContain("this project's study of Toronto crash news reports");
+  expect(copy.studyDirection(part)).not.toContain("the study");
+});

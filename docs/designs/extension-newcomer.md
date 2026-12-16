@@ -501,7 +501,7 @@ Under the rows, when two rows share a sentence: "A sentence can be in more than 
 
 Separate line, only when present: "{a} sentence uses the word “accident”." or "{a} sentences use the word “accident”."
 
-**Sentence list.** Heading: "The sentences ({count})". Each item gives everything a card gives (author's decision 9):
+**Sentence list.** Heading: "The sentences ({count})" when the main line counts every listed sentence; otherwise "The sentences ({count}): {counted} counted, {rest} not counted", so the count matches the main line (changed 2026-12-16). Each item gives everything a card gives (author's decision 9):
 
 1. The sentence's original text, with the marked words underlined in the same style as in the article. The headline has the label "Headline" before it.
 2. One tag per row it is in, using the row text (none for a quoted or unclear sentence). Other tags: "A driver shown hitting"; "Unclear"; "Inside quotation marks: not counted"; "Uses the word “accident”".
@@ -531,9 +531,9 @@ A card's title is the tag. Card buttons: "How this works" and "Close". Where two
 
 **Researcher details** (collapsed; control text "Researcher details"):
 
-- With n ≥ 3: "{k} of {n} sentences do not show a driver doing the hitting: {pct}% (95% interval {lo}–{hi}%). This is the direction the study reports." With n < 3: "{k} of {n} sentences do not show a driver doing the hitting. Too few sentences for a rate."
+- With n ≥ 3: "{k} of {n} sentences do not show a driver doing the hitting: {pct}% (95% interval {lo}–{hi}%). This is the direction this project's study of Toronto crash news reports." With n < 3: "{k} of {n} sentences do not show a driver doing the hitting. Too few sentences for a rate."
 - On every page that has a count: "For comparison, in first reports of Toronto crashes by CityNews, CTV and Global (2023–2026), {t}% of crash sentences in article text showed a driver doing the hitting. Counting any person shown hitting as a driver, it's {tp}%. This isn't a target, and it isn't an average for other places." `{t}` is `round(100 × (1 − reference.body.driver_not_agent))` and `{tp}` the same from `driver_not_agent_people`, the count that treats a person shown hitting as a driver. Today they are 6 and 9.
-- "Police and newsroom wording are counted together here. The study reports them separately."
+- "Police and newsroom wording are counted together here. This project's study of Toronto crash news reports them separately."
 - The accuracy lines, built from `accuracy.json` (2g) (**Default**: these templates):
     - "How often the tool was wrong, in {N} sentences from crash stories by CityNews, CTV and Global, {T} of them about Toronto, judged by an LLM annotator, not a human:" (`{N}` is the number of distinct sentences checked and `{T}` the number from stories about a Toronto crash; changed on 2026-12-16 from "sentences from Toronto news", which was wrong: the check drew from the study's crash stories in every city)
     - for the no-hitter row: "We didn't find anyone shown hitting: in {f} of {m}, the sentence did show one ({pct}%, 95% interval {lo}–{hi}%)."

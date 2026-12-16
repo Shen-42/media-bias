@@ -186,6 +186,7 @@ export function App(props: { startLabeler: () => Labeler; browser?: Browser }) {
         <div className="scroll">
           <Sentences
             sentences={state.labeled.sentences}
+            counted={copy.counts(state.labeled.summary).n}
             highlights={state.highlights}
             unmarked={state.unmarked}
             missing={state.missing}
@@ -201,6 +202,7 @@ export function App(props: { startLabeler: () => Labeler; browser?: Browser }) {
 
 function Sentences(props: {
   sentences: ScoredSentence[];
+  counted: number;
   highlights: boolean;
   unmarked: number;
   missing?: number;
@@ -211,7 +213,7 @@ function Sentences(props: {
   return (
     <section className="sentences" aria-labelledby="sentences-h">
       <div className="bar">
-        <h2 id="sentences-h">{copy.LIST.heading(sentences.length)}</h2>
+        <h2 id="sentences-h">{copy.LIST.heading(sentences.length, props.counted)}</h2>
         {highlights && (
           <button type="button" onClick={props.onClear}>
             {copy.LIST.clear}

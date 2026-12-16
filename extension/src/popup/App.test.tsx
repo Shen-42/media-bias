@@ -169,7 +169,7 @@ it.each([
     expect(result.querySelector("ul.rows")).toBeNull();
     expect(result.textContent).not.toMatch(/not counted\.$/);
     expect(screen.getByText(copy.WHY.fault)).toBeTruthy();
-    expect(screen.getByText(copy.LIST.heading(report.sentences.length))).toBeTruthy();
+    expect(screen.getByText(copy.LIST.heading(report.sentences.length, report.summary.body.n))).toBeTruthy();
     expect(document.body.textContent).not.toContain("For comparison");
     expect(document.body.textContent).not.toContain("do not show a driver");
     expect(copy.badgeText(report.summary)).toBe("");
@@ -207,7 +207,7 @@ it("keeps the study's direction, the Toronto line and the code names in research
   const { k, rate } = labeled.summary.body;
   const pct = (x: number) => Math.round(100 * x);
   expect(details.textContent).toContain(
-    `${k} of ${n} sentences do not show a driver doing the hitting: ${pct(rate!.value)}% (95% interval ${pct(rate!.lo)}–${pct(rate!.hi)}%). This is the direction the study reports.`,
+    `${k} of ${n} sentences do not show a driver doing the hitting: ${pct(rate!.value)}% (95% interval ${pct(rate!.lo)}–${pct(rate!.hi)}%). This is the direction this project's study of Toronto crash news reports.`,
   );
   // the Toronto figures come from the result's reference, which the labeler reads from the
   // study's table; none is typed here

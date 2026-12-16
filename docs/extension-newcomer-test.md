@@ -69,9 +69,9 @@ They reported these outside their answers. The first two were fixed on 16 Decemb
 
 - "A cyclist collided with a car at Harbord Street." is labelled "The pedestrian or cyclist shown as acting", but its suggestion said "The vehicle is the actor; vehicles are driven by people." Two readers called this a contradiction. Fixed: advice names a driver or a vehicle only when the row says that is what the sentence shows hitting, so this sentence now gets no advice. A test checks every row and suggestion pair on the template suite.
 - "A cyclist was killed in an accident with a truck on Bloor." The advice says to name the driver as the actor, but the rewrite still names no driver. The advice also contained the term "(nominal)". Fixed: the term is gone, and the note on that rewrite now ends "This rewrite changes only that word."
-- "Someone hit a cyclist on Dundas Street." is shown as unclear, although the sentence names "Someone".
-- The list is headed "The sentences (10)" while the main number counts 7. The popup does not say that the gap is the headline and the two uncounted sentences.
-- Researcher details says "This is the direction the study reports" without naming the study.
+- "Someone hit a cyclist on Dundas Street." is shown as unclear, although the sentence names "Someone". Fixed 2026-12-16: "someone" now goes in the "A person shown hitting, but not called a driver" row (D-130). The test page now uses "Something hit a cyclist" for the unclear case.
+- The list is headed "The sentences (10)" while the main number counts 7. The popup does not say that the gap is the headline and the two uncounted sentences. Fixed 2026-12-16: the heading now reads "The sentences (10): 7 counted, 3 not counted".
+- Researcher details says "This is the direction the study reports" without naming the study. Fixed 2026-12-16: it now says "this project's study of Toronto crash news".
 
 ## Answers as written: new popup (0.4.0)
 
