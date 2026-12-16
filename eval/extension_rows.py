@@ -270,6 +270,8 @@ def figures(rows: list[dict], pop: dict[str, int]) -> dict:
     claims = {**false, "no_agent": 0}
     return {
         "total": len({r["sentence_id"] for r in rows}),
+        # the study's crash articles cover every city the three outlets report on
+        "toronto": len({r["sentence_id"] for r in rows if r.get("toronto") == "yes"}),
         "groups": groups,
         "weighted": _weighted(claims, n, pop),
         "weighted_with_misses": _weighted(false, n, pop),
@@ -316,6 +318,12 @@ def cmd_merge() -> None:
     with open(ANSWERS) as f:
         answers = [json.loads(line) for line in f]
     rows = merge(key, answers)
+    from common import db
+
+    con = db.connect()
+    toronto = {r["id"] for r in con.execute("SELECT id FROM articles WHERE is_toronto = 1")}
+    for r in rows:
+        r["toronto"] = "yes" if r["sentence_id"].split(":")[0] in toronto else "no"
     with open(ROWS, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
@@ -328,7 +336,10 @@ def cmd_report() -> None:
     a = accuracy()
     if a.get("pending"):
         raise SystemExit("not measured yet: eval/reports/extension_rows.csv is missing")
-    print(f"sentences checked: {a['total']} (LLM annotator, not a human)")
+    print(
+        f"sentences checked: {a['total']}, {a['toronto']} of them about Toronto"
+        " (LLM annotator, not a human)"
+    )
     for g in GROUPS:
         s = a["groups"][g]
         if not s["n"]:

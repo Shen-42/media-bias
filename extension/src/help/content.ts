@@ -1,4 +1,4 @@
-import { ACCURACY_PENDING, type Accuracy, HELP, TAGS, accuracyLines } from "../copy";
+import { ACCURACY_PENDING, ACCURACY_SOURCE, type Accuracy, HELP, TAGS, accuracyLines } from "../copy";
 import { STUDIES } from "./studies";
 
 // The help page's text (docs/designs/extension-newcomer.md, Appendix A). Reader-facing
@@ -18,7 +18,7 @@ function accuracy(a: Accuracy): Block[] {
   const w = a.pending ? null : a.weighted;
   const v = a.pending ? null : a.weighted_with_misses;
   return [
-    `We checked ${a.pending ? 0 : a.total} sentences from Toronto news. An LLM annotator, not a human, judged each one.`,
+    `We checked ${a.pending ? "" : ACCURACY_SOURCE(a.total, a.toronto)}. An LLM annotator, not a human, judged each one.`,
     lines.groups,
     `Across all statements: ${w?.pct}% were false (${w?.lo}–${w?.hi}%). Counting every miss in “${TAGS.no_agent}” as false: ${v?.pct}% (${v?.lo}–${v?.hi}%).`,
   ];

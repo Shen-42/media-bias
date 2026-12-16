@@ -167,6 +167,8 @@ def checked(group: str, n: int, false: int) -> list[dict]:
             "sentence_id": f"{group}{i}:b:0",
             "group": group,
             "statement_true": "no" if i < false else "yes",
+            # every third sentence is from a story about Toronto
+            "toronto": "yes" if i % 3 == 0 else "no",
         }
         for i in range(n)
     ]
@@ -179,6 +181,7 @@ def test_figures():
     pop = dict.fromkeys(er.GROUPS, 0) | {"no_agent": 500, "driver_as_vehicle": 400, "driver": 100}
     f = er.figures(made, pop)
     assert f["total"] == 140
+    assert f["toronto"] == 20 + 20 + 7
     lo, hi = wilson(6, 60)
     assert f["groups"]["no_agent"] == {
         "n": 60,
@@ -216,4 +219,5 @@ def test_committed_check_holds_ids_and_labels_only():
         "annotator_hitter",
         "annotator_vru_as_actor",
         "statement_true",
+        "toronto",
     ]

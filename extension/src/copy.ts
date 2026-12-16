@@ -254,10 +254,17 @@ export type Accuracy =
   | {
       pending?: false;
       total: number;
+      // how many of the checked sentences are from a story about a Toronto crash
+      toronto: number;
       groups: Record<Group, GroupAccuracy>;
       weighted: Weighted;
       weighted_with_misses: Weighted;
     };
+
+// Where the checked sentences come from. The study's crash stories are from three
+// outlets and from every city they cover, so most of the sentences are not about Toronto.
+export const ACCURACY_SOURCE = (total: number, toronto: number) =>
+  `${total} sentences from crash stories by CityNews, CTV and Global, ${toronto} of them about Toronto`;
 
 export const ACCURACY_PENDING = "Accuracy figures are not measured yet.";
 
@@ -276,7 +283,7 @@ export function accuracyLines(a: Accuracy): { intro: string; groups: string[]; w
   const w = a.weighted;
   const v = a.weighted_with_misses;
   return {
-    intro: `How often the tool was wrong, in ${a.total} sentences from Toronto news, judged by an LLM annotator, not a human:`,
+    intro: `How often the tool was wrong, in ${ACCURACY_SOURCE(a.total, a.toronto)}, judged by an LLM annotator, not a human:`,
     groups: GROUPS.map((g) => groupLine(g, a.groups[g])),
     weighted: `Across all statements, weighted by how common each is: ${w.pct}% false (${w.lo}–${w.hi}%).`,
     misses: `Counting a miss in “${TAGS.no_agent}” as false: ${v.pct}% (${v.lo}–${v.hi}%). The gap between these two figures comes from the wording of that row. The parser is no more accurate.`,

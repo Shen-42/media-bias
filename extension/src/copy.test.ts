@@ -201,6 +201,7 @@ it("writes the accuracy lines from the measured figures", () => {
   const g = (f: number, n: number, all = false) => ({ n, false: f, lo: 0.01, hi: 0.2, all_checked: all });
   const lines = copy.accuracyLines({
     total: 300,
+    toronto: 64,
     groups: {
       no_agent: g(6, 60),
       driver_as_vehicle: g(3, 60),
@@ -214,7 +215,7 @@ it("writes the accuracy lines from the measured figures", () => {
   })!;
   const pct = (x: number) => `${Math.round(100 * x)}%`;
   expect(lines.intro).toBe(
-    "How often the tool was wrong, in 300 sentences from Toronto news, judged by an LLM annotator, not a human:",
+    "How often the tool was wrong, in 300 sentences from crash stories by CityNews, CTV and Global, 64 of them about Toronto, judged by an LLM annotator, not a human:",
   );
   expect(lines.groups[0]).toBe(
     `We didn't find anyone shown hitting: in 6 of 60, the sentence did show one (${pct(0.1)}, 95% interval ${Math.round(1)}–${Math.round(20)}%).`,

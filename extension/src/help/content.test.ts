@@ -10,6 +10,7 @@ const pending: Accuracy = { pending: true };
 const g = (f: number, n: number) => ({ n, false: f, lo: 0.01, hi: 0.2, all_checked: false });
 const measured: Accuracy = {
   total: 321,
+  toronto: 70,
   groups: {
     no_agent: g(6, 60),
     driver_as_vehicle: g(3, 60),
@@ -67,7 +68,7 @@ it("says the accuracy figures are not measured while the file is a placeholder",
 it("builds the accuracy section from the measured figures", () => {
   render(root(), measured);
   const section = document.getElementById("accuracy")!;
-  expect(section.textContent).toContain("We checked 321 sentences from Toronto news. An LLM annotator, not a human, judged each one.");
+  expect(section.textContent).toContain("We checked 321 sentences from crash stories by CityNews, CTV and Global, 70 of them about Toronto. An LLM annotator, not a human, judged each one.");
   expect(section.querySelectorAll("li")).toHaveLength(6);
   expect(section.textContent).toContain(
     "Across all statements: 4% were false (2–7%). Counting every miss in “We didn't find anyone shown hitting” as false: 9% (6–13%).",
