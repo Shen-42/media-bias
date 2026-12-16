@@ -43,10 +43,10 @@ It marks the labeled phrases with highlights (the browser's CSS Custom Highlight
 ## Permissions
 
 - `activeTab`: lets the extension read the tab you are on, only after you click its toolbar button.
-- `scripting`: runs the small script that copies the headline and article text from that tab and mark the labeled phrases.
+- `scripting`: runs the small script that copies the headline and article text from that tab and marks the labeled phrases.
 - `storage`: keeps the result in session memory, as described above.
 
-The extension's background worker only clears the toolbar badge and the saved result when a tab goes to a new page, . The popup's **About** button opens the extension's own About page, which is part of the package.
+The extension's background worker only clears the toolbar badge and the saved result when a tab goes to a new page. The popup's **About** button opens the extension's own About page, which is part of the package.
 
 The extension has no access to any website until you click its button.
 

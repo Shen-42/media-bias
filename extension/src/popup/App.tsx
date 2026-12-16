@@ -5,7 +5,7 @@ import * as copy from "../copy";
 import { chromeVersion, errorDetails } from "../errorDetails";
 import { type Labeler, LabelerError, type Report, type ScoredSentence, type Step } from "../labeler";
 import { listCss } from "../markStyles";
-import { type Tagged, clearer, pageSentences, tagged } from "../marks";
+import { type Tagged, advice, clearer, pageSentences, tagged } from "../marks";
 import { PageError, type PageText, pageOf } from "../pageText";
 import { ROW_PATTERNS } from "../patterns";
 
@@ -289,6 +289,7 @@ function SentenceRow(props: { id: string; s: ScoredSentence; open: boolean; miss
               </p>
             );
           })}
+          {advice(s) && <p className="sugg">{advice(s)}</p>}
           {clearer(s).map((text) => (
             <p className="sugg" key={text}>
               <b>{copy.LIST.suggested}</b> {text}

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Crash Framing Labels logo, master drawing. A blue diamond with a thin white edge and
+       two white lines of "text", the second shorter. Used as drawn at 48 px and above;
+       logo-16.svg and logo-32.svg are redrawn on their own pixel grids. -->
+  <path d="M64 5L123 64 64 123 5 64Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M64 8.54L119.46 64 64 119.46 8.54 64Z" fill="#1558b0" stroke="#1558b0" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M40 40h48v16H40zM40 72h32v16H40z" fill="#fff"/>
+</svg>

@@ -8,7 +8,7 @@ export interface Highlighter {
   scrollTo(index: number): boolean;
   clear(): void;
   // the open card's text, for tests (the card is in a closed shadow root)
-  cardText(): { title: string; body: string; clearer: string[] }[];
+  cardText(): { title: string; body: string; clearer: string[]; advice: string | null }[];
 }
 
 // Injected into the article tab with chrome.scripting.executeScript({ func }), so it must
@@ -327,6 +327,13 @@ export function installHighlighter(): void {
       s.append(label, ` ${text}`);
       box.append(s);
     }
+    // advice stands where a rewritten sentence would: the sentence names no one as hitting
+    for (const text of new Set(hits.flatMap((m) => (m.advice ? [m.advice] : [])))) {
+      const s = document.createElement("p");
+      s.className = "s";
+      s.textContent = text;
+      box.append(s);
+    }
     const row = document.createElement("div");
     row.className = "r";
     const close = document.createElement("button");
@@ -400,7 +407,7 @@ export function installHighlighter(): void {
         kind: document.contentType === "application/pdf" ? "pdf" : "html",
       };
     },
-    cardText: () => cardMarks.map((m) => ({ title: m.title, body: m.body, clearer: m.clearer })),
+    cardText: () => cardMarks.map((m) => ({ title: m.title, body: m.body, clearer: m.clearer, advice: m.advice })),
     show(sentences, css) {
       api.clear();
       // the same main text that read() gave the labeler; the headline may sit outside it

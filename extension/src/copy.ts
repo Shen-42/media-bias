@@ -92,6 +92,17 @@ export const LIST = {
   suggested: "Suggested wording:",
 };
 
+// Shown in place of a rewritten sentence when a sentence names no one and nothing as
+// hitting. A rewrite would have to put someone there ("A driver struck…"), and the sentence
+// never said so. `text` is the sentence: the advice names who was hit in its words where
+// it can.
+export function sayWho(text: string): string {
+  const cyclist = /\bcyclists?\b/i.exec(text)?.[0].toLowerCase();
+  const pedestrian = /\bpedestrians?\b/i.exec(text)?.[0].toLowerCase();
+  const who = cyclist && pedestrian ? "person" : (cyclist ?? pedestrian ?? "person");
+  return `Say who or what hit the ${who}, if it's known.`;
+}
+
 // --- toolbar ----------------------------------------------------------------------------
 
 // The counted sentences, headline and article text together, as the reader sees them.

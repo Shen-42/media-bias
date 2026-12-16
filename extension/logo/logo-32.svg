@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The logo on a 32 px grid: a 2 px white edge, lines 4 px thick with a 4 px gap. -->
+  <path d="M16 1.2L30.8 16 16 30.8 1.2 16Z" fill="#fff" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M16 3.46L28.54 16 16 28.54 3.46 16Z" fill="#1558b0" stroke="#1558b0" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M10 10h12v4H10zM10 18h8v4h-8z" fill="#fff"/>
+</svg>
