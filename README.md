@@ -8,8 +8,6 @@
 
 **[Get the Chrome extension](https://chromewebstore.google.com/detail/crash-framing-labels/hcgjpegpfefnjjjeoipkmjomfcfholnj)**
 
-<img src="site/popup.png" width="320" alt="The extension's popup: 2 of 8 crash sentences show a driver doing the hitting, with each sentence tagged.">
-
 **[Read the summary](https://shen-42.github.io/media-bias/)**, or the full results in [`docs/writeup.md`](docs/writeup.md).
 
 > The test labels behind every accuracy figure came from an LLM annotator (a Claude Code subagent given only the codebook and the raw sentences), not a human. Accuracy here means agreement with an LLM reading of the codebook. The pipeline itself calls no LLM APIs.
