@@ -1,6 +1,6 @@
 # DRAFT, not applied: second correction, to be added to `docs/correction-2026-12-15.md`
 
-Status: dry run on database copies, 16 December 2026 (codebook v1.9, D-116 to D-120). The published tables are unchanged. Figures marked † are incomplete until police matching, coreference and the model labels have been run on the newly included articles. That run is stopped: the trained model for `thematic_frame` and `vru_conduct_detail` was never saved to disk, so it cannot be applied to the new articles as it was (D-120). Every annotator mentioned here is an LLM annotator, not a human.
+Status: dry run on database copies, 16 December 2026 (codebook v1.9, D-116 to D-119, D-125). The published tables are unchanged. Figures marked † are incomplete until police matching, coreference and the model labels have been run on the newly included articles. That run is stopped: the trained model for `thematic_frame` and `vru_conduct_detail` was never saved to disk, so it cannot be applied to the new articles as it was (D-125). Every annotator mentioned here is an LLM annotator, not a human.
 
 **What was wrong.** Two errors, both found while checking the browser extension against the study's articles.
 
