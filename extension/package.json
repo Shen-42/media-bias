@@ -1,7 +1,7 @@
 {
   "name": "media-bias-extension",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Counts how many sentences in a pedestrian or cyclist crash story show a driver doing the hitting, and marks the words behind each.",
   "type": "module",
   "scripts": {
