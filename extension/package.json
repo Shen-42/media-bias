@@ -14,7 +14,7 @@
     "release-check": "RELEASE_CHECK=1 vitest run src/releaseCheck.test.ts",
     "e2e": "npm run prepare-pyodide && E2E=1 vite build --outDir dist-e2e && tsc -p e2e --noEmit && playwright test -c e2e",
     "check-manifest": "node scripts/check-manifest.mjs dist",
-    "icons": "python3 scripts/make_icons.py"
+    "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
