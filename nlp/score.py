@@ -46,6 +46,8 @@ WEAPON_NOUNS = {
 }  # fmt: skip
 # what a collision does to the person struck: "struck and killed", "hit and dragged"
 HARM_VERBS = {"kill", "injure", "hurt", "wound", "drag", "pin", "knock", "throw", "crush", "trap"}
+# "a crowd of pedestrians": the people struck are the noun after "of"
+GROUP_NOUNS = {"group", "crowd", "pair", "couple", "number"}
 DRIVER_OF = re.compile(r"\bdriver(s?) of\b", re.I)
 
 
@@ -121,6 +123,22 @@ def _joined_verbs(v) -> list:
     return out
 
 
+def _stands_for(t):
+    """The noun a party word stands for: "pedestrians who were struck" is about the
+    pedestrians, and "a crowd of pedestrians" is about them too."""
+    if t.lower_ in rules.RELATIVE and t.head.dep_ in ("relcl", "acl") and t.head.head is not t.head:
+        t = t.head.head
+    if t.lemma_.lower() in GROUP_NOUNS:
+        for c in t.children:
+            if c.dep_ == "prep" and c.lower_ == "of":
+                return next((g for g in c.children if g.dep_ == "pobj"), t)
+    return t
+
+
+def _is_name(t) -> bool:
+    return t.ent_type_ == "PERSON" and not any(c.dep_ == "det" for c in t.children)
+
+
 def _parties(sent, imp) -> tuple:
     """(subject, parties to the collision, the struck). The parties are the impact verb's
     subject, objects and by-agent, with those of the verbs joined to it. The struck are
@@ -136,7 +154,7 @@ def _parties(sent, imp) -> tuple:
     struck = list(objects)
     if subj is not None and rules.is_passive(v, bool(rules._objects(v))):
         struck.append(subj)
-    return subj, parties, struck
+    return subj, [_stands_for(t) for t in parties], [_stands_for(t) for t in struck]
 
 
 def is_party_sentence(sent, imp) -> bool:
@@ -154,7 +172,11 @@ def is_party_sentence(sent, imp) -> bool:
     subj, parties, struck = _parties(sent, imp)
     if any(rules.category(t) in ("vru", "vehicle", "driver") for t in parties):
         return True
-    return any(rules.category(t) in ("person", "pronoun") for t in struck)
+    if any(rules.category(t) in ("person", "pronoun") for t in struck):
+        return True
+    # a named victim counts only when the sentence calls it a crash or a hit-and-run; a
+    # vehicle or driver shown hitting them is a party already
+    return any(_is_name(t) for t in struck) and rules.has_collision_noun(sent) is not None
 
 
 def is_near_miss(sent, imp) -> bool:

@@ -233,3 +233,38 @@ def test_a_joined_verb_that_is_not_about_harm_adds_no_party(nlp):
     sent = nlp("Lawyers asked the court to strike down parts of the law and replace them.")[:]
     imp = rules.find_impact(sent)
     assert imp.verb is not None and not is_party_sentence(sent, imp)
+
+
+# Widened after the page check on the study's articles (D-115): a named victim, a group
+# of people, and a relative clause. All sentences are made up.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Maria Lopez, 54, was struck and killed in a hit-and-run on Main Street.",
+        "Police say Daniel Wu was hit in a crash on King Street.",
+        "Maria Lopez was struck by a pickup truck.",
+        "Maria Lopez was struck by a driver who left the scene.",
+        "He struck a crowd of pedestrians.",
+        "She hit a group of cyclists on Bloor Street.",
+        "He struck a group of people outside the mall.",
+        "Three pedestrians who were struck are in hospital.",
+        "Police have named the two people who were hit.",
+    ],
+)
+def test_named_group_and_relative_clause_sentences_are_kept(nlp, text):
+    assert check(nlp, text) == (True, False)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # a name alone: no vehicle or driver shown hitting, and not called a crash
+        "Maria Lopez was struck on Tuesday night.",
+        "Maria Lopez was struck by a falling branch.",
+        "The strike hit a group of companies.",
+        "The storm struck a number of towns.",
+        "The towns that were hit are without power.",
+    ],
+)
+def test_names_groups_and_relative_clauses_without_a_road_party_are_dropped(nlp, text):
+    assert check(nlp, text)[0] is False

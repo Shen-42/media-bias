@@ -244,7 +244,7 @@ The extension passes `is_crash_article` only the sentences it keeps after 1b and
 | `car_only` | Not `report`; the article matches `collect.crash.MOTOR_RE`; and a kept sentence has a vehicle or a driver as a party to the collision, or is a collision-noun sentence that matches `MOTOR_RE` | The car-only message |
 | `none` | Anything else | The not-found message |
 
-*Measured before release (R4).* The page check is run with the small parser on the 2,561 articles the study's filter marked as crash articles (`is_crash = 1` in `data/corpus.sqlite`, before the Toronto filter). The number that do not get `report` is reported. If it is above 2%, the author sees examples before release. It is also run on a random 500 of the articles the study's filter rejected; the number that get `report` is reported with examples. No rule is tuned on either run.
+*Measured before release (R4).* The page check is run with the small parser on the 2,561 articles the study's filter marked as crash articles (`is_crash = 1` in `data/corpus.sqlite`, before the Toronto filter). The number that do not get `report` is reported. If it is above 2%, the author sees examples before release. It is also run on a random 500 of the articles the study's filter rejected; the number that get `report` is reported with examples. No rule is tuned on either run, with two exceptions the author approved on 2026-12-16; both are listed under 1b ("Changes this run prompted").
 
 **1b. Which sentences are kept.** A crash sentence is kept when one of these holds:
 
@@ -252,6 +252,13 @@ The extension passes `is_crash_article` only the sentences it keeps after 1b and
 - It has a collision noun and no impact verb ("a crash on Bloor"), and the sentence matches `collect.crash.VRU_WORD_RE` or `MOTOR_RE`.
 
 A person merely mentioned elsewhere in the sentence does not count.
+
+*Changes this run prompted.* The first R4 run left 105 of 2,561 study crash articles without a report (4.1%). Two changes followed, and the run was the reason for both. Every test sentence for them is made up.
+
+1. *Joined verbs (D-112).* In "he struck and killed a pedestrian" the parser hangs the object on "killed". The check also reads the objects and by-phrases of harm verbs joined to the impact verb (kill, injure, hurt, wound, drag, pin, knock, throw, crush, trap). After it: 98 articles (3.8%).
+2. *Three more kinds of party (D-115).* A relative pronoun stands for its noun ("three pedestrians who were struck"). A group noun with "of" stands for its members ("a crowd of pedestrians"; the group nouns are group, crowd, pair, couple and number). A named person who is struck counts only when a vehicle or driver is shown hitting them, or the sentence has a collision noun ("crash", "collision", "accident", "hit-and-run"). After it: 74 articles (2.9%), and 1 of 500 newly drawn rejected articles gets a report.
+
+The check is not adjusted again on this run (author, 2026-12-16).
 
 *Weapons.* A sentence is dropped when its impact verb is "hit" or "strike" and the verb has a "with" phrase whose object is something used as a weapon: "hit with a bottle", "struck with a knife". The weapon words are a short list in `nlp/score.py` (bottle, knife, bat, hammer, rock, brick, stick, pipe, bar, club, glass, fist, weapon, object). The rule never applies to "collide", "crash" or any other verb, and never when the object is not in the list. These are kept, and each is a test: "A driver collided with a cyclist"; "A man struck her with his car"; "A cyclist was struck with such force that she was thrown"; "A woman was hit while walking with her dog". (Author's rule, 2026-12-16; **Default**: the word list.)
 
@@ -496,7 +503,7 @@ Both controls are `<details>` elements. Above the list while highlights are on: 
 
 | Tag | Explanation |
 |---|---|
-| We didn't find anyone shown hitting | "We didn't find a word in this sentence for who or what did the hitting. This tool can miss a driver that a sentence mentions." |
+| We didn't find anyone shown hitting | "We didn't find a word in this sentence for who or what did the hitting. This tool can miss some." |
 | A vehicle shown hitting | "This sentence shows “{phrase}” doing the hitting." |
 | Something other than a person shown hitting | "This sentence shows “{phrase}” doing the hitting." |
 | A person shown hitting, but not called a driver | "“{phrase}” is shown hitting. The sentence doesn't call this person a driver." |

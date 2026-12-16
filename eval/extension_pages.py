@@ -24,6 +24,7 @@ from nlp.sentences import CANDIDATE_RE
 
 SEED = 20261216
 N_REJECTED = 500
+SEED_2 = 20261217  # a second draw, after the sentence check was widened (D-115)
 REPORT = config.ROOT / "eval" / "reports" / "extension_page_check.csv"
 LOCAL = config.ROOT / "data" / "eval" / "extension_pages"
 
@@ -42,15 +43,16 @@ def kept_texts(nlp, a) -> list[str]:
     ]
 
 
-def dev_recall(nlp, con) -> tuple[int, int, int]:
-    """Gold crash sentences in the dev set: how many the rules find, and how many are still
-    kept after the extension's sentence check and near-miss filter."""
+def dev_recall(nlp, con) -> tuple[int, int, int, list[str]]:
+    """Gold crash sentences in the dev set: how many the rules find, how many are still
+    kept after the extension's sentence check and near-miss filter, and the IDs dropped."""
     with open(config.ROOT / "eval" / "dev_crash.csv") as f:
         gold = [g for g in csv.DictReader(f) if g["set"] == "crash" and g["sample"] == "random"]
     pos = [g["sentence_id"] for g in gold if norm(g["voice"]) is not None]
     marks = ",".join("?" * len(pos))
     text = dict(con.execute(f"SELECT id, text FROM sentences WHERE id IN ({marks})", pos))
     found = kept = 0
+    dropped = []
     for i in pos:
         t = text[i]
         if not CANDIDATE_RE.search(t):
@@ -60,8 +62,11 @@ def dev_recall(nlp, con) -> tuple[int, int, int]:
             continue
         found += 1
         imp = rules.find_impact(sent)
-        kept += score.is_party_sentence(sent, imp) and not score.is_near_miss(sent, imp)
-    return len(pos), found, kept
+        if score.is_party_sentence(sent, imp) and not score.is_near_miss(sent, imp):
+            kept += 1
+        else:
+            dropped.append(i)
+    return len(pos), found, kept, dropped
 
 
 def main() -> None:
@@ -96,6 +101,18 @@ def main() -> None:
         f"({len(gained) / len(sample):.1%}) {dict(Counter(res_r.values()))}"
     )
 
+    first = {a["id"] for a in sample}
+    rest = sorted((a for a in rejected if a["id"] not in first), key=lambda a: a["id"])
+    sample_2 = random.Random(SEED_2).sample(rest, N_REJECTED)
+    res_2 = {a["id"]: page(nlp, a) for a in sample_2}
+    rows += [(i, "study_rejected_sample_2", r) for i, r in res_2.items()]
+    gained_2 = [a for a in sample_2 if res_2[a["id"]] == "report"]
+    lines.append(
+        f"second rejected sample: {len(sample_2)} (seed {SEED_2}, none from the first); "
+        f"report: {len(gained_2)} ({len(gained_2) / len(sample_2):.1%}) "
+        f"{dict(Counter(res_2.values()))}"
+    )
+
     # the "driver of" rule: rejected articles that get a report only because of it
     real = score.DRIVER_OF
     cand = [a for a in rejected if real.search(f"{a['title']} {a['text']}")]
@@ -110,10 +127,11 @@ def main() -> None:
         f'"driver of", {len(affected)} get a report only with the rule'
     )
 
-    n, found, kept = dev_recall(nlp, con)
+    n, found, kept, dropped = dev_recall(nlp, con)
     lines.append(
         f"dev set: {n} gold crash sentences; rules find {found} ({found / n:.3f}); "
-        f"kept after the sentence check and near-miss filter {kept} ({kept / n:.3f})"
+        f"kept after the sentence check and near-miss filter {kept} ({kept / n:.3f}); "
+        f"dropped: {', '.join(dropped) or 'none'}"
     )
 
     with open(REPORT, "w", newline="") as f:
@@ -129,12 +147,14 @@ def main() -> None:
         for title, group in (
             ("STUDY CRASH ARTICLES WITH NO REPORT", [a["id"] for a in lost]),
             ("REJECTED ARTICLES THAT GET A REPORT", [a["id"] for a in gained]),
+            ("SECOND REJECTED SAMPLE: REPORT", [a["id"] for a in gained_2]),
             ('REPORT ONLY BECAUSE OF THE "DRIVER OF" RULE', affected),
         ):
             f.write(f"\n===== {title} ({len(group)}) =====\n")
             for i in group:
                 a = by_id[i]
-                f.write(f"\n[{i}] {res.get(i) or res_r.get(i) or 'report'} | {a['title']}\n")
+                got = res.get(i) or res_r.get(i) or res_2.get(i) or "report"
+                f.write(f"\n[{i}] {got} | {a['title']}\n")
                 crash_s = [
                     r["text"]
                     for r in con.execute(
