@@ -37,6 +37,14 @@ PREP_IMPACT = {
 # "hit and injured by a driver" (codebook 2.1, D-116).
 HARM_LEMMAS = {"kill", "injure", "hurt", "wound", "drag", "pin", "knock", "throw", "crush", "trap"}
 
+# Cues that a person struck was in a vehicle (D-39; codebook 3.3). The possessives need a word
+# boundary: "another car" is not "her car" (D-117).
+OCCUPANT_RE = re.compile(
+    r"driver of|\b(?:his|her|their) car\b|passenger|behind the wheel|inside the vehicle"
+    r"|occupants?|motorcyclist",
+    re.I,
+)
+
 # Codebook 0 (D-03, D-31).
 COLLISION_NOUNS = {"crash", "collision", "accident", "hit-and-run"}
 

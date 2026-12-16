@@ -104,7 +104,10 @@ def process_article(con, nlp_sm, nlp_trf, art, lang: str = "en") -> int:
                 if imp.verb is not None:
                     a, b = imp.tokens[0].idx, imp.tokens[-1].idx + len(imp.tokens[-1])
                     impact_range = (start + a, start + b)
-                for name, (val, ev) in R.label_crash_sentence(sent).items():
+                found = dict(R.label_crash_sentence(sent))
+                if R is rules:  # read by the article filter (collect.crash, D-117)
+                    found["occupant_cue"] = rules.occupant_cue(sent)
+                for name, (val, ev) in found.items():
                     con.execute(
                         "INSERT OR REPLACE INTO labels VALUES (?,?,?,?,?,?)",
                         (sid, name, "rule", str(val).lower(), None, ev),

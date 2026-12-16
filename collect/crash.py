@@ -51,11 +51,7 @@ PERSON_RE = re.compile(
     r"|student|\d+-year-old)s?\b",
     re.I,
 )
-OCCUPANT_RE = re.compile(
-    r"driver of|his car|her car|their car|passenger|behind the wheel|inside the vehicle"
-    r"|occupants?|motorcyclist",
-    re.I,
-)
+OCCUPANT_RE = lx.OCCUPANT_RE
 _PERSON = PERSON_RE.pattern[2:-2]
 _STRIKE = r"(?:struck|hit|run over|ran over|mowed down|pinned|dragged|killed by)"
 # D-54: the person must be the one struck: a passive strike verb after the person
@@ -125,12 +121,15 @@ def severity(title: str, text: str) -> str:
     return "unknown"
 
 
-def road_users(crash_text: str, article_text: str) -> list[str]:
+def road_users(crash_text: str, article_text: str, occupant: bool | None = None) -> list[str]:
+    """`occupant` is the rules' decision on occupant cues (see is_crash_article)."""
     users = []
     t = crash_text.lower()
     cyc = bool(re.search(r"cyclist|bicycl|e-?bike|\bbike\b|scooter", t))
     ped = "pedestrian" in t or bool(re.search(r"\bwalking\b|\bcrossing\b", t))
-    if ped or (not cyc and PERSON_RE.search(t) and not OCCUPANT_RE.search(t)):
+    if occupant is None:
+        occupant = bool(OCCUPANT_RE.search(t))
+    if ped or (not cyc and PERSON_RE.search(t) and not occupant):
         users.append("pedestrian")
     if cyc:
         users.append("cyclist")
@@ -185,8 +184,15 @@ ROUNDUP_FR_RE = re.compile(
 )
 
 
-def is_crash_article(crash_sents: list[str], title: str, text: str, lang: str = "en") -> bool:
-    """In scope (D-01): a crash sentence naming a VRU, and a motor vehicle in the article."""
+def is_crash_article(
+    crash_sents: list[str], title: str, text: str, lang: str = "en", occupant: bool | None = None
+) -> bool:
+    """In scope (D-01): a crash sentence naming a VRU, and a motor vehicle in the article.
+
+    `occupant` says whether any crash sentence has an occupant cue that counts
+    (`nlp.rules.occupant_cue`, D-117): a cue in the phrase for the one hitting does not.
+    The study and the extension both pass it. Without it (French, which has no such rule)
+    the cue is read from the text alone."""
     if not crash_sents:
         return False
     joined = " ".join(crash_sents)
@@ -195,9 +201,9 @@ def is_crash_article(crash_sents: list[str], title: str, text: str, lang: str = 
             STRUCK_PERSON_FR_RE.search(joined) and not OCCUPANT_FR_RE.search(joined)
         )
         return bool(vru and MOTOR_FR_RE.search(f"{title} {text}"))
-    vru = VRU_WORD_RE.search(joined) or (
-        STRUCK_PERSON_RE.search(joined) and not OCCUPANT_RE.search(joined)
-    )
+    if occupant is None:
+        occupant = bool(OCCUPANT_RE.search(joined))
+    vru = VRU_WORD_RE.search(joined) or (STRUCK_PERSON_RE.search(joined) and not occupant)
     return bool(vru and MOTOR_RE.search(f"{title} {text}"))
 
 
@@ -344,18 +350,26 @@ def main() -> None:
         )
     arts = []
     for a in con.execute("SELECT * FROM articles WHERE published IS NOT NULL AND published != ''"):
-        crash = [
-            s["text"]
-            for s in con.execute(
-                "SELECT text FROM sentences WHERE article_id=? AND is_crash=1", (a["id"],)
-            )
-        ]
+        rows = con.execute(
+            "SELECT s.text, l.value FROM sentences s LEFT JOIN labels l ON l.sentence_id = s.id"
+            " AND l.label = 'occupant_cue' AND l.source = 'rule'"
+            " WHERE s.article_id=? AND s.is_crash=1",
+            (a["id"],),
+        ).fetchall()
+        crash = [r["text"] for r in rows]
         title, text = a["title"] or "", a["text"] or ""
         city = outlets.get(a["outlet"], {}).get("city", "toronto")
         lang = outlets.get(a["outlet"], {}).get("language", "en")
+        occupant = None
+        if lang == "en":  # the English rules store the decision for each crash sentence
+            if any(r["value"] is None for r in rows):
+                raise SystemExit(f"{a['id']}: no occupant_cue label; rerun nlp.sentences (D-117)")
+            occupant = any(r["value"] == "true" for r in rows)
         # in the comparison databases, is_toronto means "in the outlet's city" (D-100)
         tor = in_city(city, title, text, local=a["outlet"] in LOCAL_OUTLETS | CITY_LOCAL)
-        crash_ok = is_crash_article(crash, title, text, lang)
+        crash_ok = is_crash_article(crash, title, text, lang, occupant)
+        # the headline is read as text when it is not a crash sentence
+        in_title = title.strip() not in crash and bool(OCCUPANT_RE.search(title))
         rec = {
             "id": a["id"],
             "outlet": a["outlet"],
@@ -363,7 +377,11 @@ def main() -> None:
             "is_toronto": tor,
             "is_crash": crash_ok,
             "severity": severity(title, text),
-            "road_users": road_users(" ".join(crash) + " " + title, text),
+            "road_users": road_users(
+                " ".join(crash) + " " + title,
+                text,
+                None if occupant is None else occupant or in_title,
+            ),
             "hit_and_run": bool(lx.FLED_RE.search(f"{title} {text}")),
             "article_type": article_type(title, text, lang),
             "streets": streets(f"{title}\n{text[:1500]}"),

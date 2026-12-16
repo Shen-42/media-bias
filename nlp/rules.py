@@ -502,6 +502,68 @@ def hitter(sent: Span) -> tuple[str, str]:
     return kind, f"'{' '.join(t.text for t in tok.subtree)}' is shown hitting"
 
 
+def _hitting_side(sent: Span) -> set[int]:
+    """Tokens of the phrase for the one hitting: the subject of an active impact verb or
+    the by-agent of a passive one, the noun phrase that holds it ("the driver of the
+    vehicle that struck him"), and what an active hitter struck with ("with his car").
+    The struck party's own words are never part of it."""
+    imp = find_impact(sent)
+    v = imp.verb
+    if v is None:
+        return set()
+    vo, _ = voice(sent)
+    if vo == "passive_with_agent":
+        h = _agent(v)
+    elif vo == "active":
+        h = _subject(imp, sent)
+    else:
+        return set()
+    if h is None:
+        return set()
+    if _lower(h) in RELATIVE and v.dep_ in ("relcl", "acl") and v.head is not v:
+        h = v.head
+    while h.dep_ == "pobj" and h.head.dep_ == "prep" and h.head.head.pos_ in ("NOUN", "PROPN"):
+        h = h.head.head
+    side = {t.i for t in h.subtree}
+    if vo == "active":
+        for j in [v, *_joined(v)]:
+            for c in j.children:
+                if c.dep_ == "prep" and _lower(c) == "with":
+                    side |= {t.i for t in c.subtree}
+    return side - {t.i for o in _objects(v) for t in o.subtree}
+
+
+def _struck(sent: Span) -> list[Token]:
+    imp = find_impact(sent)
+    v = imp.verb
+    if v is None:
+        return []
+    out = list(_objects(v))
+    subj = _subject(imp, sent)
+    if subj is not None and voice(sent)[0] in ("passive_with_agent", "agentless_passive"):
+        out.append(subj)
+    return out
+
+
+def occupant_cue(sent: Span) -> tuple[bool, str]:
+    """Whether the sentence has a cue that the person struck was in a vehicle (codebook 3.3,
+    D-39, D-117). Used by the article filter (`collect.crash.is_crash_article`), not shown
+    as a label."""
+    for t in _struck(sent):
+        if category(t) == "vehicle" and any(c.dep_ == "poss" for c in t.children):
+            return True, f"the party struck is a person's vehicle ('{t.text}')"
+    cues = list(lx.OCCUPANT_RE.finditer(sent.text))
+    if not cues:
+        return False, "no occupant cue"
+    side = _hitting_side(sent)
+    base = sent[0].idx
+    for m in cues:
+        toks = [t for t in sent if t.idx - base < m.end() and t.idx - base + len(t) > m.start()]
+        if not toks or not all(t.i in side for t in toks):
+            return True, f"'{m.group(0)}'"
+    return False, f"'{cues[0].group(0)}' is in the phrase for the one hitting"
+
+
 def label_crash_sentence(sent: Span) -> dict[str, tuple]:
     return {
         "voice": voice(sent),
