@@ -1,3 +1,4 @@
+import accuracyFile from "../accuracy.json";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Browser, Saved } from "../browser";
@@ -74,13 +75,19 @@ it("labels the page on open: main line, lines under it, rows, badge, saved resul
   ]);
   expect(screen.getByRole("heading", { name: "How the other 6 are worded" })).toBeTruthy();
   const rows = within(screen.getByRole("list", { name: "How the other 6 are worded" })).getAllByRole("listitem");
+  // a row above the 20% limit also carries its warning, from the measured accuracy file
+  const row = (count: number, p: copy.Row) => {
+    const warning = copy.rowWarning(p, accuracyFile as copy.Accuracy);
+    return `${count} ${copy.TAGS[p]}${warning ? ` ${warning}` : ""}`;
+  };
   expect(rows.map((r) => r.textContent)).toEqual([
-    "2 We didn't find anyone shown hitting",
-    "1 A vehicle shown hitting",
-    "1 Something other than a person shown hitting",
-    "1 A person shown hitting, but not called a driver",
-    "1 The pedestrian or cyclist shown as acting",
+    row(2, "no_agent"),
+    row(1, "driver_as_vehicle"),
+    row(1, "other_agent"),
+    row(1, "person_not_driver"),
+    row(1, "vru_as_actor"),
   ]);
+  expect(copy.TAGS.person_not_driver).toBe("A person shown hitting, but not called a driver");
   expect(screen.getByText("1 sentence uses the word “accident”.")).toBeTruthy();
   expect(screen.getByText("This doesn't show who was at fault.")).toBeTruthy();
   expect(b.setBadge).toHaveBeenCalledWith(tab, labeled);

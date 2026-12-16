@@ -237,3 +237,14 @@ it("the popup names the study", () => {
   expect(copy.studyDirection(part)).toContain("this project's study of Toronto crash news reports");
   expect(copy.studyDirection(part)).not.toContain("the study");
 });
+
+it("warns on a row that is wrong in more than 20% and up to 40% of checked sentences", () => {
+  const acc = (f: number, n = 60) =>
+    ({ total: 1, toronto: 0, groups: { person_not_driver: { n, false: f } } }) as unknown as copy.Accuracy;
+  expect(copy.rowWarning("person_not_driver", acc(12))).toBeNull(); // 20%
+  expect(copy.rowWarning("person_not_driver", acc(13))).toBe("We get this row wrong about 2 in 10 times.");
+  expect(copy.rowWarning("person_not_driver", acc(21))).toBe("We get this row wrong about 4 in 10 times.");
+  expect(copy.rowWarning("person_not_driver", acc(24))).toBe("We get this row wrong about 4 in 10 times.");
+  expect(copy.rowWarning("person_not_driver", acc(0, 0))).toBeNull();
+  expect(copy.rowWarning("person_not_driver", { pending: true })).toBeNull();
+});

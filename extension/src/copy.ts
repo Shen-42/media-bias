@@ -272,6 +272,24 @@ export type Accuracy =
 export const ACCURACY_SOURCE = (total: number, toronto: number) =>
   `${total} sentences from crash stories by CityNews, CTV and Global, ${toronto} of them about Toronto`;
 
+// A row whose statement was false in more than ROW_WARN of the checked sentences says so
+// on the row. Above ROW_UNCLEAR a row may not be shown at all: its sentences have to be
+// treated as unclear and not counted (the release check enforces both; D-131).
+export const ROW_WARN = 0.2;
+export const ROW_UNCLEAR = 0.4;
+
+export function falseShare(group: Group, a: Accuracy): number | null {
+  if (a.pending) return null;
+  const g = a.groups[group];
+  return g?.n ? g.false / g.n : null;
+}
+
+export function rowWarning(row: Row, a: Accuracy): string | null {
+  const share = falseShare(row, a);
+  if (share === null || share <= ROW_WARN) return null;
+  return `We get this row wrong about ${Math.round(10 * share)} in 10 times.`;
+}
+
 export const ACCURACY_PENDING = "Accuracy figures are not measured yet.";
 
 function groupLine(group: Group, g: GroupAccuracy): string {

@@ -1,6 +1,9 @@
+import accuracyFile from "../accuracy.json";
 import * as copy from "../copy";
 import type { ScoredSentence, Summary as S } from "../labeler";
 import { ROW_PATTERNS } from "../patterns";
+
+const accuracy = accuracyFile as copy.Accuracy;
 
 // The first headline crash sentence decides the "Headline:" line (2c).
 export function headlineState(sentences: ScoredSentence[]): copy.HeadlineState {
@@ -60,7 +63,11 @@ export function Summary(props: { summary: S; sentences: ScoredSentence[]; onStud
           <ul className="rows" aria-labelledby="rows-h">
             {rows.map((p) => (
               <li key={p}>
-                <span className="count">{body.counts[p]}</span> {copy.TAGS[p]}
+                <span className="count">{body.counts[p]}</span>{" "}
+                <span>
+                  {copy.TAGS[p]}
+                  {copy.rowWarning(p, accuracy) && <span className="muted small warn"> {copy.rowWarning(p, accuracy)}</span>}
+                </span>
               </li>
             ))}
           </ul>

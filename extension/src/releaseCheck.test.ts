@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import pkg from "../package.json";
 import accuracyFile from "./accuracy.json";
-import { type Accuracy, GROUPS } from "./copy";
+import { type Accuracy, GROUPS, ROW_UNCLEAR, ROW_WARN, falseShare, rowWarning } from "./copy";
 import { ROW_PATTERNS, rowsFor } from "./patterns";
 import contract from "./rows.contract.json";
 
@@ -50,4 +50,14 @@ it.skipIf(!strict)("is under the stop rule: 5% false by what the wording claims,
   if (accuracy.pending) return; // the test above reports the placeholder
   expect(accuracy.weighted?.value).toBeLessThanOrEqual(0.05);
   expect(accuracy.weighted_with_misses?.value).toBeLessThanOrEqual(0.1);
+});
+
+it.skipIf(!strict)("has no row above 20% false without its warning, and none above 40%", () => {
+  if (accuracy.pending) return;
+  for (const row of ROW_PATTERNS) {
+    const share = falseShare(row, accuracy) ?? 0;
+    // above 40% the row's sentences must be treated as "Unclear, not counted" before a release
+    expect(share, `${row} is false in ${Math.round(100 * share)}% of checked sentences`).toBeLessThanOrEqual(ROW_UNCLEAR);
+    if (share > ROW_WARN) expect(rowWarning(row, accuracy), `${row} needs its warning`).toMatch(/^We get this row wrong about \d+ in 10 times\.$/);
+  }
 });
