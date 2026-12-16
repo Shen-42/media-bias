@@ -8,8 +8,8 @@ export default defineConfig({
   worker: { format: "es" },
   // true only in the Playwright test build (E2E=1); a release build drops the test hooks
   define: { __E2E__: JSON.stringify(Boolean(process.env.E2E)) },
-  // the bundled rules page is not referenced by the manifest, so list it as an input
-  build: { rollupOptions: { input: { rules: "src/rules/index.html" } } },
+  // the bundled help page is not referenced by the manifest, so list it as an input
+  build: { rollupOptions: { input: { help: "src/help/index.html" } } },
   server: { port: 5173, strictPort: true, hmr: { port: 5173 }, cors: { origin: [/chrome-extension:\/\//] } },
   test: {
     environment: "jsdom",

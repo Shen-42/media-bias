@@ -144,7 +144,8 @@ it("leaves the Toronto line out when the table lacks a row", () => {
 
 // No Toronto figure may be typed into the extension: every percentage in the source must
 // be built from a number at run time ("${t}%"). The two things left out are the name
-// "95% interval" and a CSS size ("max-width: 70%").
+// "95% interval" and a CSS size in a style string ("max-width: 70%"). One file is left out: help/studies.ts
+// holds the two experiments' own figures, which are not about Toronto.
 const typedPercentages = (text: string) =>
   text.replace(/95% interval/g, "").replace(/[a-z-]+: \d+%;/g, "").match(/\d+(\.\d+)?\s?(%|per ?cent)/g) ?? [];
 
@@ -152,6 +153,7 @@ function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const path = join(dir, e.name);
     if (e.isDirectory()) return sources(path);
+    if (path.endsWith(join("help", "studies.ts"))) return [];
     return /\.(ts|tsx|html|json)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [path] : [];
   });
 }
@@ -161,6 +163,7 @@ it("has no percentage typed into the extension's text", () => {
     return typedPercentages(readFileSync(path, "utf8")).map((f) => `${path}: ${f}`);
   });
   expect(typed).toEqual([]);
+  expect(readFileSync(join(__dirname, "help", "studies.ts"), "utf8")).not.toMatch(/Toronto(?! figure)/);
 });
 
 it("finds a typed percentage when there is one", () => {

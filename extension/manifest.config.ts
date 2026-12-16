@@ -7,7 +7,7 @@ import pkg from "./package.json";
 // these shows an install warning. No host_permissions and no declared content script: the
 // labeler runs in the extension (Pyodide, D-105), so nothing is fetched from any site, and
 // the extension touches only pages the user opens it on. The background worker clears the
-// badge when a tab navigates and opens the bundled rules page (D-107). 'wasm-unsafe-eval' lets the extension's own
+// badge when a tab navigates and opens the bundled help page (D-107, D-122). 'wasm-unsafe-eval' lets the extension's own
 // bundled WebAssembly (Python and spaCy) run; MV3 allows it and no remote code is loaded.
 export default defineManifest({
   manifest_version: 3,
