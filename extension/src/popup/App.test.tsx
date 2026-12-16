@@ -200,7 +200,7 @@ it("keeps the study's direction, the Toronto line and the code names in research
   expect(details.textContent).toContain(`${pct(1 - ref.driver_not_agent!)}% of crash sentences in article text showed`);
   expect(details.textContent).toContain(`it's ${pct(1 - ref.driver_not_agent_people!)}%.`);
   expect(details.textContent).toContain(copy.POOLED);
-  expect(details.textContent).toContain("Accuracy figures are not measured yet.");
+  expect(details.textContent).toContain("judged by an LLM annotator, not a human:");
   for (const l of copy.LIMITS) expect(details.textContent).toContain(l);
   expect(details.textContent).toContain("passive 'struck', no by-agent");
   const link = within(details).getByRole("link", { name: "Codebook (opens GitHub)" });
