@@ -19,3 +19,5 @@ Earlier the same day no full run was clean: four runs passed 23, 26, 21 and 26 o
 Not checked on 113: a hand run of the release build (`dist/`) from the toolbar. The tests load the test build (`dist-e2e/`) and open the popup as a tab.
 
 2026-12-16, evening, after the hitter fixes and the row warning: one full run on Chrome 113.0.5672.63 passed 49 of 49 tests, with nothing retried.
+
+After the local merge of the second study correction (16 December 2026, D-135): 49 of 49 passed on current Chromium and 49 of 49 on Chrome 113, one run each.
