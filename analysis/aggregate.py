@@ -220,6 +220,10 @@ def build_tables(
     t["articles_by_outlet"] = rates(in_window(a_init, window), ["outlet"], ART_MEASURES)
     # Pooled tables mix outlets over the full window. Each gets a per-outlet breakdown of the
     # same sample (a decomposition, not an outlet comparison) and each outlet's share (D-48).
+    # Of the sentences whose impact clause names a driver or a vehicle, the share naming
+    # the vehicle (the figure compared with Ralph et al.'s 81%).
+    named = canon_body[(canon_body["driver_ref_person"] + canon_body["driver_ref_vehicle"]) == 1]
+    t["vehicle_when_named"] = rates(named, ["text_source"], ["driver_ref_vehicle"])
     pooled = {
         "overall_by_text_source": (canon_body, ["text_source"], SENT_MEASURES),
         "headline_vs_body": (
