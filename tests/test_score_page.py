@@ -1,7 +1,6 @@
 """Page and sentence checks the browser extension applies before it reports anything.
 
-Every page and sentence here is made up for the test (docs/designs/extension-newcomer.md,
-sections 1a to 1e). None comes from the corpus or the test set.
+Every page and sentence here is made up for the test. None comes from the corpus or the test set.
 """
 
 import pytest

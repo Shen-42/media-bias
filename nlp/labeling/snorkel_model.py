@@ -1,4 +1,4 @@
-"""Snorkel label model over the labeling functions, for the two fuzzy labels only (PLAN.md §9)."""
+"""Snorkel label model over the labeling functions, for the two fuzzy labels only."""
 
 import numpy as np
 import pandas as pd

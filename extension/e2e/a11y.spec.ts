@@ -7,8 +7,7 @@ import { closeTabs, launch } from "./ext";
 import { type BrowserContext, type Page, expect, test } from "@playwright/test";
 
 // The popup, the cards and the About page in a real browser: every state in light and dark
-// mode, at 200% text size, with the keyboard alone, and the 400 x 600 layout
-// (docs/designs/extension-newcomer.md, "Accessibility and Chrome standards"). Every
+// mode, at 200% text size, with the keyboard alone, and the 400 x 600 layout. Every
 // screenshot goes to e2e/screenshots/ as <name>.<light|dark>.png.
 const here = dirname(fileURLToPath(import.meta.url));
 const shots = join(here, "screenshots");

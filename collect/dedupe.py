@@ -1,4 +1,4 @@
-"""Near-duplicate detection for wire copy (PLAN.md §6 step 6; DECISIONS.md D-34).
+"""Near-duplicate detection for wire copy (D-34).
 
 Articles whose bodies share >= THRESHOLD Jaccard similarity (5-word shingles, MinHash LSH)
 form a wire group. The earliest article is canonical; body sentences of the others are not

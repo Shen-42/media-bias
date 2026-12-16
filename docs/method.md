@@ -1,5 +1,7 @@
 # Method
 
+This document describes how the articles were collected, labeled and evaluated.
+
 ## Corpus
 
 - **Outlets:** CityNews Toronto, CTV News Toronto, Global News. The Toronto Sun, blogTO, Toronto Today and CBC were excluded (terms of use, blocked scripted access, or an unreachable robots.txt). CTV's sitemaps start in 2025, so CTV covers a shorter window.

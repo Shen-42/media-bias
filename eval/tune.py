@@ -1,4 +1,4 @@
-"""Tune release-matching thresholds on the dev set only (CLAUDE.md). Writes config values."""
+"""Tune release-matching thresholds on the dev set only, not on test. Writes config values."""
 
 import argparse
 import itertools

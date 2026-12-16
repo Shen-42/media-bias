@@ -15,7 +15,7 @@ export interface Highlighter {
 // not use imports or anything outside its own body. It installs `globalThis.__cfl`.
 //
 // It also reads the page (`read`), so the text that is labeled and the text that is marked
-// come from the same place and the same rules (docs/designs/extension-newcomer.md, 1e).
+// come from the same place and the same rules. Otherwise a mark could land on other words.
 //
 // Highlights use the CSS Custom Highlight API on text ranges: the article's DOM is not
 // changed. Clicking marked words opens a small card (closed shadow root) with the tag, its

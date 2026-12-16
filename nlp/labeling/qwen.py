@@ -1,4 +1,4 @@
-"""Qwen via local Ollama as one labeling function (CLAUDE.md rules for every Qwen call).
+"""Qwen via local Ollama as one labeling function.
 
 Non-thinking mode, temperature 0, fixed seed, JSON constrained by a schema that lists only
 codebook labels. Invalid output is an abstain. Responses are cached by

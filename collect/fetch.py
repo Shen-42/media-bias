@@ -1,4 +1,4 @@
-"""Fetch discovered crash-candidate URLs and extract text with trafilatura (PLAN.md §6 step 3)."""
+"""Fetch discovered crash-candidate URLs and extract text with trafilatura."""
 
 import argparse
 import hashlib

@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import * as copy from "./copy";
 import type { Summary } from "./labeler";
 
-// The design's tables, row by row (docs/designs/extension-newcomer.md, "Exact popup text").
+// The exact popup text, row by row, so a wording change is a deliberate one.
 const TAIL = "a driver doing the hitting.";
 
 it.each([

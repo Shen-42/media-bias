@@ -1,4 +1,4 @@
-"""How often each statement the extension makes is false (docs/designs/extension-newcomer.md 2g).
+"""How often each statement the extension makes is false.
 
 The study's crash articles are scored as the extension scores a page (`score_page`, small
 parser). The counted sentences (article text, outside quotation marks, not unclear) fall
@@ -56,7 +56,7 @@ HEADLINES = REPORTS / "extension_headlines.csv"
 HEADLINE_LOCAL = LOCAL / "headlines"
 HEADLINE_SAMPLE = 60
 # One row above this share of false statements carries a warning in the popup; above the
-# second, its sentences are shown as unclear and not counted (author's decision, D-131).
+# second, its sentences are shown as unclear and not counted (D-131).
 ROW_WARN, ROW_UNCLEAR = 0.20, 0.40
 
 # Sentences used in the earlier hitter checks are left out, matched by text.

@@ -1,5 +1,7 @@
 # Public data that could check or extend this project
 
+This document lists public datasets that could check the project's components against human labels or extend its coverage.
+
 Researched 2026-11-22. Every label in this project comes from LLM annotators, so the main use of outside data is human-labeled checks. None of these sets is a drop-in substitute for human labels on this corpus: they use other text, topics or label schemes. They can show whether a component works on human-labeled data. Licences and download links were not all confirmed, as noted below.
 
 ## Human-labeled text (validation of components)
@@ -10,7 +12,7 @@ Researched 2026-11-22. Every label in this project comes from LLM annotators, so
 | SemEval-2023 Task 3, subtask 2 | Article-level frame labels (14 Boydstun frames) in English and five other languages | A second frame check | Article level, not sentence level | Released through the task organizers; download terms not confirmed |
 | BABE (Spinde et al. 2021) | About 3,700 sentences with expert sentence- and word-level bias labels | Validate the BABE loaded-language score on held-out expert labels before reporting it (now unreported) | US political news, not local transport | Public; the model already in use was trained on it, so only its test split is a fair check |
 | MBIC | About 1,700 crowd-labeled sentences | Weak extra check for loaded language | Crowd labels, kappa 0.21 | Public |
-| PolNeAR | Attribution relations in political news | Already used for quote stripping; could also score the `attributed` rule (D-91) | Close: news attribution | Already in PLAN.md |
+| PolNeAR | Attribution relations in political news | Scores the `attributed` rule (D-94). The quote-stripping check planned on it was skipped (D-42) | Close: news attribution | Used for the attribution check; see [bike-lanes-transit.md](bike-lanes-transit.md) |
 | PARC 3.0 | About 20,000 attribution relations | Another attribution check | Many attributions unannotated (PolNeAR found most missing) | "Available for research use"; download not confirmed |
 | SEESAW (EMNLP 2022) | Sentence-level entity-to-entity stance in 609 news articles | Closest English sentence-level stance set | Targets are people and topics, not transport policy | Paper public; data link not checked |
 | Bike Frames (Zhao et al., ICWSM 2025) | 31,480 US headlines about cyclists, 1,500 human annotations | Human-labeled check of how cyclists are portrayed in headlines; compare with `stance_cyclists` and v1 headline labels | Headlines only, US | Paper says CC BY 4.0 via Zenodo; record not confirmed |
@@ -23,7 +25,7 @@ Published crash-coverage studies (Ralph et al. 2019; Goddard et al. 2019; the Hi
 
 | Dataset | What it has | Use here |
 |---|---|---|
-| Toronto Police Public Safety Data Portal: Killed or Seriously Injured (KSI) collisions | Every collision with a death or serious injury, with pedestrian and cyclist fields | Which crashes get covered and how (PLAN.md nice-to-have); check v1 `severity` and `road_users` against police records for matched crashes. Recent months lag by 6 months or more |
+| Toronto Police Public Safety Data Portal: Killed or Seriously Injured (KSI) collisions | Every collision with a death or serious injury, with pedestrian and cyclist fields | Which crashes get covered and how; check v1 `severity` and `road_users` against police records for matched crashes. Recent months lag by 6 months or more |
 | City of Toronto Open Data: Cycling Network | Bikeways with type and installation year | Link bike-lane coverage to specific installations and removals (Bloor, Yonge, University) |
 | City of Toronto Vision Zero dashboard and annual reports | Deaths and serious injuries by year and mode | Context for how coverage volume tracks harm |
 | TTC and Metrolinx open data (ridership, service) | Service levels | Context for transit coverage; not a label check |

@@ -1,4 +1,4 @@
-"""Score every system on the same test rows (CLAUDE.md evaluation rules).
+"""Score every system on the same test rows, so their figures can be compared.
 
 Headline metrics use sample == random only; disagreement rows are reported separately.
 Systems: rule (grammatical labels), nli (zero-shot baseline / LF), qwen (LF),

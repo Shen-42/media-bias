@@ -5,8 +5,8 @@ Stance and frame tables come from the annotated measurement sample instead
 (analysis/measure_v15.py, D-88, D-90); no model stance or frame passed validation.
 
 Rates are sentence shares with article-cluster bootstrap 95% CIs (analysis.aggregate.rate_ci).
-Every table is split by text_source (quoted, attributed, newsroom); they are never pooled
-(CLAUDE.md, D-81).
+Every table is split by text_source (quoted, attributed, newsroom); they are never pooled,
+so a source's view is never counted as the outlet's (D-81).
 Bill 212 periods come from analysis/timeline_bill212.csv.
 """
 

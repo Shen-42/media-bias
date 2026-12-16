@@ -1,4 +1,4 @@
-"""Template suite: minimal pairs with labels known by construction (PLAN.md §9.3).
+"""Template suite: minimal pairs with labels known by construction.
 
 Runs in CI as unit tests for the grammatical rules. Passing it is not an accuracy result.
 Expected tuple: (voice, driver_reference, focus, vru_as_actor).

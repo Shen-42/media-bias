@@ -1,5 +1,7 @@
 # Licenses of models, data, and reused code
 
+This document lists the licence of every model, library and dataset the project uses.
+
 Checked 2026-11-19 from Hugging Face model cards and installed package metadata.
 
 ## Models
@@ -29,9 +31,9 @@ Checked 2026-11-19 from Hugging Face model cards and installed package metadata.
 
 ## Reused code
 
-The Gender Gap Tracker quote extractor is not used. Quote detection uses the spaCy + regex fallback (PLAN.md 8.3), so its license does not apply.
+The Gender Gap Tracker quote extractor is not used. Quote detection uses spaCy and regular expressions instead, so its license does not apply.
 
 ## Data
 
-- Article text: copyright of each outlet. Stored locally in `data/`, never committed or published (CLAUDE.md).
+- Article text: copyright of each outlet. Stored locally in `data/`, never committed or published.
 - Toronto Police news releases: fetched from the Internet Archive's Wayback Machine. Stored locally; only IDs, match scores, and short excerpts are published.

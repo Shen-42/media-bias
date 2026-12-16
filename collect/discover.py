@@ -1,4 +1,4 @@
-"""URL discovery from outlet sitemaps (PLAN.md §6 step 1; DECISIONS.md D-23).
+"""URL discovery from outlet sitemaps (D-23).
 
 Each outlet has its own sitemap layout. URLs are kept when the slug suggests a crash,
 bike lane, or transit story. Only crash candidates are fetched in v1 (D-30).

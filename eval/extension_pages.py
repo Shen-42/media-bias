@@ -1,4 +1,4 @@
-"""The extension's page check on the study's articles (docs/designs/extension-newcomer.md 1a).
+"""The extension's page check on the study's articles.
 
 The extension keeps fewer sentences than the study (a party to the collision is required,
 near misses and weapon attacks are dropped) and passes only those to the study's article

@@ -1,7 +1,8 @@
-"""Labeling functions for the two fuzzy labels (PLAN.md §9.1). Each returns 1, 0, or ABSTAIN.
+"""Labeling functions for the two fuzzy labels. Each returns 1, 0, or ABSTAIN.
 
 Input is a dict with: text, nli (score for the label's "true" hypothesis, or None),
-qwen ("true" | "false" | None). Outlet identity is never an input (CLAUDE.md).
+qwen ("true" | "false" | None). Outlet identity is never an input:
+it would assume the answer to the research question.
 """
 
 import re

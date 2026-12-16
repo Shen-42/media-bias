@@ -1,4 +1,4 @@
-"""Zero-shot NLI (deberta-v3-base-zeroshot-v2.0): baseline and labeling function (PLAN.md §8.1).
+"""Zero-shot NLI (deberta-v3-base-zeroshot-v2.0): baseline and labeling function.
 
 Each label value is a hypothesis. Scores are cached in SQLite keyed by
 (model revision, hypothesis, sentence id), so reruns are free and reproducible.

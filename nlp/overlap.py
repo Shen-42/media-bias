@@ -1,4 +1,4 @@
-"""Police-release overlap and text_source (codebook §3.1, §4.4; PLAN.md §8.2).
+"""Police-release overlap and text_source (codebook §3.1, §4.4).
 
 For each sentence of an article linked to a release: max cosine similarity (all-mpnet-base-v2)
 and max character 5-gram Jaccard against the release's sentences. text_source is derived with

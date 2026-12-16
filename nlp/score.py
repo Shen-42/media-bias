@@ -2,8 +2,8 @@
 
 Returns each crash sentence with its labels, the evidence for each label, whether it is
 quoted, and rewrite suggestions for non-quoted sentences. Nothing is stored. There is no
-article score or grade (CLAUDE.md presentation rules); `summarize` gives sentence counts
-with a pattern breakdown instead (docs/scoring.md, D-106).
+article score or grade, because a grade hides what drove it; `summarize` gives sentence
+counts with a pattern breakdown instead (docs/scoring.md, D-106).
 """
 
 import csv
@@ -16,7 +16,7 @@ from nlp import lexicons, quotes, rewrite, rules, rules_fr
 from nlp.sentences import CANDIDATE_RE, clean_body, split
 
 REFERENCE = config.ROOT / "analysis" / "tables" / "score_reference.csv"
-# voice values that name no agent; `nominal` counts (author's choice, D-106)
+# voice values that name no agent; `nominal` counts (D-106)
 NO_AGENT = {"agentless_passive", "intransitive", "nominal"}
 # below this many sentences a rate is not shown, only the count (docs/scoring.md)
 MIN_N_FOR_RATE = 3
@@ -36,7 +36,7 @@ PATTERNS = (
 COUNTED = ["no_agent", "driver_as_vehicle", "other_agent", "person_not_driver", "vru_as_actor"]
 
 
-# Extension-only checks (docs/designs/extension-newcomer.md 1a to 1e). The study pipeline
+# Extension-only checks, applied before the extension reports anything. The study pipeline
 # does not call anything below `_scored`; it uses nlp/sentences.py.
 NEAR_MISS = {"almost", "nearly", "narrowly"}
 WEAPON_VERBS = {"hit", "strike"}

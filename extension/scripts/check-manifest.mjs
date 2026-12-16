@@ -1,4 +1,4 @@
-// Checks a built extension folder before it is zipped (docs/designs/extension-newcomer.md, 1g).
+// Checks a built extension folder before it is zipped, so a wrong build is not released.
 // Fails if the manifest asks for more than the release may, or if the folder holds the
 // test hooks of an E2E build.
 //   node scripts/check-manifest.mjs dist

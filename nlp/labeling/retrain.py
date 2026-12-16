@@ -16,7 +16,7 @@ from common import config
 from nlp.labeling import setfit_train
 from nlp.labeling.run import FUZZY
 
-# The model is accepted for a label only if it passes all three (author's decision).
+# The model is accepted for a label only if it passes all three.
 MIN_SAME, MIN_YES_FOUND, MAX_RATE_MOVE = 0.99, 0.95, 0.5
 
 
