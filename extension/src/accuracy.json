@@ -76,5 +76,38 @@
       "lo": 5,
       "hi": 14
     }
+  },
+  "headline": {
+    "headlines": 60,
+    "n": 60,
+    "false": 1,
+    "lo": 0.002948083860873682,
+    "hi": 0.08855338226779477,
+    "groups": {
+      "no_agent": {
+        "n": 24,
+        "false": 1
+      },
+      "driver_as_vehicle": {
+        "n": 30,
+        "false": 0
+      },
+      "other_agent": {
+        "n": 2,
+        "false": 0
+      },
+      "person_not_driver": {
+        "n": 1,
+        "false": 0
+      },
+      "vru_as_actor": {
+        "n": 0,
+        "false": 0
+      },
+      "driver": {
+        "n": 3,
+        "false": 0
+      }
+    }
   }
 }

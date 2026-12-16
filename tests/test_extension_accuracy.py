@@ -321,3 +321,71 @@ def test_all_checked_goes_by_the_draw_not_by_the_rows_left():
     f = er.figures(made, pop, drawn={"no_agent": 60, "driver": 16})
     assert f["groups"]["no_agent"]["all_checked"] is False
     assert f["groups"]["driver"]["all_checked"] is True
+
+
+def test_counted_headlines_keeps_headlines_outside_quotes_that_are_not_unclear():
+    page = {
+        "page": "report",
+        "sentences": [
+            sentence(0, "Cyclist struck", part="headline"),
+            sentence(0, "‘He was hit’: witness", part="headline", quoted=True),
+            sentence(0, "Something hit rider", part="headline", patterns=flags(unclear=True)),
+            sentence(8, "Hit."),
+        ],
+    }
+    assert er.counted_headlines("a1", page) == [
+        {
+            "sentence_id": "a1:h:0",
+            "groups": ["driver"],
+            "sentence": "Cyclist struck",
+            "before": "",
+            "after": "",
+        }
+    ]
+    assert er.counted_headlines("a1", {"page": "none", "sentences": []}) == []
+
+
+def test_headline_draw_is_random_over_all_groups_and_skips_excluded_and_repeated_text():
+    pool = rows(100, "no_agent") + rows(100, "driver_as_vehicle", "v")
+    repeat = {**pool[0], "sentence_id": "zzz:h:0"}
+    excluded = {er.norm(pool[1]["sentence"])}
+    a = er.draw_headlines([*pool, repeat], excluded)
+    assert a == er.draw_headlines([repeat, *reversed(pool)], excluded)
+    assert len(a) == er.HEADLINE_SAMPLE == 60
+    ids = {r["sentence_id"] for r in a}
+    assert pool[1]["sentence_id"] not in ids and "zzz:h:0" not in ids
+    # not a fixed number per group
+    assert {g for r in a for g in r["groups"]} == {"no_agent", "driver_as_vehicle"}
+    assert len(er.draw_headlines(pool[:10], set())) == 10
+
+
+def test_headline_figures_count_tags_by_the_literal_verdict():
+    def row(i, group, true):
+        return {"sentence_id": f"a{i}:h:0", "group": group, "literally_true": true}
+
+    made = [row(i, "driver_as_vehicle", "yes") for i in range(8)]
+    made += [row(8, "no_agent", "no"), row(8, "vru_as_actor", "yes")]
+    h = er.headline_figures(made)
+    assert (h["headlines"], h["n"], h["false"]) == (9, 10, 1)
+    assert (h["lo"], h["hi"]) == wilson(1, 10)
+    assert h["groups"]["no_agent"] == {"n": 1, "false": 1}
+
+
+def test_committed_headline_check_holds_ids_and_labels_only():
+    import csv
+
+    with open(er.HEADLINES) as f:
+        table = list(csv.DictReader(f))
+    assert len({r["sentence_id"] for r in table}) == er.HEADLINE_SAMPLE
+    assert all(r["sentence_id"].split(":")[1] == "h" for r in table)
+    assert set(table[0]) == {
+        "sentence_id",
+        "group",
+        "annotator_hitter",
+        "annotator_vru_as_actor",
+        "statement_true",
+        "literally_true",
+        "toronto",
+    }
+    with open(er.ROWS) as f:
+        assert not {r["sentence_id"] for r in table} & {r["sentence_id"] for r in csv.DictReader(f)}

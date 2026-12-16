@@ -10,6 +10,10 @@ neighbours. Measurement only: nothing is tuned on it.
     python -m eval.extension_rows merge    # annotator answers -> eval/reports/extension_rows.csv
     python -m eval.extension_rows report   # print the figures and the stop rule
 
+The main count includes the headline since D-138, and the figures above cover article
+text only. `sample-headlines` draws 60 counted headlines at random (not by group) and
+`merge-headlines` writes eval/reports/extension_headlines.csv, reported as its own figure.
+
 After a rule change (D-131): `sample2` scores again and draws a new sample for every group
 whose sentences changed, leaving out every sentence checked before; `merge2` replaces those
 groups' rows and keeps the others.
@@ -47,6 +51,9 @@ PACKET = LOCAL / "packet.jsonl"  # what the annotator sees
 KEY = LOCAL / "key.jsonl"  # item -> sentence ID and groups; never shown to the annotator
 ANSWERS = LOCAL / "annot.jsonl"
 ROUND2 = LOCAL / "round2"  # the same files for the second draw
+HEADLINES = REPORTS / "extension_headlines.csv"
+HEADLINE_LOCAL = LOCAL / "headlines"
+HEADLINE_SAMPLE = 60
 # One row above this share of false statements carries a warning in the popup; above the
 # second, its sentences are shown as unclear and not counted (author's decision, D-131).
 ROW_WARN, ROW_UNCLEAR = 0.20, 0.40
@@ -137,6 +144,90 @@ def score_articles(cache=SCORED) -> list[dict]:
     with open(cache, "w") as f:
         f.writelines(json.dumps(r) + "\n" for r in rows)
     return rows
+
+
+def counted_headlines(article_id: str, page: dict) -> list[dict]:
+    """The counted headline sentences of one scored page, with their groups."""
+    if page["page"] != "report":
+        return []
+    heads = [s for s in page["sentences"] if s["part"] == "headline"]
+    return [
+        {
+            "sentence_id": f"{article_id}:h:{i}",
+            "groups": groups_of(s["patterns"]),
+            "sentence": s["text"],
+            "before": "",
+            "after": "",
+        }
+        for i, s in enumerate(heads)
+        if not s["quoted"] and not s["patterns"]["unclear"]
+    ]
+
+
+def score_headlines(cache=None) -> list[dict]:
+    """Every counted headline of the study's crash articles (cached in data/)."""
+    cache = cache or HEADLINE_LOCAL / "scored.jsonl"
+    if cache.exists():
+        with open(cache) as f:
+            return [json.loads(line) for line in f]
+    import spacy
+
+    from common import db
+
+    con = db.connect()
+    nlp = spacy.load(config.load()["models"]["spacy"]["fast"])
+    rows = []
+    arts = con.execute("SELECT id, title, text FROM articles WHERE is_crash = 1 ORDER BY id")
+    for a in arts:
+        title, text = (a["title"] or "")[:500], (a["text"] or "")[:200_000]
+        rows += counted_headlines(a["id"], score.score_page(nlp, nlp, title, text))
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    write_jsonl(cache, rows)
+    return rows
+
+
+def checked_texts() -> set[str]:
+    """Every sentence an annotator has already seen in this check, in any round."""
+    texts = set()
+    for path in LOCAL.rglob("packet.jsonl"):
+        with open(path) as f:
+            texts |= {norm(json.loads(line)["sentence"]) for line in f}
+    return texts
+
+
+def draw_headlines(rows: list[dict], excluded: set[str], seed: int = SEED + 200) -> list[dict]:
+    """HEADLINE_SAMPLE headlines at random, whatever their group. One text is one headline."""
+    eligible, seen = [], set()
+    for r in sorted(rows, key=lambda r: r["sentence_id"]):
+        text = norm(r["sentence"])
+        if text in excluded or text in seen:
+            continue
+        seen.add(text)
+        eligible.append(r)
+    return random.Random(seed).sample(eligible, min(HEADLINE_SAMPLE, len(eligible)))
+
+
+def headline_figures(rows: list[dict]) -> dict:
+    """The headline figure of accuracy.json: over the tags of the sampled headlines, how
+    many were false by the literal verdict, a miss in the no-hitter row counted as false."""
+    n = len(rows)
+    false = sum(1 for r in rows if r["literally_true"] == "no")
+    lo, hi = score.wilson(false, n)
+    by_group = {
+        g: {
+            "n": sum(1 for r in rows if r["group"] == g),
+            "false": sum(1 for r in rows if r["group"] == g and r["literally_true"] == "no"),
+        }
+        for g in GROUPS
+    }
+    return {
+        "headlines": len({r["sentence_id"] for r in rows}),
+        "n": n,
+        "false": false,
+        "lo": lo,
+        "hi": hi,
+        "groups": by_group,
+    }
 
 
 def changed_groups(old: list[dict], new: list[dict]) -> list[str]:
@@ -347,7 +438,11 @@ def accuracy() -> dict:
         table = list(csv.DictReader(f))
     pop = {r["group"]: int(r["statements"]) for r in table}
     drawn = {r["group"]: int(r["drawn"]) for r in table if r.get("drawn")}
-    return figures(rows, pop, drawn)
+    out = figures(rows, pop, drawn)
+    if HEADLINES.exists():
+        with open(HEADLINES) as f:
+            out["headline"] = headline_figures(list(csv.DictReader(f)))
+    return out
 
 
 def write_jsonl(path, rows) -> None:
@@ -423,6 +518,28 @@ def cmd_merge2() -> None:
     _write_rows(sorted(kept + new, key=lambda r: (GROUPS.index(r["group"]), r["sentence_id"])))
 
 
+def cmd_sample_headlines() -> None:
+    rows = score_headlines()
+    sample = draw_headlines(rows, excluded_texts() | checked_texts())
+    pack, key = packet({g: (sample if g == GROUPS[0] else []) for g in GROUPS}, SEED + 200)
+    by_id = {r["sentence_id"]: r["groups"] for r in sample}
+    key = [{**k, "groups": by_id[k["sentence_id"]]} for k in key]
+    write_jsonl(
+        HEADLINE_LOCAL / "packet.jsonl",
+        [{"item": p["item"], "sentence": p["sentence"]} for p in pack],
+    )
+    write_jsonl(HEADLINE_LOCAL / "key.jsonl", key)
+    print(f"counted headlines: {len(rows)}; sampled: {len(sample)} (seed {SEED + 200})")
+
+
+def cmd_merge_headlines() -> None:
+    with open(HEADLINE_LOCAL / "key.jsonl") as f:
+        key = [json.loads(line) for line in f]
+    with open(HEADLINE_LOCAL / "annot.jsonl") as f:
+        answers = [json.loads(line) for line in f]
+    _write_rows(merge(key, answers), HEADLINES)
+
+
 def cmd_merge() -> None:
     with open(KEY) as f:
         key = [json.loads(line) for line in f]
@@ -431,18 +548,18 @@ def cmd_merge() -> None:
     _write_rows(merge(key, answers))
 
 
-def _write_rows(rows: list[dict]) -> None:
+def _write_rows(rows: list[dict], path=ROWS) -> None:
     from common import db
 
     con = db.connect()
     toronto = {r["id"] for r in con.execute("SELECT id FROM articles WHERE is_toronto = 1")}
     for r in rows:
         r["toronto"] = "yes" if r["sentence_id"].split(":")[0] in toronto else "no"
-    with open(ROWS, "w", newline="") as f:
+    with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=[*[k for k in rows[0] if k != "toronto"], "toronto"])
         w.writeheader()
         w.writerows(rows)
-    print(f"{len(rows)} statements written to {ROWS.relative_to(config.ROOT)}")
+    print(f"{len(rows)} statements written to {path.relative_to(config.ROOT)}")
     print("UPDATE_FIXTURE=1 pytest tests/test_extension_accuracy.py writes accuracy.json")
 
 
@@ -471,6 +588,12 @@ def cmd_report() -> None:
         f"exact match only: {e['weighted']['value']:.3f} and"
         f" {e['weighted_with_misses']['value']:.3f} counting misses"
     )
+    h = a.get("headline")
+    if h:
+        print(
+            f"headlines (own sample of {h['headlines']}): {h['false']} of {h['n']} tags false,"
+            f" 95% interval {h['lo']:.3f}-{h['hi']:.3f}"
+        )
     stop = w["value"] > STOP_CLAIMS or v["value"] > STOP_WITH_MISSES
     verdict = "STOP" if stop else "pass"
     print(f"stop rule (above {STOP_CLAIMS:.0%} or {STOP_WITH_MISSES:.0%}): {verdict}")
@@ -484,6 +607,8 @@ def main() -> None:
         "report": cmd_report,
         "sample2": cmd_sample2,
         "merge2": cmd_merge2,
+        "sample-headlines": cmd_sample_headlines,
+        "merge-headlines": cmd_merge_headlines,
     }
     ap.add_argument("command", choices=list(commands))
     commands[ap.parse_args().command]()
