@@ -17,3 +17,5 @@ One full run of the suite on Chrome 113.0.5672.63 passed 49 of 49 tests, with no
 Earlier the same day no full run was clean: four runs passed 23, 26, 21 and 26 of 44. Every failure was raised inside the test helpers, not in the extension: `worker.evaluate: TypeError: Cannot read properties of undefined (reading 'query')` or `(reading 'local')`. The helpers asked the extension's background worker for a tab id or a stored value through Playwright, and on Chrome 113 the worker handle that Playwright holds stops exposing `chrome.tabs` and `chrome.storage` part-way through a file. The helpers now ask from a tab on the extension's own `manifest.json` (`e2e/ext.ts`), which has the same `chrome.*` calls and is never stopped.
 
 Not checked on 113: a hand run of the release build (`dist/`) from the toolbar. The tests load the test build (`dist-e2e/`) and open the popup as a tab.
+
+2026-12-16, evening, after the hitter fixes and the row warning: one full run on Chrome 113.0.5672.63 passed 49 of 49 tests, with nothing retried.
