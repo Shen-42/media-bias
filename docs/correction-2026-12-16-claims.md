@@ -1,13 +1,13 @@
-# DRAFT: published claims that change with the second correction
+# Published claims changed by the second correction
 
-From the dry run on copies (`data/dryrun2/final`), 16 December 2026. Nothing here is applied. A reader agent compared every sentence with a number or a comparison in the write-up, README, SUMMARY, site and first correction note against the published and the dry-run tables. About 215 printed numbers change. Format: published -> dry run.
+The list used to update the documents on 16 December 2026 (see `docs/correction-2026-12-16.md`). A reader agent compared every sentence with a number or a comparison in the write-up, README, SUMMARY, site and first correction note against the published and the dry-run tables. About 215 printed numbers change. Format: published -> dry run.
 
 ## Comparison that changes status
 
 - CityNews vs CTV, vehicle named in the impact clause, body text: 63% (58–68) vs 53% (49–58), overlap -> 63% (58–67) vs 52% (47–56), separate. The wording "no longer separates" is wrong at `docs/writeup.md:7` and `:68`, `SUMMARY.md:32`, `site/index.html:54` (hard-coded in `site/build.py:490`) and `docs/correction-2026-12-15.md:36`.
 - "5 of 72 outlet comparisons do not overlap" -> 6 of 72, at `docs/writeup.md:68`, `SUMMARY.md:32`, `site/index.html:54`, `docs/correction-2026-12-15.md:42`.
 
-No other comparison stated in these documents changes status or direction. The other interval flips in `docs/correction-2-draft.md` are in tables the documents do not describe as differences.
+No other comparison stated in these documents changes status or direction. The other interval flips in `docs/correction-2026-12-16.md` are in tables the documents do not describe as differences.
 
 ## Headline figures
 
@@ -44,3 +44,7 @@ The police-records table, the bike-lane and transit tables, and the UD, French, 
 - `SUMMARY.md:77` Vancouver prints 76% (71–81); the table has 75% (70–81).
 - `docs/writeup.md:67` "quotes add under one point to each"; ordinary drivers gain 1.3.
 - `docs/writeup.md:90–91` disagreement macro-F1 prints 0.94 and 0.50; the table has 0.98 and 0.52.
+
+## After the update
+
+All of the above was applied on 16 December 2026, and the six inconsistencies were fixed. Counts that no table gives were recounted from the database: 3,197 crash sentences in scope (was 3,123); "accident" in 36 of them and in 72 of 997 articles (was 70 of 979). One figure is left as printed because its interval is in no table: "83% (81–86)" in `SUMMARY.md` (vehicle, when a driver or vehicle is mentioned); its point value is 82.5%. The bike-lane and transit, UD, French and extension-parser figures were not recomputed.

@@ -1,6 +1,8 @@
-# DRAFT, not applied: second correction, to be added to `docs/correction-2026-12-15.md`
+# Second correction, 16 December 2026
 
-Status: dry run on database copies, 16 December 2026 (codebook v1.10, D-116 to D-119, D-125, D-130, D-132). The published tables and the real databases are unchanged; the real rerun waits for the author's approval. This is the one note for the whole second correction. Every annotator mentioned here is an LLM annotator, not a human.
+Applied on 16 December 2026 (codebook v1.10; D-116 to D-119, D-125, D-130, D-132, D-134). It follows the first correction (`docs/correction-2026-12-15.md`) and replaces the figures given there where the two differ. The databases were backed up, rerun, and matched the dry run with no differences. Every annotator mentioned here is an LLM annotator, not a human.
+
+**In short.** The main figure is 92.3% (91.0–93.5), not 93.9%. Counting any person shown hitting as a driver, it is 90.4%, not 90.9%. The CityNews and CTV comparison on naming a vehicle separates again; it has changed with each correction, so the report does not treat it as a finding. The rates for thematic framing and for pedestrian or cyclist conduct cannot currently be reproduced (see "The conduct and thematic labels").
 
 **What was wrong.** Three errors, all found while checking the browser extension against the study's articles.
 
@@ -19,7 +21,7 @@ Status: dry run on database copies, 16 December 2026 (codebook v1.10, D-116 to D
 | Joined verbs and article filter | 93.3% (92.0–94.5) | 1,838 |
 | All three | 92.3% (91.0–93.5) | 1,838 |
 
-The third fix moves 19 sentences of the main count from `person` to `driver`: each says in its own words that the person hitting was driving. The corrected rate, 92.3%, is below the interval published after the first correction (92.7–95.1).
+The third fix moves 19 sentences of the main count from `person` to `driver`: each says in its own words that the person hitting was driving. The corrected rate, 92.3%, is below the interval published after the first correction (92.7–95.1). A blind annotator read the 19 sentences, mixed with 19 other sentences in which a person is shown hitting, and judged all 19 to say that the person hitting was driving. It judged 2 of the 19 others the same way, so the rule still misses some.
 
 With any person shown hitting counted as a driver, the rate goes from 90.9% (89.6–92.4) to 90.4% (88.9–91.8); the third fix barely moves this measure, because it already counted those people as drivers. Headlines go from 94.7% (92.8–96.1) to 94.2% (92.4–95.8) on the main definition. Newsroom text goes from 94.0% (92.9–95.3) to 92.6% (91.3–93.9).
 
@@ -27,9 +29,16 @@ With any person shown hitting counted as a driver, the rate goes from 90.9% (89.
 
 Joined verbs change `voice` on 18 Toronto sentences in scope: 16 from `intransitive` to `active` and 2 from `agentless_passive` to `active`. Their hitters are a vehicle (10), a driver (3), a person (2), something else (2) and unclear (1).
 
-**Police-matched text.** 87.7% (81.2–93.3) of 114 sentences, from 91.1% (85.5–96.0) of 112. Police matching and coreference were run on the new articles in the dry run. Four new Toronto articles are linked to a police release.
+**Police-matched text.** 87.7% (81.2–93.3) of 114 sentences, from 91.1% (85.5–96.0) of 112. Police matching and coreference were run on the new articles. Four new Toronto articles are linked to a police release.
 
-**Two labels left empty on the new articles.** `thematic_frame` and `vru_conduct_any` come from a trained model that the first run did not save. It was retrained once from the stored training scores and failed the author's acceptance checks: for `vru_conduct_detail` it gave the stored label on 59.8% of 9,718 sentences (yes rate 62.7% against 22.6% stored), and for `thematic_cue` on 94.7% (32.0% against 26.7%). So the stored labels are kept, the retrained model is not used, and the two labels are empty for the 19 new Toronto articles (D-132). Their rates are reported on the original articles: thematic frame 90.7% (88.5–92.5) of 845 and pedestrian or cyclist conduct 48.8% (45.3–52.0) of 845, against 90.7% and 48.7% of 846 before. The driver is mentioned in 80.7% (77.9–83.4) of 861 articles, from 80.4% (77.7–83.1) of 846.
+**The conduct and thematic labels.** `vru_conduct_detail` and `thematic_cue`, and the article rates built on them (`vru_conduct_any`, `thematic_frame`), come from a trained model.
+
+- The model was never saved. The first labeling run trained it in memory and kept only its labels.
+- It was retrained once, from the stored training scores and with the recorded training sets. The retrained model agreed with the stored conduct labels on only 59.8% of 9,718 sentences (it said yes on 62.7%, against 22.6% stored), and with the stored thematic labels on 94.7% (32.0% against 26.7%).
+- The cause is not known. So the two published rates cannot currently be reproduced. Finding the cause is separate work (D-134).
+- The stored labels are kept and the retrained model is not used. The 19 Toronto articles this correction adds have neither label, and the 5 added in the comparison cities have neither.
+
+On the articles that have the labels, thematic frame is 90.7% (88.5–92.5) of 845 and pedestrian or cyclist conduct 48.8% (45.3–52.0) of 845, against 90.7% and 48.7% of 846 before. The driver is mentioned in 80.7% (77.9–83.4) of 861 articles, from 80.4% (77.7–83.1) of 846.
 
 **Comparisons that change.** Across all tables, 21 pairs of intervals change between overlapping and separate. Of the 72 outlet comparisons, 6 now have intervals that do not overlap, up from 5.
 
@@ -51,7 +60,9 @@ Joined verbs change `voice` on 18 Toronto sentences in scope: 16 from `intransit
 
 The CTV vs Global conduct row moves only because one CTV article left scope; the label itself was not recomputed. The table covers 16 of the 21. The other 5 are the same CityNews vs CTV and CTV vs Global differences in other cuts of the same sentences (non-fatal crashes, and the share naming a person, which mirrors "no driver named").
 
-CityNews against CTV is not a firm finding. Whether their intervals overlap depends on small rule changes: the first correction said the vehicle difference no longer held on `driver_reference`, and after these fixes the intervals separate again, by about one point (58–67 against 47–56). The same holds for the share with no driver named. The write-up will describe both as differences that come and go with the rules.
+CityNews against CTV is not a firm finding. Whether their intervals overlap depends on small rule changes: the first correction said the vehicle difference no longer held on `driver_reference`, and after these fixes the intervals separate again, by about one point (58–67 against 47–56). The same holds for the share with no driver named. The write-up describes both as differences that come and go with the rules.
+
+**Police records.** The set of initial reports changed, so the match with police collision records was rebuilt: 175 of 661 recorded collisions have a linked article (26.5%), from 173 (26.2%).
 
 **Not changed.** `voice` changes on the same 18 Toronto sentences as with the first two fixes; the third fix changes no `voice` label in scope and one `vru_as_actor` label (a motorcycle rider). Test-set metrics on the random rows and all dev-set metrics are the same before and after. On the test set's disagreement rows, `voice` accuracy goes from 0.938 to 0.969.
 
