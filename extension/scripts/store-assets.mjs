@@ -1,5 +1,5 @@
 // Makes every Chrome Web Store image into store-assets/: five screenshots, the small promo
-// tile, the marquee and the padded store icon. Rerun it for each version:
+// tile and the marquee. (The store icon is the packaged public/icons/icon-128.png.) Rerun it for each version:
 //   E2E=1 npx vite build --outDir dist-e2e && node scripts/store-assets.mjs
 //
 // The screenshots show the real extension. The test build (dist-e2e/) is loaded into
@@ -11,7 +11,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { inflateSync } from "node:zlib";
 import { chromium } from "@playwright/test";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -22,10 +21,12 @@ if (!existsSync(join(dist, "manifest.json"))) {
 }
 mkdirSync(out, { recursive: true });
 
-const ICON = `data:image/png;base64,${readFileSync(join(root, "public", "icons", "icon-128.png")).toString("base64")}`;
-// the icon's own colours (scripts/make_icons.py)
+const svg = (file) => `data:image/svg+xml;base64,${readFileSync(join(root, "logo", file)).toString("base64")}`;
+const ICON = svg("logo.svg");
+const ICON_REVERSED = svg("logo-reversed.svg"); // white diamond, blue lines: for a blue background
+// the logo's blue (logo/logo.svg), and the popup's text colour for captions
+const BLUE = "#1558b0";
 const BLACK = "#1d1d1f";
-const AMBER = "#f5a623";
 const SANS = "system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif";
 
 // --- the made-up articles -----------------------------------------------------------------
@@ -188,9 +189,8 @@ const draw = await chromium.launch();
 
 const uri = (png) => `data:image/png;base64,${png.toString("base64")}`;
 
-// Fails on a file the store would refuse or show wrongly: wrong size, or (for everything
-// but the icon) an alpha channel.
-function check(file, width, height, alpha) {
+// Fails on a file the store would refuse or show wrongly: wrong size, or an alpha channel.
+function check(file, width, height, alpha = false) {
   const png = readFileSync(join(out, file));
   const w = png.readUInt32BE(16);
   const h = png.readUInt32BE(20);
@@ -202,13 +202,13 @@ function check(file, width, height, alpha) {
 
 // Renders `html` at `width` x `height` and saves it as a PNG with no alpha channel
 // (JPEG at full quality decoded back would blur; Chromium writes opaque pages as RGB).
-async function save(file, width, height, html, { transparent = false } = {}) {
+async function save(file, width, height, html) {
   const page = await draw.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   await page.setContent(`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden}</style>${html}`);
   await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
-  writeFileSync(join(out, file), await page.screenshot({ omitBackground: transparent }));
+  writeFileSync(join(out, file), await page.screenshot());
   await page.close();
-  check(file, width, height, transparent);
+  check(file, width, height);
 }
 
 const pngSize = (png) => ({ w: png.readUInt32BE(16), h: png.readUInt32BE(20) });
@@ -230,7 +230,7 @@ async function screenshot(file, { caption, dark = false, article, popup }) {
     `<style>
       body { background: ${bg}; position: relative; }
       .cap { position: absolute; left: ${LEFT}px; top: 30px; width: ${article.captionWidth ?? 520}px; display: flex; gap: 18px; align-items: center; font: 700 38px/1.15 ${SANS}; letter-spacing: -.01em; color: ${fg}; }
-      .cap img { width: 56px; height: 56px; flex: none; ${dark ? "outline: 1.5px solid #5f6368; outline-offset: -1px; border-radius: 13px;" : ""} }
+      .cap img { width: 56px; height: 56px; flex: none; }
       .art { position: absolute; left: 0; top: ${article.top}px; }
       .pop { position: absolute; left: ${popup?.left}px; top: ${popup?.top}px; border-radius: 10px; box-shadow: 0 0 0 1px ${dark ? "#5f6368" : "rgba(0,0,0,.16)"}, 0 12px 44px rgba(0,0,0,${dark ? 0.6 : 0.3}); }
     </style>
@@ -298,65 +298,20 @@ for (const [file, mode, caption] of [
   });
 }
 
-// --- promo images and the store icon --------------------------------------------------------
+// --- promo images -------------------------------------------------------------------------
 
-// Small promo tile: amber edge to edge, the icon, the name and five words.
-await save(
-  "promo-tile-440x280.png",
-  440,
-  280,
-  `<style>
-    body { background: ${AMBER}; color: ${BLACK}; font-family: ${SANS}; display: flex; flex-direction: column; justify-content: center; padding: 0 34px; box-sizing: border-box; }
-    img { width: 76px; height: 76px; margin-bottom: 20px; }
-    b { font-size: 37px; line-height: 1.05; letter-spacing: -.02em; white-space: nowrap; }
-    span { font-size: 23px; font-weight: 600; margin-top: 10px; }
+// Small promo tile and marquee: the logo's blue edge to edge, the reversed logo, the name
+// and five words in white. Nothing else.
+const promo = (logo, name, words, pad) => `<style>
+    body { background: ${BLUE}; color: #fff; font-family: ${SANS}; display: flex; flex-direction: column; justify-content: center; padding: 0 ${pad}px; box-sizing: border-box; }
+    img { width: ${logo}px; height: ${logo}px; margin: 0 0 ${logo * 0.24}px ${-logo * 0.04}px; }
+    b { font-size: ${name}px; line-height: 1.05; letter-spacing: -.02em; white-space: nowrap; }
+    span { font-size: ${words}px; font-weight: 600; margin-top: ${words * 0.45}px; }
   </style>
-  <img src="${ICON}" alt=""><b>Crash Framing Labels</b><span>How crash stories are worded</span>`,
-);
+  <img src="${ICON_REVERSED}" alt=""><b>Crash Framing Labels</b><span>How crash stories are worded</span>`;
 
-// Marquee: the same amber, and the icon's idea at full size: a sentence in white on
-// near-black with amber under the words the extension would mark.
-await save(
-  "marquee-1400x560.png",
-  1400,
-  560,
-  `<style>
-    body { background: ${AMBER}; color: ${BLACK}; font-family: ${SANS}; position: relative; }
-    .l { position: absolute; left: 80px; top: 0; bottom: 0; width: 470px; display: flex; flex-direction: column; justify-content: center; }
-    .l img { width: 104px; height: 104px; margin-bottom: 30px; }
-    .l b { font-size: 68px; line-height: 1.02; letter-spacing: -.025em; }
-    .l span { font-size: 31px; font-weight: 600; margin-top: 22px; }
-    .r { position: absolute; left: 610px; top: 80px; bottom: 80px; right: -60px; background: ${BLACK}; border-radius: 56px; color: #fff; display: flex; flex-direction: column; justify-content: center; padding: 0 130px 0 72px; box-sizing: border-box; }
-    .r p { margin: 0; font: 62px/1.42 Georgia, 'Times New Roman', serif; }
-    .r u { text-decoration: underline dashed ${AMBER} 6px; text-underline-offset: .2em; text-decoration-skip-ink: none; background: rgba(245,166,35,.24); }
-    .r i { align-self: flex-start; margin-top: 40px; font: 600 28px/1 ${SANS}; background: ${AMBER}; color: ${BLACK}; border-radius: 10px; padding: 13px 18px; }
-  </style>
-  <div class="l"><img src="${ICON}" alt=""><b>Crash Framing Labels</b><span>How crash stories are worded</span></div>
-  <div class="r"><p>A cyclist was struck by <u>a pickup truck</u>.</p><i>Vehicle shown hitting</i></div>`,
-);
-
-// Store icon: the packaged 128 px artwork drawn at 96 x 96 with 16 px of clear space on
-// each side, as the store's image guide asks. public/icons/ is read, never written.
-await save(
-  "store-icon-128.png",
-  128,
-  128,
-  `<style>img { position: absolute; left: 16px; top: 16px; width: 96px; height: 96px; }</style><img src="${ICON}" alt="">`,
-  { transparent: true },
-);
-{
-  // the padding really is clear: the corner pixel's alpha is 0
-  const png = readFileSync(join(out, "store-icon-128.png"));
-  const chunks = [];
-  for (let at = 8; at < png.length; ) {
-    const size = png.readUInt32BE(at);
-    if (png.toString("latin1", at + 4, at + 8) === "IDAT") chunks.push(png.subarray(at + 8, at + 8 + size));
-    at += 12 + size;
-  }
-  // row 0 starts with its filter byte; a clear first pixel is four zero bytes under any filter
-  const first = inflateSync(Buffer.concat(chunks)).subarray(1, 5);
-  if (first.some((v) => v)) throw new Error("store-icon-128.png has no transparent padding");
-}
+await save("promo-tile-440x280.png", 440, 280, promo(84, 37, 23, 34));
+await save("marquee-1400x560.png", 1400, 560, promo(168, 96, 46, 110));
 
 await draw.close();
 server.close();
