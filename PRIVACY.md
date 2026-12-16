@@ -27,6 +27,10 @@ It does not read passwords, browsing history, other tabs or anything on pages wh
 
 The extension labels the text on your computer. It includes the project's rule-based labeler and a small English language model (spaCy's `en_core_web_sm`), which run inside the extension through WebAssembly. The text is never sent over the network. The extension makes no network requests at all.
 
+## When something goes wrong
+
+If the extension fails, it shows a message with a control called "Technical details". It lists the kind of error, the step that failed, and the versions of the extension and of Chrome. It is shown only to you and is never sent anywhere. It contains no page address and no page text.
+
 ## What the extension stores
 
 - The labels for the page, with its address, in Chrome's session storage (`chrome.storage.session`). This is kept in memory only, is never written to disk, and is deleted when the tab goes to another page (including when a page changes its address without loading), when the tab closes, or when you quit Chrome. It lets the popup show the result again without relabeling.
@@ -42,7 +46,7 @@ It marks the labeled phrases with highlights (the browser's CSS Custom Highlight
 - `scripting`: runs the small script that copies the headline and article text from that tab and mark the labeled phrases.
 - `storage`: keeps the result in session memory and the first-run setting, as described above.
 
-The extension's background worker only clears the toolbar badge and the saved result when a tab goes to a new page, and opens the extension's own rules page when you ask for it.
+The extension's background worker only clears the toolbar badge and the saved result when a tab goes to a new page, and opens the extension's own help page when you ask for it.
 
 The extension has no access to any website until you click its button.
 
