@@ -129,5 +129,7 @@ Next (author's order, 2026-11-22): human-labeled sample of this corpus by the au
 
 - 2026-12-16, night (D-135): `study-correction-2` is merged here locally. The merged rules changed the popup row of 39 of 5,284 study sentences; a blind check of them and the recomputed row figures are in D-135. Row check on 259 sentences (LLM annotator, not a human): 1.9% false, 4.9% counting misses; passes.
 
+- 2026-12-16, late (D-136, D-137): the author's review fixes. The correction note's stale "still excluded" figure is 92.3% (1,723 of 1,866); the documents say which CityNews and CTV differences held in all three versions; `vehicle_when_named.csv` gives 83% (80–85); a popup row checked on fewer than 30 sentences says so. Tests, browser runs, screenshots and the v0.4.0 zip were redone.
+
 ## Blockers
 - None for the study. Separate open work: why one retraining of the end model does not reproduce the stored conduct and thematic labels (D-132, D-134).

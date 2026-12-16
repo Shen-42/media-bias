@@ -248,7 +248,11 @@ it("warns on a row that is wrong in more than 20% and up to 40% of checked sente
   expect(copy.rowWarning("person_not_driver", acc(0, 0))).toBeNull();
   // fewer than 30 checked: no rate
   expect(copy.rowWarning("person_not_driver", acc(2, 5))).toBe("We often get this row wrong. We could check only 5 sentences.");
-  expect(copy.rowWarning("person_not_driver", acc(3, 16))).toBeNull(); // 19%
+  // a row checked on fewer than 30 sentences says so, even at 20% or less
+  expect(copy.rowWarning("person_not_driver", acc(3, 16))).toBe("We could check only 16 sentences for this row.");
+  expect(copy.rowWarning("person_not_driver", acc(3, 15))).toBe("We could check only 15 sentences for this row."); // exactly 20%
+  expect(copy.rowWarning("person_not_driver", acc(0, 29))).toBe("We could check only 29 sentences for this row.");
+  expect(copy.rowWarning("person_not_driver", acc(0, 30))).toBeNull();
   expect(copy.rowWarning("person_not_driver", acc(7, 30))).toBe("We get this row wrong about 2 in 10 times.");
   expect(copy.rowWarning("person_not_driver", { pending: true })).toBeNull();
 });

@@ -21,3 +21,5 @@ Not checked on 113: a hand run of the release build (`dist/`) from the toolbar. 
 2026-12-16, evening, after the hitter fixes and the row warning: one full run on Chrome 113.0.5672.63 passed 49 of 49 tests, with nothing retried.
 
 After the local merge of the second study correction (16 December 2026, D-135): 49 of 49 passed on current Chromium and 49 of 49 on Chrome 113, one run each.
+
+After the small-sample row note (D-137): 49 of 49 on current Chromium and 49 of 49 on Chrome 113, one run each.

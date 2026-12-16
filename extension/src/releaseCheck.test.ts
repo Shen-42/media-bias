@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import pkg from "../package.json";
 import accuracyFile from "./accuracy.json";
-import { type Accuracy, GROUPS, ROW_UNCLEAR, ROW_WARN, falseShare, rowWarning } from "./copy";
+import { type Accuracy, GROUPS, ROW_MIN_FOR_RATE, ROW_UNCLEAR, ROW_WARN, falseShare, rowWarning } from "./copy";
 import { ROW_PATTERNS, rowsFor } from "./patterns";
 import contract from "./rows.contract.json";
 
@@ -59,5 +59,8 @@ it.skipIf(!strict)("has no row above 20% false without its warning, and none abo
     // above 40% the row's sentences must be treated as "Unclear, not counted" before a release
     expect(share, `${row} is false in ${Math.round(100 * share)}% of checked sentences`).toBeLessThanOrEqual(ROW_UNCLEAR);
     if (share > ROW_WARN) expect(rowWarning(row, accuracy), `${row} needs its warning`).toMatch(/^We (get this row wrong about \d+ in 10 times|often get this row wrong\. We could check only \d+ sentences)\.$/);
+    // a row checked on fewer than 30 sentences says how few, whatever its share
+    const n = accuracy.groups[row]?.n ?? 0;
+    if (n > 0 && n < ROW_MIN_FOR_RATE) expect(rowWarning(row, accuracy), `${row} was checked on ${n} sentences`).toMatch(/We could check only \d+ sentences/);
   }
 });
