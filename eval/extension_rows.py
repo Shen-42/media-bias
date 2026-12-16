@@ -1,0 +1,353 @@
+"""How often each statement the extension makes is false (docs/designs/extension-newcomer.md 2g).
+
+The study's crash articles are scored as the extension scores a page (`score_page`, small
+parser). The counted sentences (article text, outside quotation marks, not unclear) fall
+into six groups: the popup's five rows, and "A driver shown hitting". A fixed-seed sample
+of each group is judged by an annotator subagent that sees only the sentence and its
+neighbours. Measurement only: nothing is tuned on it.
+
+    python -m eval.extension_rows sample   # score, draw the sample, write the packet
+    python -m eval.extension_rows merge    # annotator answers -> eval/reports/extension_rows.csv
+    python -m eval.extension_rows report   # print the figures and the stop rule
+
+Everything with sentence text is written under data/eval/extension_rows/ (never committed).
+The committed files hold sentence IDs, groups and labels only.
+"""
+
+import argparse
+import csv
+import json
+import math
+import random
+import re
+from collections import Counter
+
+from common import config
+from nlp import score
+
+SEED = 20261218
+PER_GROUP = 60
+GROUPS = [*score.COUNTED, "driver"]
+# Release stops above these (R3): false statements by what the wording claims, and the
+# same with every miss in the no-hitter row counted as false.
+STOP_CLAIMS, STOP_WITH_MISSES = 0.05, 0.10
+
+REPORTS = config.ROOT / "eval" / "reports"
+ROWS = REPORTS / "extension_rows.csv"
+POPULATION = REPORTS / "extension_rows_population.csv"
+ACCURACY = config.ROOT / "extension" / "src" / "accuracy.json"
+LOCAL = config.ROOT / "data" / "eval" / "extension_rows"
+SCORED = LOCAL / "scored.jsonl"  # the scorer's output, kept so `sample` can be rerun
+SAMPLE = LOCAL / "sample.jsonl"
+PACKET = LOCAL / "packet.jsonl"  # what the annotator sees
+KEY = LOCAL / "key.jsonl"  # item -> sentence ID and groups; never shown to the annotator
+ANSWERS = LOCAL / "annot.jsonl"
+
+# Sentences used in the earlier hitter checks are left out, matched by text.
+EARLIER = config.ROOT / "data" / "eval" / "hitter_check"
+EARLIER_FILES = [
+    "stratified.jsonl",
+    "annot_stratified.jsonl",
+    "driver_check.jsonl",
+    "annot_driver.jsonl",
+    "noone_check.jsonl",
+    "annot_noone.jsonl",
+    "person_check.jsonl",
+    "annot_person.jsonl",
+    "police_check.jsonl",
+    "annot_police.jsonl",
+]
+
+HITTERS = {"driver", "vehicle", "other", "person", "vru", "none", "unclear"}
+# the annotator's `hitter` that makes each group's statement true (2g, step 6)
+TRUE_HITTER = {
+    "no_agent": "none",
+    "driver_as_vehicle": "vehicle",
+    "other_agent": "other",
+    "person_not_driver": "person",
+    "driver": "driver",
+}
+
+
+def norm(text: str) -> str:
+    return re.sub(r"\W+", " ", text).strip().lower()
+
+
+def groups_of(flags: dict[str, bool]) -> list[str]:
+    """The statements the popup makes about a counted sentence: its rows, or the driver tag
+    when it is in no row (extension/src/marks.ts, tagsFor)."""
+    if not flags["driver_not_agent"]:
+        return ["driver"]
+    return [g for g in score.COUNTED if flags[g]]
+
+
+def counted(article_id: str, page: dict, body_sentences: list[dict]) -> list[dict]:
+    """The counted sentences of one scored page, each with its neighbours and groups."""
+    if page["page"] != "report":
+        return []
+    order = {s["start"]: i for i, s in enumerate(body_sentences)}
+    out = []
+    for s in page["sentences"]:
+        if s["part"] != "body" or s["quoted"] or s["patterns"]["unclear"]:
+            continue
+        i = order[s["start"]]
+        out.append(
+            {
+                "sentence_id": f"{article_id}:b:{s['start']}",
+                "groups": groups_of(s["patterns"]),
+                "sentence": s["text"],
+                "before": body_sentences[i - 1]["text"] if i else "",
+                "after": body_sentences[i + 1]["text"] if i + 1 < len(body_sentences) else "",
+            }
+        )
+    return out
+
+
+def score_articles() -> list[dict]:
+    """Every counted sentence of the study's crash articles. Slow (the parser runs on every
+    article), so the result is cached in data/."""
+    if SCORED.exists():
+        with open(SCORED) as f:
+            return [json.loads(line) for line in f]
+    import spacy
+
+    from common import db
+    from nlp.sentences import clean_body, split
+
+    con = db.connect()
+    nlp = spacy.load(config.load()["models"]["spacy"]["fast"])
+    rows = []
+    arts = con.execute("SELECT id, title, text FROM articles WHERE is_crash = 1 ORDER BY id")
+    for a in arts:
+        title, text = (a["title"] or "")[:500], (a["text"] or "")[:200_000]
+        page = score.score_page(nlp, nlp, title, text)
+        if page["page"] != "report":
+            continue
+        body = [s for s in split(nlp, title, clean_body(title, text)) if s["part"] == "body"]
+        rows += counted(a["id"], page, body)
+    LOCAL.mkdir(parents=True, exist_ok=True)
+    with open(SCORED, "w") as f:
+        f.writelines(json.dumps(r) + "\n" for r in rows)
+    return rows
+
+
+def excluded_texts() -> set[str]:
+    """Texts that may not be sampled: the test and dev sets, eval/excluded_ids.txt, and
+    every sentence used in an earlier hitter check."""
+    from common import db
+
+    ids = set()
+    for name in ("test_crash.csv", "dev_crash.csv"):
+        with open(config.ROOT / "eval" / name) as f:
+            ids |= {r["sentence_id"] for r in csv.DictReader(f)}
+    with open(config.ROOT / "eval" / "excluded_ids.txt") as f:
+        ids |= {line.strip() for line in f if line.strip() and not line.startswith("#")}
+    con = db.connect()
+    texts = set()
+    ids = sorted(ids)
+    for i in range(0, len(ids), 500):
+        chunk = ids[i : i + 500]
+        marks = ",".join("?" * len(chunk))
+        found = con.execute(f"SELECT text FROM sentences WHERE id IN ({marks})", chunk)
+        texts |= {norm(r["text"]) for r in found}
+    for name in EARLIER_FILES:
+        with open(EARLIER / name) as f:
+            for line in f:
+                row = json.loads(line)
+                if "sentence" in row:
+                    texts.add(norm(row["sentence"]))
+    return texts
+
+
+def population(rows: list[dict]) -> dict[str, int]:
+    """Statements per group among all counted sentences (the weights)."""
+    n = Counter(g for r in rows for g in r["groups"])
+    return {g: n[g] for g in GROUPS}
+
+
+def draw(rows: list[dict], excluded: set[str], seed: int = SEED) -> dict[str, list[dict]]:
+    """Up to PER_GROUP sentences per group. One text is one sentence: wire copy that several
+    outlets ran is drawn once."""
+    eligible, seen = [], set()
+    for r in sorted(rows, key=lambda r: r["sentence_id"]):
+        text = norm(r["sentence"])
+        if text in excluded or text in seen:
+            continue
+        seen.add(text)
+        eligible.append(r)
+    rng = random.Random(seed)
+    out = {}
+    for g in GROUPS:
+        pool = [r for r in eligible if g in r["groups"]]
+        out[g] = rng.sample(pool, min(PER_GROUP, len(pool)))
+    return out
+
+
+def packet(sample: dict[str, list[dict]], seed: int = SEED) -> tuple[list[dict], list[dict]]:
+    """The annotator's packet and its private key. A sentence drawn for two groups is one
+    item. The packet has no group, no tool label and no sentence ID."""
+    by_id: dict[str, dict] = {}
+    for g in GROUPS:
+        for r in sample[g]:
+            by_id.setdefault(r["sentence_id"], {**r, "groups": []})["groups"].append(g)
+    items = sorted(by_id.values(), key=lambda r: r["sentence_id"])
+    random.Random(seed + 1).shuffle(items)
+    pack = [
+        {"item": i, "before": r["before"], "sentence": r["sentence"], "after": r["after"]}
+        for i, r in enumerate(items, 1)
+    ]
+    key = [
+        {"item": i, "sentence_id": r["sentence_id"], "groups": r["groups"]}
+        for i, r in enumerate(items, 1)
+    ]
+    return pack, key
+
+
+def statement_true(group: str, hitter: str, vru_as_actor: bool) -> bool:
+    """Whether the group's statement holds, given the annotator's labels. `unclear` is
+    false for every group."""
+    if group == "vru_as_actor":
+        return vru_as_actor or hitter == "vru"
+    return hitter == TRUE_HITTER[group]
+
+
+def merge(key: list[dict], answers: list[dict]) -> list[dict]:
+    """One row per sampled statement: (sentence, group) with the annotator's labels."""
+    by_item = {a["item"]: a for a in answers}
+    missing = [k["item"] for k in key if k["item"] not in by_item]
+    if missing:
+        raise SystemExit(f"{len(missing)} items have no answer, e.g. item {missing[0]}")
+    rows = []
+    for k in key:
+        a = by_item[k["item"]]
+        hitter = str(a["hitter"]).lower()
+        if hitter not in HITTERS:
+            raise SystemExit(f"item {k['item']}: hitter {a['hitter']!r} is not a codebook value")
+        acting = str(a["vru_as_actor"]).lower() in ("yes", "true")
+        for g in k["groups"]:
+            rows.append(
+                {
+                    "sentence_id": k["sentence_id"],
+                    "group": g,
+                    "annotator_hitter": hitter,
+                    "annotator_vru_as_actor": "yes" if acting else "no",
+                    "statement_true": "yes" if statement_true(g, hitter, acting) else "no",
+                }
+            )
+    return sorted(rows, key=lambda r: (GROUPS.index(r["group"]), r["sentence_id"]))
+
+
+def _weighted(false: dict[str, int], n: dict[str, int], pop: dict[str, int]) -> dict:
+    """False share over all statements: each group's share weighted by its part of the
+    population, with a normal-approximation interval for a stratified sample."""
+    total = sum(pop[g] for g in GROUPS if n[g])
+    p = var = 0.0
+    for g in GROUPS:
+        if not n[g]:
+            continue
+        w, share = pop[g] / total, false[g] / n[g]
+        p += w * share
+        var += w * w * share * (1 - share) / n[g]
+    half = 1.96 * math.sqrt(var)
+    lo, hi = max(0.0, p - half), min(1.0, p + half)
+    return {"value": p, "pct": round(100 * p), "lo": round(100 * lo), "hi": round(100 * hi)}
+
+
+def figures(rows: list[dict], pop: dict[str, int]) -> dict:
+    """What extension/src/accuracy.json holds: per group the number checked, the number
+    false and a Wilson interval; and the weighted false share on two measures."""
+    n = {g: sum(1 for r in rows if r["group"] == g) for g in GROUPS}
+    false = {
+        g: sum(1 for r in rows if r["group"] == g and r["statement_true"] == "no") for g in GROUPS
+    }
+    groups = {}
+    for g in GROUPS:
+        groups[g] = {"n": n[g], "false": false[g], "all_checked": 0 < n[g] < PER_GROUP}
+        if n[g]:
+            groups[g]["lo"], groups[g]["hi"] = score.wilson(false[g], n[g])
+    # "We didn't find anyone shown hitting" is true of the tool even when the sentence
+    # shows one, so by what the wording claims a miss in that row is not a false statement
+    claims = {**false, "no_agent": 0}
+    return {
+        "total": len({r["sentence_id"] for r in rows}),
+        "groups": groups,
+        "weighted": _weighted(claims, n, pop),
+        "weighted_with_misses": _weighted(false, n, pop),
+    }
+
+
+def accuracy() -> dict:
+    """The contents of accuracy.json: a placeholder until the check has been merged."""
+    if not ROWS.exists():
+        return {"pending": True}
+    with open(ROWS) as f:
+        rows = list(csv.DictReader(f))
+    with open(POPULATION) as f:
+        pop = {r["group"]: int(r["statements"]) for r in csv.DictReader(f)}
+    return figures(rows, pop)
+
+
+def write_jsonl(path, rows) -> None:
+    with open(path, "w") as f:
+        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+
+
+def cmd_sample() -> None:
+    rows = score_articles()
+    sample = draw(rows, excluded_texts())
+    pack, key = packet(sample)
+    LOCAL.mkdir(parents=True, exist_ok=True)
+    write_jsonl(SAMPLE, [{**r, "group": g} for g in GROUPS for r in sample[g]])
+    write_jsonl(PACKET, pack)
+    write_jsonl(KEY, key)
+    pop = population(rows)
+    with open(POPULATION, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["group", "statements", "sampled"])
+        w.writerows([g, pop[g], len(sample[g])] for g in GROUPS)
+    print(f"counted sentences: {len(rows)}; packet items: {len(pack)} (seed {SEED})")
+    for g in GROUPS:
+        print(f"  {g}: {pop[g]} statements, {len(sample[g])} sampled")
+
+
+def cmd_merge() -> None:
+    with open(KEY) as f:
+        key = [json.loads(line) for line in f]
+    with open(ANSWERS) as f:
+        answers = [json.loads(line) for line in f]
+    rows = merge(key, answers)
+    with open(ROWS, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    print(f"{len(rows)} statements written to {ROWS.relative_to(config.ROOT)}")
+    print("UPDATE_FIXTURE=1 pytest tests/test_extension_accuracy.py writes accuracy.json")
+
+
+def cmd_report() -> None:
+    a = accuracy()
+    if a.get("pending"):
+        raise SystemExit("not measured yet: eval/reports/extension_rows.csv is missing")
+    print(f"sentences checked: {a['total']} (LLM annotator, not a human)")
+    for g in GROUPS:
+        s = a["groups"][g]
+        if not s["n"]:
+            print(f"  {g}: no sentences to check")
+            continue
+        print(f"  {g}: {s['false']} of {s['n']} false, 95% interval {s['lo']:.3f}-{s['hi']:.3f}")
+    w, v = a["weighted"], a["weighted_with_misses"]
+    print(f"weighted, by what the wording claims: {w['value']:.3f} ({w['lo']}-{w['hi']}%)")
+    print(f"weighted, counting misses: {v['value']:.3f} ({v['lo']}-{v['hi']}%)")
+    stop = w["value"] > STOP_CLAIMS or v["value"] > STOP_WITH_MISSES
+    verdict = "STOP" if stop else "pass"
+    print(f"stop rule (above {STOP_CLAIMS:.0%} or {STOP_WITH_MISSES:.0%}): {verdict}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("command", choices=["sample", "merge", "report"])
+    {"sample": cmd_sample, "merge": cmd_merge, "report": cmd_report}[ap.parse_args().command]()
+
+
+if __name__ == "__main__":
+    main()

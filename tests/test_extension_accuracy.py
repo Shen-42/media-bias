@@ -1,0 +1,219 @@
+"""The extension's accuracy check (eval/extension_rows.py) and the file the popup reads."""
+
+import json
+import os
+
+import pytest
+
+from eval import extension_rows as er
+from nlp.score import COUNTED, wilson
+
+
+def flags(**on) -> dict:
+    base = dict.fromkeys([*COUNTED, "driver_not_agent", "unclear", "accident_term"], False)
+    return {**base, **on}
+
+
+def test_groups_are_the_rows_or_the_driver_tag():
+    assert er.groups_of(flags()) == ["driver"]
+    assert er.groups_of(flags(driver_not_agent=True, no_agent=True)) == ["no_agent"]
+    both = flags(driver_not_agent=True, driver_as_vehicle=True, vru_as_actor=True)
+    assert er.groups_of(both) == ["driver_as_vehicle", "vru_as_actor"]
+    assert er.GROUPS == [*COUNTED, "driver"]
+
+
+def sentence(start, text, **over) -> dict:
+    base = {"part": "body", "start": start, "text": text, "quoted": False, "patterns": flags()}
+    return {**base, **over}
+
+
+def test_counted_keeps_article_text_outside_quotes_that_is_not_unclear():
+    body = [
+        {"start": 0, "text": "Before."},
+        {"start": 8, "text": "Hit."},
+        {"start": 13, "text": "After."},
+    ]
+    page = {
+        "page": "report",
+        "sentences": [
+            sentence(0, "Headline", part="headline"),
+            sentence(8, "Hit."),
+            sentence(13, "After.", quoted=True),
+            sentence(0, "Before.", patterns=flags(unclear=True)),
+        ],
+    }
+    assert er.counted("a1", page, body) == [
+        {
+            "sentence_id": "a1:b:8",
+            "groups": ["driver"],
+            "sentence": "Hit.",
+            "before": "Before.",
+            "after": "After.",
+        }
+    ]
+    assert er.counted("a1", {"page": "none", "sentences": []}, body) == []
+
+
+def rows(n: int, group: str, prefix: str = "s") -> list[dict]:
+    return [
+        {
+            "sentence_id": f"{prefix}{i:03d}:b:0",
+            "groups": [group],
+            "sentence": f"{prefix} {group} {i}",
+            "before": "",
+            "after": "",
+        }
+        for i in range(n)
+    ]
+
+
+def test_draw_is_fixed_capped_and_skips_excluded_and_repeated_text():
+    pool = rows(100, "no_agent") + rows(10, "driver")
+    repeat = {**pool[0], "sentence_id": "zzz:b:0"}  # the same wire sentence in another article
+    excluded = {er.norm(pool[1]["sentence"])}
+    a = er.draw([*pool, repeat], excluded)
+    assert a == er.draw([repeat, *reversed(pool)], excluded)
+    assert len(a["no_agent"]) == er.PER_GROUP and len(a["driver"]) == 10
+    assert a["other_agent"] == []
+    drawn = {r["sentence_id"] for r in a["no_agent"]}
+    assert pool[1]["sentence_id"] not in drawn and "zzz:b:0" not in drawn
+
+
+def test_packet_hides_the_group_and_the_id():
+    both = {
+        "sentence_id": "x:b:5",
+        "groups": ["driver_as_vehicle", "vru_as_actor"],
+        "sentence": "S.",
+        "before": "B.",
+        "after": "A.",
+    }
+    sample = {g: [] for g in er.GROUPS} | {
+        "driver_as_vehicle": [both],
+        "vru_as_actor": [both],
+        "driver": rows(3, "driver"),
+    }
+    pack, key = er.packet(sample)
+    assert len(pack) == len(key) == 4  # a sentence drawn for two groups is one item
+    assert all(set(p) == {"item", "before", "sentence", "after"} for p in pack)
+    (k,) = [k for k in key if k["sentence_id"] == "x:b:5"]
+    assert k["groups"] == ["driver_as_vehicle", "vru_as_actor"]
+    assert pack[k["item"] - 1]["sentence"] == "S."
+
+
+@pytest.mark.parametrize(
+    "group,hitter,acting,true",
+    [
+        ("no_agent", "none", False, True),
+        ("no_agent", "vehicle", False, False),
+        ("driver_as_vehicle", "vehicle", False, True),
+        ("driver_as_vehicle", "driver", False, False),
+        ("other_agent", "other", False, True),
+        ("person_not_driver", "person", False, True),
+        ("person_not_driver", "driver", False, False),
+        ("driver", "driver", False, True),
+        ("driver", "person", False, False),
+        ("vru_as_actor", "vehicle", True, True),
+        ("vru_as_actor", "vru", False, True),
+        ("vru_as_actor", "vehicle", False, False),
+        ("driver", "unclear", False, False),
+        ("no_agent", "unclear", False, False),
+    ],
+)
+def test_statement_true(group, hitter, acting, true):
+    assert er.statement_true(group, hitter, acting) is true
+
+
+def test_merge_writes_one_row_per_statement_and_no_text():
+    key = [
+        {"item": 1, "sentence_id": "a:b:0", "groups": ["driver_as_vehicle", "vru_as_actor"]},
+        {"item": 2, "sentence_id": "b:b:9", "groups": ["no_agent"]},
+    ]
+    answers = [
+        {"item": 2, "hitter": "vehicle", "vru_as_actor": "no"},
+        {"item": 1, "hitter": "vehicle", "vru_as_actor": "no"},
+    ]
+    assert er.merge(key, answers) == [
+        {
+            "sentence_id": "b:b:9",
+            "group": "no_agent",
+            "annotator_hitter": "vehicle",
+            "annotator_vru_as_actor": "no",
+            "statement_true": "no",
+        },
+        {
+            "sentence_id": "a:b:0",
+            "group": "driver_as_vehicle",
+            "annotator_hitter": "vehicle",
+            "annotator_vru_as_actor": "no",
+            "statement_true": "yes",
+        },
+        {
+            "sentence_id": "a:b:0",
+            "group": "vru_as_actor",
+            "annotator_hitter": "vehicle",
+            "annotator_vru_as_actor": "no",
+            "statement_true": "no",
+        },
+    ]
+    with pytest.raises(SystemExit):
+        er.merge(key, answers[:1])
+    with pytest.raises(SystemExit):
+        er.merge(key, [answers[0], {"item": 1, "hitter": "truck", "vru_as_actor": "no"}])
+
+
+def checked(group: str, n: int, false: int) -> list[dict]:
+    return [
+        {
+            "sentence_id": f"{group}{i}:b:0",
+            "group": group,
+            "statement_true": "no" if i < false else "yes",
+        }
+        for i in range(n)
+    ]
+
+
+def test_figures():
+    made = (
+        checked("no_agent", 60, 6) + checked("driver_as_vehicle", 60, 3) + checked("driver", 20, 1)
+    )
+    pop = dict.fromkeys(er.GROUPS, 0) | {"no_agent": 500, "driver_as_vehicle": 400, "driver": 100}
+    f = er.figures(made, pop)
+    assert f["total"] == 140
+    lo, hi = wilson(6, 60)
+    assert f["groups"]["no_agent"] == {
+        "n": 60,
+        "false": 6,
+        "all_checked": False,
+        "lo": lo,
+        "hi": hi,
+    }
+    assert f["groups"]["driver"]["all_checked"] is True
+    assert f["groups"]["other_agent"] == {"n": 0, "false": 0, "all_checked": False}
+    # by what the wording claims, a miss in the no-hitter row is not a false statement
+    assert f["weighted"]["value"] == pytest.approx(0.4 * 3 / 60 + 0.1 * 1 / 20)
+    assert f["weighted_with_misses"]["value"] == pytest.approx(
+        0.5 * 6 / 60 + 0.4 * 3 / 60 + 0.1 * 1 / 20
+    )
+    assert f["weighted"]["lo"] <= f["weighted"]["pct"] <= f["weighted"]["hi"]
+
+
+def test_accuracy_json_matches_the_committed_check():
+    """accuracy.json is generated, never typed: a placeholder until
+    eval/reports/extension_rows.csv exists, then the figures computed from it."""
+    expected = er.accuracy()
+    if os.environ.get("UPDATE_FIXTURE"):
+        er.ACCURACY.write_text(json.dumps(expected, indent=2) + "\n")
+    assert json.loads(er.ACCURACY.read_text()) == expected
+
+
+def test_committed_check_holds_ids_and_labels_only():
+    if not er.ROWS.exists():
+        pytest.skip("not measured yet")
+    header = er.ROWS.read_text().splitlines()[0].split(",")
+    assert header == [
+        "sentence_id",
+        "group",
+        "annotator_hitter",
+        "annotator_vru_as_actor",
+        "statement_true",
+    ]

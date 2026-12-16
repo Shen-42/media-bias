@@ -1,11 +1,19 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { expect, it } from "vitest";
+import accuracyFile from "./accuracy.json";
+import { type Accuracy, GROUPS } from "./copy";
 import { ROW_PATTERNS, rowsFor } from "./patterns";
 import contract from "./rows.contract.json";
 
-// Release check: the popup's rows must account for its headline count. The contract file is
-// written by tests/test_score_summary.py from nlp/score.py. Not part of `npm test` until
-// the rows are rebuilt (docs/designs/extension-newcomer.md, Stage 0); run it with
-// `npm run release-check`.
+// Release check. `npm run release-check` runs all of it, and the release workflow runs
+// that on every tag.
+//
+// 1. The popup's rows must account for its count. The contract file is written by
+//    tests/test_score_summary.py from nlp/score.py. Part of `npm test`.
+// 2. The accuracy figures must be measured (docs/designs/extension-newcomer.md, 2g) and
+//    under the stop rule (R3). In `npm test` this part starts to run once the measurement
+//    is committed (eval/reports/extension_rows.csv), so a placeholder cannot come back.
 
 it("has a popup row for every counted pattern", () => {
   const missing = contract.counted.filter((p) => !(ROW_PATTERNS as string[]).includes(p));
@@ -17,4 +25,20 @@ it("puts every counted sentence in at least one row", () => {
     .filter((c) => c.patterns.driver_not_agent && rowsFor(c.patterns).length === 0)
     .map((c) => `hitter=${c.hitter}${c.vru_as_actor ? " with vru_as_actor" : ""}`);
   expect(unclaimed, `counted sentences that no row shows: ${unclaimed.join("; ")}`).toEqual([]);
+});
+
+const accuracy = accuracyFile as Accuracy & { weighted?: { value: number }; weighted_with_misses?: { value: number } };
+const measured = existsSync(join(__dirname, "..", "..", "eval", "reports", "extension_rows.csv"));
+const strict = Boolean(process.env.RELEASE_CHECK) || measured;
+
+it.skipIf(!strict)("has measured accuracy figures for all six groups", () => {
+  expect(accuracy.pending, "accuracy.json is the placeholder: the accuracy figures are not measured yet").toBeFalsy();
+  if (accuracy.pending) return;
+  expect(Object.keys(accuracy.groups).sort()).toEqual([...GROUPS].sort());
+});
+
+it.skipIf(!strict)("is under the stop rule: 5% false by what the wording claims, 10% counting misses", () => {
+  if (accuracy.pending) return; // the test above reports the placeholder
+  expect(accuracy.weighted?.value).toBeLessThanOrEqual(0.05);
+  expect(accuracy.weighted_with_misses?.value).toBeLessThanOrEqual(0.1);
 });
