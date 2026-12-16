@@ -362,8 +362,17 @@ def cmd_merge2() -> None:
         key = [json.loads(line) for line in f]
     with open(ROUND2 / "annot.jsonl") as f:
         answers = [json.loads(line) for line in f]
-    new = merge(key, answers)
+    # Rows are taken from the final scoring: a rule fix made after the draw (D-131) moved a
+    # few sampled sentences to another row, and a sentence no longer counted is left out.
+    final = {r["sentence_id"]: r["groups"] for r in score_articles(ROUND2 / "final.jsonl")}
     redone = {g for k in key for g in k["groups"]}
+    key = [{**k, "groups": final[k["sentence_id"]]} for k in key if k["sentence_id"] in final]
+    new = merge(key, answers)
+    pop = population(score_articles(ROUND2 / "final.jsonl"))
+    with open(POPULATION, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["group", "statements", "sampled"])
+        w.writerows([g, pop[g], sum(1 for r in new if r["group"] == g)] for g in GROUPS)
     with open(ROWS) as f:
         kept = [r for r in csv.DictReader(f) if r["group"] not in redone]
     _write_rows(sorted(kept + new, key=lambda r: (GROUPS.index(r["group"]), r["sentence_id"])))

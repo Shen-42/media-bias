@@ -1,7 +1,7 @@
 group,statements,sampled
-no_agent,2331,60
-driver_as_vehicle,2163,60
-other_agent,317,60
-person_not_driver,146,60
-vru_as_actor,30,22
-driver,279,60
+no_agent,2335,60
+driver_as_vehicle,2182,60
+other_agent,276,60
+person_not_driver,98,16
+vru_as_actor,45,5
+driver,318,60
