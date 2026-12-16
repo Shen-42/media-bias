@@ -4,6 +4,8 @@
   {
    "part": "headline",
    "text": "Cyclist struck by streetcar on King Street",
+   "start": 0,
+   "end": 0,
    "why": "cue 'struck'; road user 'Cyclist'",
    "quoted": false,
    "labels": {
@@ -32,6 +34,17 @@
      "'streetcar on King Street' is shown hitting"
     ]
    },
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": true,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": true,
+    "driver_not_agent_people": true,
+    "accident_term": false,
+    "unclear": false
+   },
    "suggestions": [
     {
      "point": "Say who did what: name the driver as the actor",
@@ -41,15 +54,18 @@
    ],
    "spans": [
     {
-     "pattern": "driver_as_vehicle",
+     "pattern": "hitter",
      "start": 18,
-     "end": 27
+     "end": 27,
+     "text": "streetcar"
     }
    ]
   },
   {
    "part": "body",
    "text": "A driver struck a cyclist on Queen Street West.",
+   "start": 0,
+   "end": 47,
    "why": "cue 'struck'; road user 'driver'",
    "quoted": false,
    "labels": {
@@ -78,12 +94,32 @@
      "'A driver' is shown hitting"
     ]
    },
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": false,
+    "driver_not_agent_people": false,
+    "accident_term": false,
+    "unclear": false
+   },
    "suggestions": [],
-   "spans": []
+   "spans": [
+    {
+     "pattern": "hitter",
+     "start": 0,
+     "end": 8,
+     "text": "A driver"
+    }
+   ]
   },
   {
    "part": "body",
    "text": "A cyclist was struck near Spadina Avenue on Monday night.",
+   "start": 48,
+   "end": 105,
    "why": "cue 'struck'; road user 'cyclist'",
    "quoted": false,
    "labels": {
@@ -112,6 +148,17 @@
      "no hitter in the grammar (voice agentless_passive)"
     ]
    },
+   "patterns": {
+    "no_agent": true,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": true,
+    "driver_not_agent_people": true,
+    "accident_term": false,
+    "unclear": false
+   },
    "suggestions": [
     {
      "point": "Say who did what: name the driver as the actor",
@@ -129,21 +176,83 @@
   },
   {
    "part": "body",
-   "text": "A car hit a cyclist on Bloor.",
-   "why": "cue 'hit'; road user 'car'",
+   "text": "A cyclist was struck by a white pickup truck on Bloor.",
+   "start": 106,
+   "end": 160,
+   "why": "cue 'struck'; road user 'cyclist'",
+   "quoted": false,
+   "labels": {
+    "voice": [
+     "passive_with_agent",
+     "passive 'struck' + by-agent 'truck'"
+    ],
+    "driver_reference": [
+     "vehicle",
+     "vehicle noun 'pickup' in impact clause"
+    ],
+    "focus": [
+     "vru",
+     "subject 'cyclist' is a VRU"
+    ],
+    "vru_as_actor": [
+     "false",
+     "VRU not presented as actor (voice passive_with_agent)"
+    ],
+    "accident_term": [
+     "false",
+     "no 'accident'"
+    ],
+    "hitter": [
+     "vehicle",
+     "'a white pickup truck on Bloor' is shown hitting"
+    ]
+   },
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": true,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": true,
+    "driver_not_agent_people": true,
+    "accident_term": false,
+    "unclear": false
+   },
+   "suggestions": [
+    {
+     "point": "Say who did what: name the driver as the actor",
+     "note": "Passive voice puts the person struck first and moves the driver or vehicle into a by-phrase.",
+     "rewrite": "The driver of a white pickup truck on Bloor struck a cyclist."
+    }
+   ],
+   "spans": [
+    {
+     "pattern": "hitter",
+     "start": 24,
+     "end": 44,
+     "text": "a white pickup truck"
+    }
+   ]
+  },
+  {
+   "part": "body",
+   "text": "It struck the cyclist at the corner.",
+   "start": 161,
+   "end": 197,
+   "why": "cue 'struck'; road user 'cyclist'",
    "quoted": false,
    "labels": {
     "voice": [
      "active",
-     "active 'hit' with struck party 'cyclist'"
+     "active 'struck' with struck party 'cyclist'"
     ],
     "driver_reference": [
-     "vehicle",
-     "vehicle noun 'car' in impact clause"
+     "absent",
+     "no driver or vehicle in impact clause"
     ],
     "focus": [
-     "vehicle",
-     "subject 'car' is a vehicle"
+     "other",
+     "subject 'It' is not a road user"
     ],
     "vru_as_actor": [
      "false",
@@ -154,28 +263,155 @@
      "no 'accident'"
     ],
     "hitter": [
-     "vehicle",
-     "'A car' is shown hitting"
+     "other",
+     "'It' is shown hitting"
     ]
+   },
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": false,
+    "other_agent": true,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": true,
+    "driver_not_agent_people": true,
+    "accident_term": false,
+    "unclear": false
+   },
+   "suggestions": [],
+   "spans": [
+    {
+     "pattern": "hitter",
+     "start": 0,
+     "end": 2,
+     "text": "It"
+    }
+   ]
+  },
+  {
+   "part": "body",
+   "text": "A man struck a cyclist with his car.",
+   "start": 198,
+   "end": 234,
+   "why": "cue 'struck'; road user 'man'",
+   "quoted": false,
+   "labels": {
+    "voice": [
+     "active",
+     "active 'struck' with struck party 'cyclist'"
+    ],
+    "driver_reference": [
+     "person",
+     "person 'man' is the striking party"
+    ],
+    "focus": [
+     "driver",
+     "subject 'man' is the striking person"
+    ],
+    "vru_as_actor": [
+     "false",
+     "subject is not a VRU"
+    ],
+    "accident_term": [
+     "false",
+     "no 'accident'"
+    ],
+    "hitter": [
+     "person",
+     "'A man' is shown hitting"
+    ]
+   },
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": true,
+    "vru_as_actor": false,
+    "driver_not_agent": true,
+    "driver_not_agent_people": false,
+    "accident_term": false,
+    "unclear": false
+   },
+   "suggestions": [],
+   "spans": [
+    {
+     "pattern": "hitter",
+     "start": 0,
+     "end": 5,
+     "text": "A man"
+    }
+   ]
+  },
+  {
+   "part": "body",
+   "text": "A cyclist collided with a car at Harbord Street.",
+   "start": 235,
+   "end": 283,
+   "why": "cue 'collided'; road user 'cyclist'",
+   "quoted": false,
+   "labels": {
+    "voice": [
+     "active",
+     "active 'collided' with struck party 'car'"
+    ],
+    "driver_reference": [
+     "vehicle",
+     "vehicle noun 'car' in impact clause"
+    ],
+    "focus": [
+     "vru",
+     "subject 'cyclist' is a VRU"
+    ],
+    "vru_as_actor": [
+     "true",
+     "VRU 'cyclist' is subject of 'collided'"
+    ],
+    "accident_term": [
+     "false",
+     "no 'accident'"
+    ],
+    "hitter": [
+     "vru",
+     "'A cyclist' is shown hitting"
+    ]
+   },
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": true,
+    "driver_not_agent": true,
+    "driver_not_agent_people": true,
+    "accident_term": false,
+    "unclear": false
    },
    "suggestions": [
     {
      "point": "Refer to the driver, not only the vehicle",
      "note": "The vehicle is the actor; vehicles are driven by people.",
-     "rewrite": "The driver of a car hit a cyclist on Bloor."
+     "rewrite": null
     }
    ],
    "spans": [
     {
-     "pattern": "driver_as_vehicle",
-     "start": 2,
-     "end": 5
+     "pattern": "hitter",
+     "start": 0,
+     "end": 9,
+     "text": "A cyclist"
+    },
+    {
+     "pattern": "vru_as_actor",
+     "start": 0,
+     "end": 9
     }
    ]
   },
   {
    "part": "body",
    "text": "A cyclist was killed in an accident with a truck on Bloor.",
+   "start": 284,
+   "end": 342,
    "why": "cue 'accident'; road user 'cyclist'",
    "quoted": false,
    "labels": {
@@ -204,6 +440,17 @@
      "no hitter in the grammar (voice nominal)"
     ]
    },
+   "patterns": {
+    "no_agent": true,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": true,
+    "driver_not_agent_people": true,
+    "accident_term": true,
+    "unclear": false
+   },
    "suggestions": [
     {
      "point": "Say who did what: name the driver as the actor",
@@ -231,7 +478,62 @@
   },
   {
    "part": "body",
+   "text": "Someone hit a cyclist on Dundas Street.",
+   "start": 343,
+   "end": 382,
+   "why": "cue 'hit'; road user 'cyclist'",
+   "quoted": false,
+   "labels": {
+    "voice": [
+     "active",
+     "active 'hit' with struck party 'cyclist'"
+    ],
+    "driver_reference": [
+     "absent",
+     "no driver or vehicle in impact clause"
+    ],
+    "focus": [
+     "other",
+     "subject 'Someone' is not a road user"
+    ],
+    "vru_as_actor": [
+     "false",
+     "subject is not a VRU"
+    ],
+    "accident_term": [
+     "false",
+     "no 'accident'"
+    ],
+    "hitter": [
+     "unclear",
+     "hitter slot, but no hitter found ('Someone')"
+    ]
+   },
+   "patterns": {
+    "no_agent": false,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": false,
+    "driver_not_agent_people": false,
+    "accident_term": false,
+    "unclear": true
+   },
+   "suggestions": [],
+   "spans": [
+    {
+     "pattern": "unclear",
+     "start": 8,
+     "end": 11
+    }
+   ]
+  },
+  {
+   "part": "body",
    "text": "“A cyclist was hit,” a witness said.",
+   "start": 383,
+   "end": 419,
    "why": "cue 'hit'; road user 'cyclist'",
    "quoted": true,
    "labels": {
@@ -260,6 +562,17 @@
      "no hitter in the grammar (voice agentless_passive)"
     ]
    },
+   "patterns": {
+    "no_agent": true,
+    "driver_as_vehicle": false,
+    "other_agent": false,
+    "person_not_driver": false,
+    "vru_as_actor": false,
+    "driver_not_agent": true,
+    "driver_not_agent_people": true,
+    "accident_term": false,
+    "unclear": false
+   },
    "suggestions": [],
    "spans": [
     {
@@ -273,24 +586,25 @@
  "summary": {
   "quoted": 1,
   "body": {
-   "n": 4,
-   "k": 3,
+   "n": 7,
+   "k": 6,
    "counts": {
-    "driver_not_agent": 3,
-    "driver_not_agent_people": 3,
+    "driver_not_agent": 6,
+    "driver_not_agent_people": 5,
     "no_agent": 2,
     "driver_as_vehicle": 1,
-    "other_agent": 0,
-    "person_not_driver": 0,
-    "vru_as_actor": 0,
+    "other_agent": 1,
+    "person_not_driver": 1,
+    "vru_as_actor": 1,
     "accident_term": 1
    },
    "rate": {
-    "value": 0.75,
-    "lo": 0.3006360524426366,
-    "hi": 0.9544139373553637
+    "value": 0.8571428571428571,
+    "lo": 0.48686549668097007,
+    "hi": 0.9743210440510253
    },
-   "unclear": 0
+   "unclear": 1,
+   "quoted": 1
   },
   "headline": {
    "n": 1,
@@ -306,7 +620,8 @@
     "accident_term": 0
    },
    "rate": null,
-   "unclear": 0
+   "unclear": 0,
+   "quoted": 0
   },
   "counted": [
    "no_agent",
@@ -317,12 +632,12 @@
   ],
   "reference": {
    "body": {
-    "driver_not_agent": 0.87,
-    "no_agent": 0.39,
-    "driver_as_vehicle": 0.58
+    "driver_not_agent": 0.8,
+    "driver_not_agent_people": 0.7
    },
    "headline": {
-    "driver_not_agent": 0.94
+    "driver_not_agent": 0.6,
+    "driver_not_agent_people": 0.5
    }
   }
  }

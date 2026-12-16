@@ -74,7 +74,7 @@ async function label(fixture: string, query = ""): Promise<{ page: Page; popup: 
   const id = await tabId(page);
   const popup = await openPopup(id, query);
   await expect(popup.locator(".app")).toBeVisible();
-  await expect(popup.getByText(/^Labeling…/)).toHaveCount(0);
+  await expect(popup.getByText(/^Reading this page…/)).toHaveCount(0);
   return { page, popup, id };
 }
 
@@ -111,8 +111,8 @@ test("labels a crash story and reads a headline styled as capitals as it was typ
   expect(got.title).toBe(HEADLINE);
   expect(got.text).not.toContain("City Daily");
   await expect(popup.locator(".summary")).toBeVisible();
-  await expect(popup.locator(".sentences li")).toHaveCount(4);
-  await expect(popup.locator(".sentences li").first()).toContainText(HEADLINE);
+  await expect(popup.locator(".sentences > ol > li")).toHaveCount(4);
+  await expect(popup.locator(".sentences > ol > li").first()).toContainText(HEADLINE);
   expect((await marks(page)).length).toBeGreaterThan(0);
   expect(await badge(id)).not.toBe("");
   expect((await saved(id))?.url).toBe(page.url());
@@ -248,7 +248,7 @@ test("saves, sets and marks nothing when the tab moves on while the labeler work
   await page.goto(`${base}/story.html`);
   const id = await tabId(page);
   const popup = await openPopup(id);
-  await expect(popup.getByText(/^Labeling…/)).toBeVisible();
+  await expect(popup.getByText(/^Reading this page…/)).toBeVisible();
   await page.waitForTimeout(300); // the page has been read; the labeler is still loading
   await page.goto(`${base}/other.html`);
   await expect(popup.getByText("The page changed before we finished. Click the icon again on the page you want.")).toBeVisible();
@@ -288,16 +288,23 @@ test("gives the message for a page Chrome does not let extensions read", async (
 
 test("gives the message when the labeler cannot start", async () => {
   const { popup } = await label("story", "&fail=load");
-  await expect(popup.locator(".status")).toHaveText("This tool couldn't start.");
+  await expect(popup.getByText("This tool couldn't start.")).toBeVisible();
+  await popup.getByText("Technical details").click();
+  await expect(popup.locator(".status li")).toHaveText([
+    "Error: ForcedByTheTest",
+    "Step: loading the labeler",
+    /^Crash Framing Labels \d+\.\d+\.\d+, Chrome \d+/,
+    "This includes no page address and no page text.",
+  ]);
   await popup.screenshot({ path: join(shots, "popup-could-not-start.png") });
 });
 
 test("says so when Show cannot find the sentence on the page (bug 9)", async () => {
   const { page, popup } = await label("story");
   await page.evaluate(() => document.querySelector("article p")!.remove());
-  await popup.locator(".sentences li").nth(2).getByRole("button", { name: /^Show sentence/ }).click();
+  await popup.locator(".sentences > ol > li").nth(2).getByRole("button", { name: "Show in article" }).click();
   await expect(popup.getByText("We couldn't find this sentence on the page.")).toHaveCount(0);
-  await popup.locator(".sentences li").nth(1).getByRole("button", { name: /^Show sentence/ }).click();
+  await popup.locator(".sentences > ol > li").nth(1).getByRole("button", { name: "Show in article" }).click();
   await expect(popup.getByText("We couldn't find this sentence on the page.")).toBeVisible();
   await popup.screenshot({ path: join(shots, "popup-sentence-not-found.png"), fullPage: true });
 });

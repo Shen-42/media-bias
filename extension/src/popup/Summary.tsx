@@ -1,73 +1,68 @@
-import type { Summary as S } from "../labeler";
-import { PATTERNS, ROW_PATTERNS as GROUP, type Shown } from "../patterns";
+import * as copy from "../copy";
+import type { ScoredSentence, Summary as S } from "../labeler";
+import { ROW_PATTERNS } from "../patterns";
 
-// Sentence counts, not a score (docs/scoring.md, D-106). Each count shows its Toronto
-// reference rate so a reader can see whether the article is typical.
-type PartName = "body" | "headline";
+// The first headline crash sentence decides the "Headline:" line (2c).
+export function headlineState(sentences: ScoredSentence[]): copy.HeadlineState {
+  const h = sentences.find((s) => s.part === "headline");
+  if (!h) return "none";
+  if (h.quoted) return "quoted";
+  if (h.patterns.unclear) return "unclear";
+  return h.patterns.driver_not_agent ? "not_shown" : "shown";
+}
 
-const pct = (x: number | undefined) => (x === undefined ? "–" : `${Math.round(x * 100)}%`);
-
-export function Summary({ summary: s }: { summary: S }) {
-  const { body, headline } = s;
-  const ref = (part: PartName, p: keyof S["body"]["counts"]) => s.reference[part]?.[p];
-  // every crash sentence is quoted or unclear: nothing to count; the list below shows them
-  if (!body.n && !headline.n) return null;
+// Counts, not a score. The reader sees how many sentences show a driver hitting; the study
+// counts the other direction, which "Researcher details" gives.
+export function Summary(props: { summary: S; sentences: ScoredSentence[]; onStudies: () => void }) {
+  const { body } = props.summary;
+  const { n, shown } = copy.counts(props.summary);
+  const headline = copy.headlineLine(headlineState(props.sentences));
+  const heading = n ? copy.rowsHeading(n, shown) : null;
+  const rows = ROW_PATTERNS.filter((p) => body.counts[p] > 0);
+  const shared = rows.reduce((sum, p) => sum + body.counts[p], 0) > body.k;
+  const accident = n ? copy.accidentLine(body.counts.accident_term) : null;
   return (
-    <section className="summary" aria-label="Counts">
-      {body.n > 0 && (
+    <section className="summary" aria-label="Result">
+      {n > 0 ? (
         <>
-          <p className="big">
-            <strong>
-              {body.k} of {body.n}
-            </strong>{" "}
-            body crash {body.n === 1 ? "sentence does" : "sentences do"} not present a driver as the one who acted
-          </p>
-          <p className="muted">
-            {body.rate
-              ? `${pct(body.rate.value)} (95% interval ${pct(body.rate.lo)}–${pct(body.rate.hi)})`
-              : "Too few sentences for a rate"}{" "}
-            · Toronto initial reports: {pct(ref("body", "driver_not_agent"))}
-          </p>
-          <table>
-            <caption className="sr-only">Body sentences by pattern, with Toronto reference rates</caption>
-            <thead>
-              <tr>
-                <th scope="col">Sentences</th>
-                <th scope="col">Pattern</th>
-                <th scope="col">Toronto</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...GROUP, "accident_term" as Shown].map((p) => (
-                <tr key={p} className={body.counts[p] ? undefined : "zero"}>
-                  <td>{body.counts[p]}</td>
-                  <th scope="row">
-                    {PATTERNS[p].name}
-                    {p === "accident_term" && (
-                      <>
-                        {" "}
-                        <span className="muted">(counted separately)</span>
-                      </>
-                    )}
-                  </th>
-                  <td>{pct(ref("body", p))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <p className="big">{copy.mainLine(n, shown)}</p>
+          <p className="muted">{copy.CAN_MISS}</p>
+          {headline && <p>{headline}</p>}
+          {[copy.unclearLine(body.unclear), copy.quotedLine(body.quoted)].map((l) => l && <p key={l}>{l}</p>)}
+        </>
+      ) : (
+        <>
+          <p className="big">{copy.uncountedLine(body.unclear + body.quoted)}</p>
+          {copy.uncountedReasons(body.quoted, body.unclear).map((l) => (
+            <p key={l}>{l}</p>
+          ))}
+          <p className="muted">{copy.CAN_MISS}</p>
+          {headline && <p>{headline}</p>}
         </>
       )}
-      {headline.n > 0 && (
+      <div className="why">
         <p>
-          <strong>Headline:</strong> {headline.k} of {headline.n}
-          {headline.k > 0 && ` (${GROUP.filter((p) => headline.counts[p]).map((p) => PATTERNS[p].name.toLowerCase()).join("; ")})`}{" "}
-          <span className="muted">· Toronto: {pct(ref("headline", "driver_not_agent"))}</span>
+          {copy.WHY.studies}{" "}
+          <button type="button" className="link" onClick={props.onStudies}>
+            {copy.WHY.link}
+          </button>
         </p>
+        <p>{copy.WHY.fault}</p>
+      </div>
+      {heading && (
+        <>
+          <h2 id="rows-h">{heading}</h2>
+          <ul className="rows" aria-labelledby="rows-h">
+            {rows.map((p) => (
+              <li key={p}>
+                <span className="count">{body.counts[p]}</span> {copy.TAGS[p]}
+              </li>
+            ))}
+          </ul>
+          {shared && <p className="muted small">{copy.SHARED_ROWS}</p>}
+        </>
       )}
-      <p className="muted small">
-        Not counted: {s.quoted} quoted. Police release and newsroom wording are pooled. A sentence can match several
-        patterns.
-      </p>
+      {accident && <p>{accident}</p>}
     </section>
   );
 }

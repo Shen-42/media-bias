@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import type { Mark, PageSentence } from "../patterns";
+import type { Mark, PageSentence } from "../marks";
 import { type Highlighter, installHighlighter } from "./highlighter";
 
 type G = typeof globalThis & {
   __cfl?: Highlighter;
-  __cflMarks?: () => { pattern: string; text: string }[];
+  __cflMarks?: () => { tag: string; text: string }[];
 };
 const g = globalThis as G;
 const registry = new Map<string, unknown>();
@@ -35,14 +35,8 @@ beforeEach(() => {
 
 afterEach(() => g.__cfl?.clear());
 
-const mark = (pattern: Mark["pattern"], start: number, end: number): Mark => ({
-  pattern,
-  start,
-  end,
-  title: pattern,
-  evidence: "ev",
-  anchor: "voice",
-});
+const CSS_TEXT = "::highlight(cfl-no_agent) { text-decoration: underline; }";
+const mark = (tag: Mark["tag"], start: number, end: number): Mark => ({ tag, start, end, title: tag, body: "why" });
 
 const sentences: PageSentence[] = [
   { index: 0, part: "headline", text: "Cyclist struck by streetcar on King Street", marks: [mark("driver_as_vehicle", 18, 27)] },
@@ -52,29 +46,29 @@ const sentences: PageSentence[] = [
 ];
 
 it("finds each sentence across nodes and whitespace and marks the matched phrase", () => {
-  expect(g.__cfl?.show(sentences)).toEqual({ found: 3, total: 4 });
+  expect(g.__cfl?.show(sentences, CSS_TEXT)).toEqual({ found: 3, total: 4 });
   expect(g.__cflMarks?.()).toEqual([
-    { pattern: "driver_as_vehicle", text: "streetcar" },
-    { pattern: "no_agent", text: "was   struck" },
-    { pattern: "driver_as_vehicle", text: "car" },
+    { tag: "driver_as_vehicle", text: "streetcar" },
+    { tag: "no_agent", text: "was   struck" },
+    { tag: "driver_as_vehicle", text: "car" },
   ]);
 });
 
-it("registers one highlight per pattern and a style, without changing the article text", () => {
+it("registers one highlight per tag and the style it was given, without changing the article text", () => {
   const before = document.querySelector("article")?.innerHTML;
-  g.__cfl?.show(sentences);
+  g.__cfl?.show(sentences, CSS_TEXT);
   expect([...registry.keys()].sort()).toEqual(["cfl-driver_as_vehicle", "cfl-no_agent"]);
-  expect(document.getElementById("cfl-style")).toBeTruthy();
+  expect(document.getElementById("cfl-style")?.textContent).toBe(CSS_TEXT);
   expect(document.querySelector("article")?.innerHTML).toBe(before);
 });
 
 it("ignores text inside scripts", () => {
   document.querySelector("article p:nth-of-type(2)")?.remove();
-  expect(g.__cfl?.show([sentences[2]])).toEqual({ found: 0, total: 1 });
+  expect(g.__cfl?.show([sentences[2]], CSS_TEXT)).toEqual({ found: 0, total: 1 });
 });
 
 it("clears everything it added", () => {
-  g.__cfl?.show(sentences);
+  g.__cfl?.show(sentences, CSS_TEXT);
   g.__cfl?.clear();
   expect(registry.size).toBe(0);
   expect(document.getElementById("cfl-style")).toBeNull();
@@ -82,7 +76,7 @@ it("clears everything it added", () => {
 });
 
 it("opens a card when a highlighted phrase is clicked, and Escape closes it", () => {
-  g.__cfl?.show(sentences);
+  g.__cfl?.show(sentences, CSS_TEXT);
   const em = document.querySelector("em")!.firstChild!;
   (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => {
     const r = document.createRange();
@@ -97,7 +91,7 @@ it("opens a card when a highlighted phrase is clicked, and Escape closes it", ()
 
 it("opens the card and does not follow the link when the phrase is inside a link (bug 8)", () => {
   document.querySelector("article p:nth-of-type(2)")!.innerHTML = '<a href="/other">A car hit a cyclist on Bloor.</a>';
-  g.__cfl?.show(sentences);
+  g.__cfl?.show(sentences, CSS_TEXT);
   const text = document.querySelector("a")!.firstChild!;
   (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => {
     const r = document.createRange();
@@ -114,7 +108,7 @@ it("opens the card and does not follow the link when the phrase is inside a link
 });
 
 it("leaves a click on unmarked words alone", () => {
-  g.__cfl?.show(sentences);
+  g.__cfl?.show(sentences, CSS_TEXT);
   (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => {
     const r = document.createRange();
     r.setStart(document.querySelector("h1")!.firstChild!, 1);
@@ -132,12 +126,12 @@ it("shows every mark under the click in one card (bug 10)", () => {
       part: "body",
       text: "A car hit a cyclist on Bloor.",
       marks: [
-        { ...mark("driver_as_vehicle", 2, 5), title: "Vehicle named", evidence: "first" },
-        { ...mark("accident_term", 0, 9), title: "Second pattern", evidence: "second" },
+        { ...mark("driver_as_vehicle", 2, 5), title: "A vehicle shown hitting", body: "first" },
+        { ...mark("accident_term", 0, 9), title: "Second tag", body: "second" },
       ],
     },
   ];
-  g.__cfl?.show(two);
+  g.__cfl?.show(two, CSS_TEXT);
   const text = document.querySelector("article p:nth-of-type(2)")!.firstChild!;
   (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => {
     const r = document.createRange();
@@ -146,8 +140,8 @@ it("shows every mark under the click in one card (bug 10)", () => {
   };
   document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   expect(g.__cfl?.cardText()).toEqual([
-    { title: "Vehicle named", body: "Rule evidence: first" },
-    { title: "Second pattern", body: "Rule evidence: second" },
+    { title: "A vehicle shown hitting", body: "first" },
+    { title: "Second tag", body: "second" },
   ]);
 });
 
@@ -155,7 +149,7 @@ it("reports a sentence that has left the page since it was marked (bug 9)", () =
   // jsdom has no layout
   Range.prototype.getBoundingClientRect = () => new DOMRect();
   window.scrollTo = () => {};
-  g.__cfl?.show(sentences);
+  g.__cfl?.show(sentences, CSS_TEXT);
   expect(g.__cfl?.scrollTo(1)).toBe(true);
   document.querySelector("article p:nth-of-type(1)")?.remove();
   expect(g.__cfl?.scrollTo(1)).toBe(false);
@@ -174,7 +168,7 @@ it("skips a hidden copy of a sentence in favour of the visible one", () => {
   for (const el of document.querySelectorAll("*")) {
     (el as Element & { checkVisibility?: () => boolean }).checkVisibility = () => el !== hidden;
   }
-  g.__cfl?.show([sentences[0]]);
+  g.__cfl?.show([sentences[0]], CSS_TEXT);
   const h = registry.get("cfl-driver_as_vehicle") as { ranges: Range[] };
   expect(h.ranges[0].toString()).toBe("streetcar");
   expect(h.ranges[0].startContainer.parentElement?.tagName).toBe("H1");

@@ -4,8 +4,8 @@
 //    would stay on the next page. tabs.onUpdated reports `status` without the tabs
 //    permission, and Chrome reports "loading" for history.pushState too (checked in
 //    e2e/page.spec.ts), so a page that changes its address without loading is covered.
-// 2. Open the bundled rules page when a highlight card's "Read the rule" is clicked.
-import { DEFAULT_TITLE } from "./browser";
+// 2. Open the bundled help page when a card's "How this works" is clicked.
+import { DEFAULT_TITLE, helpUrl } from "./browser";
 
 chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.status !== "loading") return;
@@ -18,9 +18,8 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   chrome.storage.session.remove(`tab:${tabId}`);
 });
 
-chrome.runtime.onMessage.addListener((msg: { type?: string; anchor?: unknown }) => {
-  if (msg?.type !== "cfl-open-rule") return;
-  // only a codebook label name is accepted as the anchor
-  const anchor = typeof msg.anchor === "string" && /^[a-z_]+$/.test(msg.anchor) ? `#${msg.anchor}` : "";
-  chrome.tabs.create({ url: chrome.runtime.getURL(`src/rules/index.html${anchor}`) });
+chrome.runtime.onMessage.addListener((msg: { type?: string; section?: unknown }) => {
+  if (msg?.type !== "cfl-open-help") return;
+  // only one of the help page's own section ids is accepted
+  chrome.tabs.create({ url: chrome.runtime.getURL(helpUrl(typeof msg.section === "string" ? msg.section : undefined)) });
 });

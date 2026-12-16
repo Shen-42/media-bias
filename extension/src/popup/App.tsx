@@ -1,79 +1,62 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import accuracyFile from "../accuracy.json";
 import { type Browser, type Tab, chromeBrowser } from "../browser";
-import { type Labeler, LabelerStartError, type Report, type ScoredSentence } from "../labeler";
+import * as copy from "../copy";
+import { chromeVersion, errorDetails } from "../errorDetails";
+import { type Labeler, LabelerError, type Report, type ScoredSentence, type Step } from "../labeler";
+import { listCss } from "../markStyles";
+import { type Tagged, pageSentences, tagged } from "../marks";
 import { PageError, type PageText, pageOf } from "../pageText";
-import { marksFor, pageSentences } from "../patterns";
 import { Summary } from "./Summary";
 
 type State =
   | { kind: "loading" }
   | { kind: "message"; message: string }
+  // a failure the reader can retry: the step and the error's class name, never its text
+  | { kind: "failed"; step: Step; name: string }
   | {
       kind: "done";
       tab: Tab;
       labeled: Report;
       highlights: boolean;
-      located?: { found: number; total: number };
-      // the sentence "Show" could not find on the page
+      // sentences that could not be marked on the page
+      unmarked: number;
+      // the sentence "Show in article" could not find on the page
       missing?: number;
     };
 
-// Messages with no result (docs/designs/extension-newcomer.md, "Exact popup text"). None of
-// them shows text from an error: an error can hold the page's address or its words.
-const MSG = {
-  none: "No crash involving someone walking or cycling found on this page.",
-  carOnly: "This looks like a crash story, but we didn't find a sentence about someone walking or cycling being hit.",
-  restricted: "Chrome doesn't let extensions read this page.",
-  pdf: "This is a PDF. This tool reads web pages only.",
-  noText: "We couldn't find article text on this page.",
-  changed: "The page changed before we finished. Click the icon again on the page you want.",
-  reading: "We couldn't read this page.",
-  loading: "This tool couldn't start.",
-  labeling: "Something went wrong while labeling this page.",
-  notOnPage: "We couldn't find this sentence on the page.",
-};
-
-const LANGUAGES: Record<string, string> = {
-  fr: "French",
-  es: "Spanish",
-  de: "German",
-  zh: "Chinese",
-  it: "Italian",
-  pt: "Portuguese",
-  pa: "Punjabi",
-  ar: "Arabic",
-  hi: "Hindi",
-  ko: "Korean",
-  ja: "Japanese",
-};
-
 const MIN_TEXT = 200;
+const accuracy = accuracyFile as copy.Accuracy;
 
 // A page this tool cannot work on, in the design's order: PDF, language, no text.
 function unreadable(page: PageText): string | null {
-  if (page.kind === "pdf") return MSG.pdf;
-  if (page.lang !== "en") {
-    const name = LANGUAGES[page.lang];
-    return `${name ? `This page is in ${name}.` : "This page isn't in English."} This tool reads English only.`;
-  }
-  return page.text.length < MIN_TEXT ? MSG.noText : null;
+  if (page.kind === "pdf") return copy.MSG.pdf;
+  if (page.lang !== "en") return copy.MSG.language(page.lang);
+  return page.text.length < MIN_TEXT ? copy.MSG.noText : null;
 }
 
-export function App({ labeler, browser = chromeBrowser }: { labeler: Labeler; browser?: Browser }) {
+export function App(props: { startLabeler: () => Labeler; browser?: Browser }) {
+  const { startLabeler, browser = chromeBrowser } = props;
   const [state, setState] = useState<State>({ kind: "loading" });
   const [intro, setIntro] = useState(false);
+  // "Try again" raises this: a new worker, a new read of the page and a new labeling
+  const [attempt, setAttempt] = useState(0);
+  const labeler = useRef<Labeler | null>(null);
 
   useEffect(() => {
     let live = true;
-    browser.firstRun().then((f) => live && setIntro(f));
+    if (attempt === 0) browser.firstRun().then((f) => live && setIntro(f));
+    // started at once so the model loads while the page is read
+    const mine = startLabeler();
+    labeler.current = mine;
     (async () => {
       const say = (message: string) => live && setState({ kind: "message", message });
-      let step: "reading" | "labeling" = "reading";
+      let step: Step = "reading the page";
       try {
         const tab = await browser.activeTab();
         const saved = await browser.load(tab);
         if (saved) {
-          if (live) setState({ kind: "done", tab, labeled: saved.labeled, highlights: saved.highlights });
+          if (live) setState({ kind: "done", tab, labeled: saved.labeled, highlights: saved.highlights, unmarked: 0 });
           return;
         }
         const page = await browser.readPage(tab);
@@ -83,29 +66,32 @@ export function App({ labeler, browser = chromeBrowser }: { labeler: Labeler; br
           return say(cannot);
         }
         step = "labeling";
-        const labeled = await labeler.score(page);
+        const labeled = await mine.score(page);
         // The tab may have moved on while the labeler worked: nothing is saved, set or marked.
-        if (!(await samePage(tab))) return say(MSG.changed);
+        if (!(await samePage(tab))) return say(copy.MSG.changed);
         if (labeled.page !== "report") {
           await browser.clearBadge(tab);
-          return say(labeled.page === "car_only" ? MSG.carOnly : MSG.none);
+          return say(labeled.page === "car_only" ? copy.MSG.carOnly : copy.MSG.none);
         }
         await browser.save(tab, { url: tab.url, labeled, highlights: true });
         await browser.setBadge(tab, labeled);
-        if (live) setState({ kind: "done", tab, labeled, highlights: true });
-        // Highlights are best effort: the labels stand even if the page cannot be marked.
-        const located = await browser.highlight(tab, pageSentences(labeled.sentences)).catch(() => undefined);
-        if (live && located) setState({ kind: "done", tab, labeled, highlights: true, located });
+        if (live) setState({ kind: "done", tab, labeled, highlights: true, unmarked: 0 });
+        // Marks are best effort: the result stands even if the page cannot be marked.
+        const total = labeled.sentences.length;
+        const located = await browser.highlight(tab, pageSentences(labeled.sentences)).catch(() => ({ found: 0, total }));
+        if (live) setState({ kind: "done", tab, labeled, highlights: true, unmarked: located.total - located.found });
       } catch (e) {
-        if (e instanceof PageError && e.kind !== "failed") say(e.kind === "pdf" ? MSG.pdf : MSG.restricted);
-        else if (e instanceof LabelerStartError) say(MSG.loading);
-        else say(step === "reading" ? MSG.reading : MSG.labeling);
+        if (!live) return;
+        if (e instanceof PageError && e.kind !== "failed") say(e.kind === "pdf" ? copy.MSG.pdf : copy.MSG.restricted);
+        else if (e instanceof LabelerError) setState({ kind: "failed", step: e.step, name: e.errorName });
+        else setState({ kind: "failed", step, name: e instanceof PageError ? "PageError" : "Error" });
       }
     })();
     return () => {
       live = false;
+      mine.stop();
     };
-  }, [labeler, browser]);
+  }, [startLabeler, browser, attempt]);
 
   // True while the tab still shows the page that was read ("#" and after ignored).
   async function samePage(tab: Tab): Promise<boolean> {
@@ -113,23 +99,28 @@ export function App({ labeler, browser = chromeBrowser }: { labeler: Labeler; br
     return now !== null && pageOf(now) === pageOf(tab.url);
   }
 
+  function tryAgain() {
+    setState({ kind: "loading" });
+    setAttempt((a) => a + 1);
+  }
+
   async function clear() {
     if (state.kind !== "done") return;
-    if (!(await samePage(state.tab))) return setState({ kind: "message", message: MSG.changed });
+    if (!(await samePage(state.tab))) return setState({ kind: "message", message: copy.MSG.changed });
     await browser.clearHighlights(state.tab);
     await browser.save(state.tab, { url: state.tab.url, labeled: state.labeled, highlights: false });
-    setState({ ...state, highlights: false, located: undefined, missing: undefined });
+    setState({ ...state, highlights: false, unmarked: 0, missing: undefined });
   }
 
   async function show(index: number) {
     if (state.kind !== "done") return;
-    if (!(await samePage(state.tab))) return setState({ kind: "message", message: MSG.changed });
+    if (!(await samePage(state.tab))) return setState({ kind: "message", message: copy.MSG.changed });
     let next = { ...state, missing: undefined as number | undefined };
     try {
       if (!state.highlights) {
         const located = await browser.highlight(state.tab, pageSentences(state.labeled.sentences));
         await browser.save(state.tab, { url: state.tab.url, labeled: state.labeled, highlights: true });
-        next = { ...next, highlights: true, located };
+        next = { ...next, highlights: true, unmarked: located.total - located.found };
       }
       if (!(await browser.scrollTo(state.tab, index))) next.missing = index;
     } catch {
@@ -140,18 +131,16 @@ export function App({ labeler, browser = chromeBrowser }: { labeler: Labeler; br
 
   return (
     <div className="app">
+      <style>{listCss()}</style>
       <header>
-        <h1>Crash framing labels</h1>
-        <button type="button" className="icon" onClick={() => browser.openRules()} aria-label="How this works">
-          ?
+        <h1>{copy.NAME}</h1>
+        <button type="button" onClick={() => browser.openHelp()}>
+          {copy.HELP}
         </button>
       </header>
       {intro && (
         <div className="intro">
-          <p>
-            Labels how crash sentences on this page are worded, with the rule behind each label. Counts, not a score or
-            grade. Runs in your browser; page text is never sent anywhere.
-          </p>
+          <p>{copy.INTRO}</p>
           <button
             type="button"
             onClick={() => {
@@ -159,34 +148,48 @@ export function App({ labeler, browser = chromeBrowser }: { labeler: Labeler; br
               browser.dismissFirstRun();
             }}
           >
-            Got it
+            {copy.GOT_IT}
           </button>
         </div>
       )}
       <div className="status" aria-live="polite">
-        {state.kind === "loading" && (
-          <p className="muted">Labeling… The first time takes a few seconds while the language model loads.</p>
+        {state.kind === "loading" && <p className="muted">{copy.WORKING}</p>}
+        {state.kind === "message" && <p>{state.message}</p>}
+        {state.kind === "failed" && (
+          <>
+            <p>{copy.FAILED[state.step]}</p>
+            <p>
+              <button type="button" onClick={tryAgain}>
+                {copy.MSG.tryAgain}
+              </button>
+            </p>
+            <details>
+              <summary>{copy.TECHNICAL}</summary>
+              <ul className="plain">
+                {errorDetails(state.name, state.step, browser.version(), chromeVersion()).map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            </details>
+          </>
         )}
-        {state.kind === "message" && <p className="muted">{state.message}</p>}
-        {state.kind === "done" && <Summary summary={state.labeled.summary} />}
+        {state.kind === "done" && (
+          <Summary summary={state.labeled.summary} sentences={state.labeled.sentences} onStudies={() => browser.openHelp("studies")} />
+        )}
       </div>
       {state.kind === "done" && (
-        <Sentences
-          sentences={state.labeled.sentences}
-          highlights={state.highlights}
-          located={state.located}
-          missing={state.missing}
-          onShow={show}
-          onClear={clear}
-          onRule={(a) => browser.openRules(a)}
-        />
+        <div className="scroll">
+          <Sentences
+            sentences={state.labeled.sentences}
+            highlights={state.highlights}
+            unmarked={state.unmarked}
+            missing={state.missing}
+            onShow={show}
+            onClear={clear}
+          />
+          <Researcher labeled={state.labeled} version={browser.version()} />
+        </div>
       )}
-      <footer className="muted">
-        Runs in your browser; page text is never sent anywhere.{" "}
-        <button type="button" className="link" onClick={() => browser.openRules("accuracy")}>
-          Labeler accuracy
-        </button>
-      </footer>
     </div>
   );
 }
@@ -194,93 +197,154 @@ export function App({ labeler, browser = chromeBrowser }: { labeler: Labeler; br
 function Sentences(props: {
   sentences: ScoredSentence[];
   highlights: boolean;
-  located?: { found: number; total: number };
+  unmarked: number;
   missing?: number;
   onShow: (i: number) => void;
   onClear: () => void;
-  onRule: (anchor: string) => void;
 }) {
-  const { sentences, highlights, located } = props;
-  const missing = located ? located.total - located.found : 0;
+  const { sentences, highlights, unmarked } = props;
   return (
     <section className="sentences" aria-labelledby="sentences-h">
       <div className="bar">
-        <h2 id="sentences-h">Sentences ({sentences.length})</h2>
+        <h2 id="sentences-h">{copy.LIST.heading(sentences.length)}</h2>
         {highlights && (
           <button type="button" onClick={props.onClear}>
-            Clear highlights
+            {copy.LIST.clear}
           </button>
         )}
       </div>
-      {missing > 0 && (
-        <p className="muted">
-          {missing} of {located?.total} sentences could not be found in the page to highlight.
-        </p>
-      )}
+      {highlights && <p className="muted small">{copy.LIST.pointer}</p>}
+      {unmarked > 0 && <p role="status">{copy.MSG.notMarked(unmarked, sentences.length)}</p>}
       <ol>
         {sentences.map((s, i) => (
-          <SentenceRow key={i} s={s} missing={props.missing === i} onShow={() => props.onShow(i)} onRule={props.onRule} />
+          <SentenceRow key={i} s={s} missing={props.missing === i} onShow={() => props.onShow(i)} />
         ))}
       </ol>
     </section>
   );
 }
 
-function SentenceRow(props: { s: ScoredSentence; missing: boolean; onShow: () => void; onRule: (a: string) => void }) {
-  const { s, onShow, onRule } = props;
-  const marks = marksFor(s);
+// The sentence's text in pieces, each with the tags whose marked words cover it.
+function pieces(text: string, tags: Tagged[]): { text: string; tags: string[] }[] {
+  const spans = tags.flatMap((t) => (t.span ? [{ ...t.span, tag: t.tag }] : []));
+  const cuts = [...new Set([0, text.length, ...spans.flatMap((s) => [s.start, s.end])])].sort((a, b) => a - b);
+  return cuts.slice(0, -1).map((from, i) => ({
+    text: text.slice(from, cuts[i + 1]),
+    tags: spans.filter((s) => s.start <= from && cuts[i + 1] <= s.end).map((s) => s.tag),
+  }));
+}
+
+function SentenceRow(props: { s: ScoredSentence; missing: boolean; onShow: () => void }) {
+  const { s, onShow } = props;
+  const tags = tagged(s);
   return (
-    <li className={s.quoted ? "quoted" : undefined}>
-      <div className="row">
-        <p className="text">
-          {s.part === "headline" && <span className="part">Headline</span>}
-          {s.text}
-        </p>
-        <button type="button" onClick={onShow} aria-label={`Show sentence ${s.text.slice(0, 40)} in the page`}>
-          Show
-        </button>
-      </div>
-      {props.missing && (
-        <p className="muted" role="status">
-          {MSG.notOnPage}
-        </p>
-      )}
-      <p className="chips">
-        {marks.length ? (
-          marks.map((m, j) => (
-            <span key={j} className={`chip ${m.pattern}`}>
-              {m.title}
-            </span>
-          ))
-        ) : (
-          <span className="chip none">No counted pattern</span>
+    <li>
+      <p className="text">
+        {s.part === "headline" && <span className="part">{copy.LIST.headline}</span>}
+        {pieces(s.text, tags).map((p, i) =>
+          p.tags.length ? (
+            <mark key={i} className={p.tags.map((t) => `cfl-${t}`).join(" ")}>
+              {p.text}
+            </mark>
+          ) : (
+            p.text
+          ),
         )}
       </p>
+      <ul className="tags" aria-label="Tags">
+        {tags.map((t) => (
+          <li key={t.tag} className="tag">
+            {t.title}
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={onShow}>
+        {copy.LIST.show}
+      </button>
+      {props.missing && <p role="status">{copy.MSG.notOnPage}</p>}
       <details>
-        <summary>Rule evidence{s.suggestions.length ? " and suggestion" : ""}</summary>
-        <dl>
-          {Object.entries(s.labels).map(([name, [value, evidence]]) => (
-            <div key={name}>
-              <dt>
-                <button type="button" className="link" onClick={() => onRule(name)}>
-                  {name}
-                </button>
-                : {value}
-              </dt>
-              <dd>{evidence}</dd>
-            </div>
-          ))}
-        </dl>
-        {s.suggestions.map((g, j) => (
-          <div className="sugg" key={j}>
-            <p className="sugg-h">Suggestion (Road Collision Reporting Guidelines), not a measured result</p>
-            <p>
-              {g.point}: {g.note}
-            </p>
-            {g.rewrite && <p>Suggested: {g.rewrite}</p>}
+        <summary>{copy.LIST.means}</summary>
+        {tags.map((t) => (
+          <div className="means" key={t.tag}>
+            <p className="tag-h">{t.title}</p>
+            {t.tag !== "quoted" && t.phrase && <p>{copy.markedWords(t.phrase)}</p>}
+            <p>{t.body}</p>
           </div>
         ))}
       </details>
+      {s.suggestions.length > 0 && (
+        <details>
+          <summary>{copy.LIST.clearer}</summary>
+          <p className="muted">{copy.LIST.suggestion}</p>
+          {s.suggestions.map((g, j) => (
+            <div className="sugg" key={j}>
+              <p>
+                {g.point}: {g.note}
+              </p>
+              {g.rewrite && <p>{g.rewrite}</p>}
+            </div>
+          ))}
+        </details>
+      )}
     </li>
+  );
+}
+
+function Researcher({ labeled, version }: { labeled: Report; version: string }) {
+  const { summary, sentences } = labeled;
+  const toronto = copy.torontoLine(summary.reference);
+  const acc = copy.accuracyLines(accuracy);
+  return (
+    <details className="researcher">
+      <summary>{copy.RESEARCHER}</summary>
+      {summary.body.n > 0 && (
+        <>
+          <p>{copy.studyDirection(summary.body)}</p>
+          {toronto && <p>{toronto}</p>}
+        </>
+      )}
+      <p>{copy.POOLED}</p>
+      {acc ? (
+        <>
+          <p>{acc.intro}</p>
+          <ul>
+            {acc.groups.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+          <p>{acc.weighted}</p>
+          <p>{acc.misses}</p>
+        </>
+      ) : (
+        <p>{copy.ACCURACY_PENDING}</p>
+      )}
+      <ul>
+        {copy.LIMITS.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+      <ol className="codes">
+        {sentences.map((s, i) => (
+          <li key={i}>
+            <p className="muted">{s.text}</p>
+            <dl>
+              {Object.entries(s.labels).map(([name, [value, evidence]]) => (
+                <div key={name}>
+                  <dt>
+                    {name}: {value}
+                  </dt>
+                  <dd>{evidence}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ol>
+      <p>
+        <a href={copy.CODEBOOK.url(version)} target="_blank" rel="noreferrer">
+          {copy.CODEBOOK.text}
+        </a>
+      </p>
+    </details>
   );
 }

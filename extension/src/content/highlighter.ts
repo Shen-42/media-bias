@@ -1,9 +1,10 @@
 import type { PageText } from "../pageText";
-import type { Mark, PageSentence } from "../patterns";
+import type { Mark, PageSentence } from "../marks";
 
 export interface Highlighter {
   read(): PageText;
-  show(sentences: PageSentence[]): { found: number; total: number };
+  // `css` styles the marks (markStyles.ts): one ::highlight(cfl-<tag>) rule per tag
+  show(sentences: PageSentence[], css: string): { found: number; total: number };
   scrollTo(index: number): boolean;
   clear(): void;
   // the open card's text, for tests (the card is in a closed shadow root)
@@ -17,20 +18,15 @@ export interface Highlighter {
 // come from the same place and the same rules (docs/designs/extension-newcomer.md, 1e).
 //
 // Highlights use the CSS Custom Highlight API on text ranges: the article's DOM is not
-// changed. Clicking a highlighted phrase opens a small card (closed shadow root) with the
-// pattern, the rule evidence and a button that opens the bundled rules page.
+// changed. Clicking marked words opens a small card (closed shadow root) with the tag, its
+// explanation and a button that opens the bundled help page. The marks arrive as data
+// (marks.ts builds their text from copy.ts).
 export function installHighlighter(): void {
   const g = globalThis as unknown as { __cfl?: Highlighter };
   if (g.__cfl) return;
 
-  const NAMES = ["no_agent", "driver_as_vehicle", "vru_as_actor", "accident_term", "quoted", "flash"];
-  const STYLE = `
-    ::highlight(cfl-no_agent) { background-color: rgba(217,119,6,.2); text-decoration: underline solid #d97706 2px; }
-    ::highlight(cfl-driver_as_vehicle) { background-color: rgba(217,119,6,.2); text-decoration: underline dashed #d97706 2px; }
-    ::highlight(cfl-vru_as_actor) { background-color: rgba(217,119,6,.2); text-decoration: underline dotted #d97706 3px; }
-    ::highlight(cfl-accident_term) { background-color: rgba(217,119,6,.2); text-decoration: underline double #d97706; }
-    ::highlight(cfl-quoted) { text-decoration: underline solid rgba(128,128,128,.6) 1px; }
-    ::highlight(cfl-flash) { background-color: rgba(217,119,6,.5); }`;
+  // registered highlight names: one per tag (cfl-<tag>), and the flash of "Show in article"
+  let names: string[] = [];
 
   // Text that is never read: form fields and editable boxes (PRIVACY.md), code, and the card.
   const SKIP = "script,style,noscript,template,textarea,select,option,input,button,[contenteditable]:not([contenteditable=false]),#cfl-card";
@@ -101,7 +97,7 @@ export function installHighlighter(): void {
   }
 
   // The main text: among <article> and <main>, start from the one with the most paragraph
-  // text, then move to the innermost one inside it that still holds 70% of that amount.
+  // text, then move to the innermost one inside it that still holds seven tenths of that amount.
   function mainText(): Element {
     const inNotStory = (el: Element, within: Element | null) => {
       for (let p = el.parentElement; p && p !== within; p = p.parentElement) if (notStory(p)) return true;
@@ -222,14 +218,20 @@ export function installHighlighter(): void {
     return { sentence: range(ix, at, at + target.length), parts };
   }
 
+  function unpaint() {
+    const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
+    for (const name of [...names, "cfl-flash"]) reg?.delete(name);
+    names = [];
+  }
+
   function paint() {
     const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
     const H = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
     if (!reg || !H) return;
-    for (const name of NAMES) reg.delete(`cfl-${name}`);
-    for (const name of NAMES.slice(0, -1)) {
-      const rs = marks.filter((m) => m.mark.pattern === name).map((m) => m.range);
-      if (rs.length) reg.set(`cfl-${name}`, new H(...rs));
+    unpaint();
+    for (const tag of new Set(marks.map((m) => m.mark.tag))) {
+      reg.set(`cfl-${tag}`, new H(...marks.filter((m) => m.mark.tag === tag).map((m) => m.range)));
+      names.push(`cfl-${tag}`);
     }
   }
 
@@ -240,7 +242,6 @@ export function installHighlighter(): void {
   }
 
   let cardMarks: Mark[] = [];
-  const cardBody = (m: Mark) => `Rule evidence: ${m.evidence}`;
 
   // One card for every mark under the click (two patterns can cover the same words).
   function openCard(hits: Mark[], x: number, y: number) {
@@ -274,25 +275,25 @@ export function installHighlighter(): void {
       t.textContent = mark.title;
       const e = document.createElement("p");
       e.className = "e";
-      e.textContent = cardBody(mark);
+      e.textContent = mark.body;
       box.append(t, e);
     }
     const row = document.createElement("div");
     row.className = "r";
-    const rule = document.createElement("button");
-    rule.textContent = "Read the rule";
-    rule.addEventListener("click", () => {
-      chrome.runtime.sendMessage({ type: "cfl-open-rule", anchor: hits[0].anchor });
+    const help = document.createElement("button");
+    help.textContent = "How this works";
+    help.addEventListener("click", () => {
+      chrome.runtime.sendMessage({ type: "cfl-open-help" });
       closeCard();
     });
     const close = document.createElement("button");
     close.textContent = "Close";
     close.addEventListener("click", closeCard);
-    row.append(rule, close);
+    row.append(help, close);
     box.append(row);
     root.append(style, box);
     document.documentElement.append(card);
-    rule.focus({ preventScroll: true });
+    help.focus({ preventScroll: true });
   }
 
   function caret(x: number, y: number): [Node, number] | null {
@@ -342,8 +343,8 @@ export function installHighlighter(): void {
         kind: document.contentType === "application/pdf" ? "pdf" : "html",
       };
     },
-    cardText: () => cardMarks.map((m) => ({ title: m.title, body: cardBody(m) })),
-    show(sentences) {
+    cardText: () => cardMarks.map((m) => ({ title: m.title, body: m.body })),
+    show(sentences, css) {
       api.clear();
       // the same main text that read() gave the labeler; the headline may sit outside it
       const article = mainText();
@@ -359,7 +360,7 @@ export function installHighlighter(): void {
       });
       const style = document.createElement("style");
       style.id = "cfl-style";
-      style.textContent = STYLE;
+      style.textContent = css;
       document.head.append(style);
       paint();
       document.addEventListener("click", onClick, true);
@@ -382,8 +383,7 @@ export function installHighlighter(): void {
       return true;
     },
     clear() {
-      const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
-      for (const name of NAMES) reg?.delete(`cfl-${name}`);
+      unpaint();
       document.getElementById("cfl-style")?.remove();
       closeCard();
       document.removeEventListener("click", onClick, true);
@@ -396,7 +396,7 @@ export function installHighlighter(): void {
   // for tests: the located ranges' text, and with `rects` their position on screen
   (g as { __cflMarks?: (rects?: boolean) => unknown[] }).__cflMarks = (rects = false) =>
     marks.map((m) => ({
-      pattern: m.mark.pattern,
+      tag: m.mark.tag,
       text: m.range.toString(),
       ...(rects ? { rect: m.range.getBoundingClientRect().toJSON() } : {}),
     }));

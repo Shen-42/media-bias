@@ -86,17 +86,25 @@ def _scored(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en", recase: bo
         quoted = quotes.is_quoted(start, end, spans[s["part"]], impact_range)
         labels = {k: [str(v).lower(), ev] for k, (v, ev) in R.label_crash_sentence(sent).items()}
         flags = patterns(labels)
+        found = phrase_spans(sent, flags) if lang == "en" else []
+        for sp in found:
+            if sp["pattern"] == "hitter":
+                sp["text"] = s["text"][sp["start"] : sp["end"]]
         yield (
             {
                 "part": s["part"],
                 "text": s["text"],
+                # position in the cleaned article text (0 for the headline)
+                "start": s["start"],
+                "end": s["end"],
                 "why": why,
                 "quoted": quoted,
                 "labels": labels,
+                "patterns": flags,
                 # rewrites are English-only and never offered for a source's own words
                 "suggestions": [] if quoted or lang != "en" else rewrite.suggest(sent),
                 # where each matched pattern sits in the sentence, for in-page highlights
-                "spans": phrase_spans(sent, flags) if lang == "en" else [],
+                "spans": found,
             },
             sent,
             imp,
@@ -231,20 +239,44 @@ def _token_span(pattern: str, toks) -> dict | None:
     return {"pattern": pattern, "start": start, "end": end}
 
 
+PHRASE_DEPS = {"det", "amod", "compound", "poss", "nummod"}
+
+
+def _phrase(tok) -> list:
+    """A noun with the words before it that belong to it: "a white pickup truck", not
+    "a truck whose driver fled"."""
+    return [*[c for c in tok.children if c.i < tok.i and c.dep_ in PHRASE_DEPS], tok]
+
+
+def hitter_token(sent, imp):
+    """The token `rules.hitter` rests on, found the same way, or None."""
+    v = imp.verb
+    voice = rules.voice(sent)[0]
+    if v is None or voice in rules.NO_AGENT_VOICES:
+        return None
+    h = rules._agent(v) if voice == "passive_with_agent" else rules._subject(imp, sent)
+    tok, kind = rules._resolve_hitter(h)
+    return None if kind == "unclear" else tok
+
+
 def phrase_spans(sent, flags: dict[str, bool]) -> list[dict]:
-    """Character spans of the phrase each matched pattern rests on (English rules).
+    """Character spans of the phrase each tag rests on (English rules).
 
     Uses the tokens the rules themselves find: the impact verb with its auxiliaries or the
-    collision noun (no agent), the first vehicle noun in the impact clause (vehicle named),
-    the struck-by subject (cyclist or pedestrian as actor) and the word "accident".
+    collision noun (no hitter found, and unclear), the hitter phrase (`hitter`), the
+    pedestrian or cyclist shown as acting, and the word "accident".
     """
     out = []
     imp = rules.find_impact(sent)
+
+    def verb_span(name: str):
+        v = imp.verb
+        aux = [c for c in v.children if c.dep_ in ("aux", "auxpass") and c.i < v.i]
+        return _token_span(name, [*aux, v])
+
     if flags["no_agent"]:
         if imp.verb is not None:
-            v = imp.verb
-            aux = [c for c in v.children if c.dep_ in ("aux", "auxpass") and c.i < v.i]
-            out.append(_token_span("no_agent", [*aux, v]))
+            out.append(verb_span("no_agent"))
         else:
             noun = rules.has_collision_noun(sent)
             # has_collision_noun returns the first token as a stand-in for a split
@@ -254,9 +286,11 @@ def phrase_spans(sent, flags: dict[str, bool]) -> list[dict]:
                 out.append({"pattern": "no_agent", "start": m.start(), "end": m.end()})
             else:
                 out.append(_token_span("no_agent", [noun]))
-    if flags["driver_as_vehicle"]:
-        veh = next((t for t in imp.tokens if rules.category(t) == "vehicle"), None)
-        out.append(_token_span("driver_as_vehicle", [veh]))
+    if flags.get("unclear") and imp.verb is not None:
+        out.append(verb_span("unclear"))
+    hit = hitter_token(sent, imp)
+    if hit is not None:
+        out.append(_token_span("hitter", _phrase(hit)))
     if flags["vru_as_actor"]:
         head = next(
             (
@@ -268,7 +302,10 @@ def phrase_spans(sent, flags: dict[str, bool]) -> list[dict]:
             ),
             None,
         )
-        out.append(_token_span("vru_as_actor", [head or rules._subject(imp, sent)]))
+        actor = head or rules._subject(imp, sent)
+        if hit is not None and rules._resolve_hitter(hit)[1] == "vru":
+            actor = hit
+        out.append(_token_span("vru_as_actor", _phrase(actor) if actor is not None else []))
     if flags["accident_term"]:
         acc = next(
             (
@@ -360,6 +397,7 @@ def summarize(sentences: list[dict], reference: dict | None = None) -> dict:
     """
     out = {"quoted": sum(1 for s in sentences if s["quoted"])}
     for part in ("body", "headline"):
+        quoted = sum(1 for s in sentences if s["part"] == part and s["quoted"])
         all_flags = [
             patterns(s["labels"]) for s in sentences if s["part"] == part and not s["quoted"]
         ]
@@ -377,6 +415,7 @@ def summarize(sentences: list[dict], reference: dict | None = None) -> dict:
             "counts": counts,
             "rate": rate,
             "unclear": len(all_flags) - n,
+            "quoted": quoted,
         }
     out["counted"] = list(COUNTED)
     out["reference"] = load_reference() if reference is None else reference

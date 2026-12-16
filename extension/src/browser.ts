@@ -1,7 +1,15 @@
 import { type Highlighter, installHighlighter } from "./content/highlighter";
 import type { Report } from "./labeler";
+import { DEFAULT_TITLE, badgeText, badgeTitle } from "./copy";
+import { highlightCss } from "./markStyles";
+import type { PageSentence } from "./marks";
 import { PageError, type PageText, pageOf, restricted } from "./pageText";
-import { type PageSentence, badgeText, badgeTitle } from "./patterns";
+
+// Sections of the bundled help page that a link may open.
+export const HELP_SECTIONS = ["counts", "pointer", "not-told", "studies", "accuracy", "privacy"] as const;
+export type HelpSection = (typeof HELP_SECTIONS)[number];
+export const helpUrl = (section?: string) =>
+  `src/help/index.html${(HELP_SECTIONS as readonly string[]).includes(section ?? "") ? `#${section}` : ""}`;
 
 export interface Tab {
   id: number;
@@ -30,13 +38,15 @@ export interface Browser {
   highlight(tab: Tab, sentences: PageSentence[]): Promise<{ found: number; total: number }>;
   scrollTo(tab: Tab, index: number): Promise<boolean>;
   clearHighlights(tab: Tab): Promise<void>;
-  openRules(anchor?: string): void;
+  openHelp(section?: HelpSection): void;
+  // the installed version, from the manifest
+  version(): string;
   firstRun(): Promise<boolean>;
   dismissFirstRun(): Promise<void>;
 }
 
 const key = (tab: Tab) => `tab:${tab.id}`;
-export const DEFAULT_TITLE = "Label crash sentences";
+export { DEFAULT_TITLE };
 
 async function run<A extends unknown[], R>(tab: Tab, func: (...args: A) => R, args: A): Promise<R> {
   const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func, args });
@@ -102,8 +112,8 @@ export const chromeBrowser: Browser = {
     await run(tab, installHighlighter, []);
     return run(
       tab,
-      (s: PageSentence[]) => (globalThis as unknown as { __cfl: Highlighter }).__cfl.show(s),
-      [sentences],
+      (s: PageSentence[], css: string) => (globalThis as unknown as { __cfl: Highlighter }).__cfl.show(s, css),
+      [sentences, highlightCss()],
     );
   },
   async scrollTo(tab, index) {
@@ -113,9 +123,10 @@ export const chromeBrowser: Browser = {
   async clearHighlights(tab) {
     await run(tab, () => (globalThis as unknown as { __cfl?: Highlighter }).__cfl?.clear(), []);
   },
-  openRules(anchor) {
-    chrome.tabs.create({ url: chrome.runtime.getURL(`src/rules/index.html${anchor ? `#${anchor}` : ""}`) });
+  openHelp(section) {
+    chrome.tabs.create({ url: chrome.runtime.getURL(helpUrl(section)) });
   },
+  version: () => chrome.runtime.getManifest().version,
   async firstRun() {
     return !(await chrome.storage.local.get("introDismissed")).introDismissed;
   },

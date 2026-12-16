@@ -3,7 +3,7 @@
 // the network and page text never leaves the browser.
 import type { loadPyodide as LoadPyodide } from "pyodide";
 import type { PageText } from "./pageText";
-import type { FromWorker, ToWorker } from "./labeler";
+import { type FromWorker, type ToWorker, errorName } from "./labeler";
 
 const base = new URL("/", self.location.href).href;
 
@@ -40,18 +40,26 @@ async function start() {
   return (page: PageText): string => score(page.title, page.text);
 }
 
+// A failure leaves the worker as a step and an error class name only: the message can hold
+// page text (a Python traceback quotes the sentence it failed on).
 const ready = start();
 ready.then(
   () => postMessage({ type: "ready" } satisfies FromWorker),
-  (e) => postMessage({ type: "failed", error: String(e) } satisfies FromWorker),
+  (e) => postMessage({ type: "failed", name: errorName(e) } satisfies FromWorker),
 );
 
 self.onmessage = async (e: MessageEvent<ToWorker>) => {
   const { id, page } = e.data;
+  let score: Awaited<typeof ready>;
   try {
-    const score = await ready;
+    score = await ready;
+  } catch (err) {
+    postMessage({ type: "result", id, error: { step: "loading the labeler", name: errorName(err) } } satisfies FromWorker);
+    return;
+  }
+  try {
     postMessage({ type: "result", id, labeled: JSON.parse(score(page)) } satisfies FromWorker);
   } catch (err) {
-    postMessage({ type: "result", id, error: String(err) } satisfies FromWorker);
+    postMessage({ type: "result", id, error: { step: "labeling", name: errorName(err) } } satisfies FromWorker);
   }
 };

@@ -1,14 +1,14 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { type Browser, chromeBrowser } from "../browser";
-import { type Labeler, LabelerStartError, startLabeler } from "../labeler";
+import { type Labeler, LabelerError, startLabeler } from "../labeler";
 import { App } from "./App";
 import "./popup.css";
 
 declare const __E2E__: boolean;
 
 let browser: Browser = chromeBrowser;
-let labeler: Labeler | undefined;
+let start: () => Labeler = startLabeler;
 
 if (__E2E__) {
   // Test build only (E2E=1). Playwright opens the popup as a page, where it would take
@@ -21,12 +21,12 @@ if (__E2E__) {
     browser = { ...chromeBrowser, activeTab: async () => ({ id, url: (await chrome.tabs.get(id)).url ?? "" }) };
   }
   if (query.get("fail") === "load") {
-    labeler = { score: () => Promise.reject(new LabelerStartError("forced by the test")) };
+    start = () => ({ score: () => Promise.reject(new LabelerError("loading the labeler", "ForcedByTheTest")), stop() {} });
   }
 }
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App labeler={labeler ?? startLabeler()} browser={browser} />
+    <App startLabeler={start} browser={browser} />
   </StrictMode>,
 );

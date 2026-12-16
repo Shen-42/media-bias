@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { type FromWorker, LabelerStartError, type ToWorker, UnsupportedLanguage, createLabeler } from "./labeler";
+import { type FromWorker, LabelerError, type ToWorker, UnsupportedLanguage, createLabeler, errorName } from "./labeler";
 
 function fakeWorker() {
   const sent: ToWorker[] = [];
@@ -23,25 +23,44 @@ it("sends the page to the worker and resolves with its sentences and summary", a
   expect(await p).toEqual(labeled);
 });
 
-it("rejects with the worker's error", async () => {
+it("rejects with the step and the error's class name, and nothing else", async () => {
   const w = fakeWorker();
   const p = createLabeler(w).score(page);
-  w.reply({ type: "result", id: 0, error: "boom" });
-  await expect(p).rejects.toThrow("boom");
+  w.reply({ type: "result", id: 0, error: { step: "labeling", name: "PythonError" } });
+  const e = await p.catch((x) => x);
+  expect(e).toBeInstanceOf(LabelerError);
+  expect([e.step, e.errorName]).toEqual(["labeling", "PythonError"]);
 });
 
 it("rejects pending and later requests when the labeler fails to start", async () => {
   const w = fakeWorker();
   const labeler = createLabeler(w);
   const p = labeler.score(page);
-  w.reply({ type: "failed", error: "no wasm" });
-  await expect(p).rejects.toThrow(/did not start \(no wasm\)/);
-  await expect(labeler.score(page)).rejects.toThrow(/did not start/);
-  await expect(labeler.score(page)).rejects.toBeInstanceOf(LabelerStartError);
+  w.reply({ type: "failed", name: "CompileError" });
+  const e = await p.catch((x) => x);
+  expect([e.step, e.errorName]).toEqual(["loading the labeler", "CompileError"]);
+  await expect(labeler.score(page)).rejects.toBeInstanceOf(LabelerError);
+});
+
+it("keeps an error's class name and never its message", () => {
+  expect(errorName(new TypeError("https://news.example/story A cyclist was struck"))).toBe("TypeError");
+  const odd = new Error("x");
+  odd.name = "https://news.example/story";
+  expect(errorName(odd)).toBe("Error");
+  expect(errorName("A cyclist was struck")).toBe("Error");
+});
+
+it("stops the worker", () => {
+  const w = { ...fakeWorker(), terminate: () => void (stopped = true) };
+  let stopped = false;
+  createLabeler(w).stop();
+  expect(stopped).toBe(true);
 });
 
 it("refuses non-English pages without calling the worker", async () => {
   const w = fakeWorker();
-  await expect(createLabeler(w).score({ ...page, lang: "fr" })).rejects.toThrow(UnsupportedLanguage);
+  const e = await createLabeler(w).score({ ...page, lang: "fr" }).catch((x) => x);
+  expect(e).toBeInstanceOf(UnsupportedLanguage);
+  expect(e.lang).toBe("fr");
   expect(w.sent).toEqual([]);
 });
