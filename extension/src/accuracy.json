@@ -1,3 +1,59 @@
 {
-  "pending": true
+  "total": 322,
+  "groups": {
+    "no_agent": {
+      "n": 60,
+      "false": 9,
+      "all_checked": false,
+      "lo": 0.08097349242295689,
+      "hi": 0.26114825891159615
+    },
+    "driver_as_vehicle": {
+      "n": 60,
+      "false": 0,
+      "all_checked": false,
+      "lo": 0.0,
+      "hi": 0.06017393047793289
+    },
+    "other_agent": {
+      "n": 60,
+      "false": 14,
+      "all_checked": false,
+      "lo": 0.1443943161843107,
+      "hi": 0.3543651134039202
+    },
+    "person_not_driver": {
+      "n": 60,
+      "false": 24,
+      "all_checked": false,
+      "lo": 0.28569303003765506,
+      "hi": 0.5263417560579315
+    },
+    "vru_as_actor": {
+      "n": 22,
+      "false": 7,
+      "all_checked": true,
+      "lo": 0.1636038735469248,
+      "hi": 0.5268177721716065
+    },
+    "driver": {
+      "n": 60,
+      "false": 0,
+      "all_checked": false,
+      "lo": 0.0,
+      "hi": 0.06017393047793289
+    }
+  },
+  "weighted": {
+    "value": 0.026948750704922374,
+    "pct": 3,
+    "lo": 2,
+    "hi": 3
+  },
+  "weighted_with_misses": {
+    "value": 0.09334639597647573,
+    "pct": 9,
+    "lo": 5,
+    "hi": 13
+  }
 }
