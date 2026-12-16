@@ -47,4 +47,4 @@ The police-records table, the bike-lane and transit tables, and the UD, French, 
 
 ## After the update
 
-All of the above was applied on 16 December 2026, and the six inconsistencies were fixed. Counts that no table gives were recounted from the database: 3,197 crash sentences in scope (was 3,123); "accident" in 36 of them and in 72 of 997 articles (was 70 of 979). One figure is left as printed because its interval is in no table: "83% (81–86)" in `SUMMARY.md` (vehicle, when a driver or vehicle is mentioned); its point value is 82.5%. The bike-lane and transit, UD, French and extension-parser figures were not recomputed.
+All of the above was applied on 16 December 2026, and the six inconsistencies were fixed. Counts that no table gives were recounted from the database: 3,197 crash sentences in scope (was 3,123); "accident" in 36 of them and in 72 of 997 articles (was 70 of 979). "83% (81–86)" in `SUMMARY.md` (vehicle, when a driver or vehicle is mentioned) had no table behind its interval; it is now 83% (80–85), from the new `vehicle_when_named.csv` (D-136). The bike-lane and transit, UD, French and extension-parser figures were not recomputed.
