@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { closeTabs, launch } from "./ext";
 import { type BrowserContext, type Page, expect, test } from "@playwright/test";
 
-// The popup, the cards and the help page in a real browser: every state in light and dark
+// The popup, the cards and the About page in a real browser: every state in light and dark
 // mode, at 200% text size, with the keyboard alone, and the 400 x 600 layout
 // (docs/designs/extension-newcomer.md, "Accessibility and Chrome standards"). Every
 // screenshot goes to e2e/screenshots/ as <name>.<light|dark>.png.
@@ -41,17 +41,12 @@ test.beforeAll(async () => {
   ({ context, extension, ext } = await launch());
 });
 
-test.beforeEach(() => firstRun(false));
-
 test.afterEach(() => closeTabs(context, ext));
 
 test.afterAll(async () => {
   await context?.close();
   server?.close();
 });
-
-const firstRun = (on: boolean) =>
-  ext.evaluate((dismissed) => chrome.storage.local.set({ introDismissed: dismissed }), !on);
 
 async function tabId(page: Page): Promise<number> {
   return ext.evaluate(async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)!.id!, page.url());
@@ -84,13 +79,13 @@ async function shoot(page: Page, name: string, opts: { fullPage?: boolean } = {}
   await page.emulateMedia({ colorScheme: "light" });
 }
 
-function cardText(id: number): Promise<{ title: string; body: string }[]> {
+function cardText(id: number): Promise<{ title: string; body: string; clearer: string[] }[]> {
   return ext.evaluate(async (tab) => {
     const [r] = await chrome.scripting.executeScript({
       target: { tabId: tab },
       func: () => (globalThis as unknown as { __cfl: { cardText(): unknown } }).__cfl.cardText(),
     });
-    return r.result as { title: string; body: string }[];
+    return r.result as { title: string; body: string; clearer: string[] }[];
   }, id);
 }
 
@@ -119,49 +114,88 @@ const clipped = (popup: Page) =>
     return out;
   });
 
-test("layout: with five counted sentences, the first sentence of the list shows without scrolling", async () => {
-  const { popup } = await label("five.html");
-  await expect(popup.getByText("1 of 5 crash sentences in the article text shows a driver doing the hitting.")).toBeVisible();
-  const first = popup.locator(".sentences > ol > li").first().locator(".text");
-  const box = (await first.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(600);
-  expect(await popup.locator(".scroll").evaluate((e) => e.scrollTop)).toBe(0);
-  // the counts stay put while the list scrolls
-  await popup.locator(".scroll").evaluate((e) => e.scrollTo(0, 400));
-  await expect(popup.locator(".summary .big")).toBeInViewport();
-  await popup.locator(".scroll").evaluate((e) => e.scrollTo(0, 0));
-  await shoot(popup, "popup-five-sentences");
-});
+const TAIL = "a driver doing the hitting.";
+const rows = (popup: Page) => popup.locator(".list > ol > li");
 
-test("layout: with all five rows showing, the popup scrolls as one page", async () => {
-  const { popup } = await label("rows.html");
-  await expect(popup.locator(".rows li")).toHaveCount(5);
-  // the list has no scroll box of its own
-  const list = await popup.locator(".scroll").evaluate((e) => ({ own: getComputedStyle(e).overflowY, hidden: e.scrollHeight - e.clientHeight }));
-  expect(list.own).toBe("visible");
-  expect(list.hidden).toBeLessThanOrEqual(1);
-  // one scrollbar takes the reader from the main line to the last sentence
-  const app = popup.locator(".app");
-  expect(await app.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
-  await expect(popup.locator(".summary .big")).toBeInViewport();
-  await app.evaluate((e) => e.scrollTo(0, e.scrollHeight));
-  await expect(popup.locator(".sentences > ol > li").last()).toBeInViewport();
-  await expect(popup.locator(".summary .big")).not.toBeInViewport();
-});
+// The tool's own text as shown: everything but the article's sentences and the opened
+// explanation, one entry per piece of text.
+const ownText = (popup: Page) =>
+  popup.evaluate(() => {
+    const app = document.querySelector(".app")!.cloneNode(true) as HTMLElement;
+    for (const el of app.querySelectorAll("style, .text, .detail, [aria-hidden]")) el.remove();
+    const walker = document.createTreeWalker(app, NodeFilter.SHOW_TEXT);
+    const out: string[] = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.textContent?.trim()) out.push(n.textContent.trim());
+    return out;
+  });
 
-test("report: every row, the list, the marks and the toolbar text", async () => {
-  const { page, popup, id } = await label("rows.html");
-  const main = "1 of 7 crash sentences in the article text shows a driver doing the hitting.";
+// The three limits of the simplified popup, measured in the built popup on a story with a
+// headline and one crash sentence.
+test("limits: a two-sentence story has at most 35 words of the tool's own text, fits 400px and says nothing twice", async () => {
+  const { popup, id } = await label("two.html");
+  const main = `Neither of the 2 crash sentences shows ${TAIL}`;
   await expect(popup.locator(".status p").first()).toHaveText(main);
-  await expect(popup.locator(".rows li")).toHaveText([
-    // a row above the 20% limit also carries its warning (src/copy.ts, rowWarning)
-    /^2\s*We didn't find anyone shown hitting( We (get this row wrong about \d+ in 10 times|often get this row wrong\. We could check only \d+ sentences|could check only \d+ sentences for this row)\.)?$/,
-    /^1\s*A vehicle shown hitting( We (get this row wrong about \d+ in 10 times|often get this row wrong\. We could check only \d+ sentences|could check only \d+ sentences for this row)\.)?$/,
-    /^1\s*Something other than a person shown hitting( We (get this row wrong about \d+ in 10 times|often get this row wrong\. We could check only \d+ sentences|could check only \d+ sentences for this row)\.)?$/,
-    /^1\s*A person shown hitting, but not called a driver( We (get this row wrong about \d+ in 10 times|often get this row wrong\. We could check only \d+ sentences|could check only \d+ sentences for this row)\.)?$/,
-    /^1\s*The pedestrian or cyclist shown as acting( We (get this row wrong about \d+ in 10 times|often get this row wrong\. We could check only \d+ sentences|could check only \d+ sentences for this row)\.)?$/,
-  ]);
-  expect(await ext.evaluate((tab) => chrome.action.getBadgeText({ tabId: tab }), id)).toBe("1/7");
+  await expect(rows(popup)).toHaveCount(2);
+  // the count matches the list, the badge and the tooltip
+  expect(await ext.evaluate((tab) => chrome.action.getBadgeText({ tabId: tab }), id)).toBe("0/2");
+  expect(await ext.evaluate((tab) => chrome.action.getTitle({ tabId: tab }), id)).toBe(main);
+
+  // 1. words: the first sentence is open, and its explanation is not the tool's own first-view text
+  await expect(rows(popup).first().locator("button.row")).toHaveAttribute("aria-expanded", "true");
+  const own = await ownText(popup);
+  const words = own.join(" ").split(/\s+/).length;
+  expect(own).toEqual(["Crash Framing Labels", "Highlights", "About", main, "Headline", "Vehicle shown hitting", "Vehicle shown hitting"]);
+  expect(words).toBeLessThanOrEqual(35);
+
+  // 2. height: Chrome sizes a popup to its content, so the content's height is the popup's
+  const height = await popup.evaluate(() => document.querySelector(".app")!.scrollHeight);
+  expect(height).toBeLessThanOrEqual(400);
+  await popup.setViewportSize({ width: 400, height: 400 });
+  const scrolls = await popup.evaluate(() =>
+    [document.documentElement, document.querySelector(".app")!, document.querySelector(".list")!].some((e) => e.scrollHeight > e.clientHeight),
+  );
+  expect(scrolls).toBe(false);
+  await expect(rows(popup).last()).toBeInViewport({ ratio: 1 });
+
+  // 3. no fact twice, apart from the sentence tags
+  const tags = await popup.locator(".tag").allInnerTexts();
+  const lines = own.filter((l) => !tags.includes(l));
+  expect(new Set(lines).size).toBe(lines.length);
+  expect(lines.join(" | ").match(/driver doing the hitting/g)).toHaveLength(1);
+  expect(await popup.locator(".detail").innerText()).not.toMatch(/crash sentence/);
+  console.log(`MEASURED two-sentence story: ${words} words of the tool's own text, ${height}px high`);
+  await shoot(popup, "popup-two-sentences");
+});
+
+test("layout: with eight sentences the header and the main line stay put and the list scrolls", async () => {
+  const { popup } = await label("eight.html");
+  await expect(popup.locator(".big")).toHaveText(`2 of 8 crash sentences show ${TAIL}`);
+  await expect(rows(popup)).toHaveCount(8);
+  await expect(rows(popup).first().locator(".text")).toBeInViewport({ ratio: 1 });
+  expect(await popup.locator(".list").evaluate((e) => e.scrollTop)).toBe(0);
+  await shoot(popup, "popup-eight-sentences");
+  await popup.locator(".list").evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  await expect(popup.locator(".big")).toBeInViewport();
+  await expect(popup.getByRole("button", { name: "About", exact: true })).toBeInViewport();
+  await expect(rows(popup).last()).toBeInViewport();
+});
+
+test("report: one count, a tag on every sentence, the uncounted line, the marks and the toolbar text", async () => {
+  const { page, popup, id } = await label("rows.html");
+  const main = `1 of 8 crash sentences shows ${TAIL}`;
+  await expect(popup.locator(".status p").first()).toHaveText(main);
+  await expect(rows(popup)).toHaveCount(8);
+  expect(await rows(popup).locator(".foot .tags").allInnerTexts()).toEqual([
+    "Vehicle shown hitting",
+    "Driver shown hitting",
+    "We didn't find anyone shown hitting",
+    "Vehicle shown hitting",
+    "Something other than a person shown hitting",
+    "A person shown hitting, but not called a driver",
+    "The pedestrian or cyclist shown as acting",
+    "We didn't find anyone shown hitting\nUses the word “accident”",
+  ].map((t) => expect.stringMatching(new RegExp(`^${t.replace(/\n/g, "\\s*")}$`))));
+  expect(await ext.evaluate((tab) => chrome.action.getBadgeText({ tabId: tab }), id)).toBe("1/8");
   expect(await ext.evaluate((tab) => chrome.action.getTitle({ tabId: tab }), id)).toBe(main);
   // one highlight per tag on the page, each with its own style
   const names = await page.evaluate(() => [...CSS.highlights.keys()].sort());
@@ -171,32 +205,38 @@ test("report: every row, the list, the marks and the toolbar text", async () => 
     ),
   );
   await shoot(popup, "popup-report");
-  await shoot(popup, "popup-report-full", { fullPage: true });
-  await popup.locator(".app").evaluate((e) => e.scrollTo(0, 0));
 
-  // a sentence's "What this means" and "A clearer way to write it"
-  const second = popup.locator(".sentences > ol > li").nth(2);
-  await second.getByText("What this means").click();
-  await expect(second).toContainText("Marked words: “was struck”");
-  await expect(second).toContainText("This tool can miss some.");
-  await second.getByText("A clearer way to write it").click();
-  await expect(second).toContainText("It is not a measured result.");
-  await second.scrollIntoViewIfNeeded();
-  await shoot(popup, "popup-what-this-means");
+  // a click opens the sentence: explanation and suggested wording; the article scrolls to it
+  const third = rows(popup).nth(2);
+  await third.locator("button.row").click();
+  await expect(third.locator(".detail p")).toHaveText([
+    "We didn't find a word in this sentence for who or what did the hitting. This tool can miss some.",
+    /^Suggested wording: A driver struck a cyclist near Spadina Avenue on Monday night\.$/,
+  ]);
+  await expect(rows(popup).first().locator(".detail")).toHaveCount(0);
+  await shoot(popup, "popup-sentence-open");
 
-  // researcher details
-  await popup.getByText("Researcher details").click();
-  const researcher = popup.locator("details.researcher");
-  await expect(researcher).toContainText("6 of 7 sentences do not show a driver doing the hitting");
-  await expect(researcher).toContainText(/\d+% of crash sentences in article text showed a driver doing the hitting/);
-  await popup.getByText("Researcher details").scrollIntoViewIfNeeded();
-  await popup.locator(".app").evaluate((e) => e.scrollBy(0, 300));
-  await shoot(popup, "popup-researcher-details");
+  // a tag that is often wrong says so, inside its opened sentence only
+  const warning = /We (often get this tag wrong\. We could check only \d+ sentences|get this tag wrong about \d+ in 10 times)\./;
+  await expect(popup.locator(".app")).not.toContainText(warning);
+  const acting = rows(popup).nth(6);
+  await acting.locator("button.row").click();
+  await expect(acting.locator(".detail")).toContainText(warning);
+  await shoot(popup, "popup-tag-warning");
+
+  // the uncounted: one collapsed line at the bottom
+  const line = popup.getByRole("button", { name: "2 not counted" });
+  await expect(line).toHaveAttribute("aria-expanded", "false");
+  await line.click();
+  await expect(popup.locator("#uncounted > li .tag")).toHaveText(["Unclear", "Quote"]);
+  await popup.locator(".list").evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  await shoot(popup, "popup-not-counted-open");
 
   // the page: marks, then a card
   await page.bringToFront();
+  await page.evaluate(() => scrollTo(0, 0));
   await shoot(page, "page-marked");
-  const [at] = await markPoints(page);
+  const at = (await markPoints(page))[3];
   await page.mouse.click(at.x, at.y);
   await expect.poll(() => cardText(id).then((c) => c.length)).toBeGreaterThan(0);
   await shoot(page, "page-card");
@@ -204,37 +244,48 @@ test("report: every row, the list, the marks and the toolbar text", async () => 
 
 test("everything a card shows is in the popup's list", async () => {
   const { page, popup, id } = await label("rows.html");
-  await expect(popup.locator(".sentences")).toBeVisible();
-  const list = (await popup.locator(".sentences").evaluate((e) => e.textContent)) ?? "";
+  await expect(popup.locator(".list")).toBeVisible();
+  // open the uncounted line, then every sentence in turn
+  await popup.getByRole("button", { name: "2 not counted" }).click();
+  let list = "";
+  const all = popup.locator(".list li");
+  for (let i = 0; i < (await all.count()); i++) {
+    const row = all.nth(i).locator("button.row");
+    if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
+    await expect(all.nth(i).locator(".detail")).toBeVisible();
+    list += await all.nth(i).evaluate((e) => e.textContent);
+  }
   await page.bringToFront();
   const seen = new Set<string>();
+  let suggested = 0;
   for (const at of await markPoints(page)) {
     await page.mouse.click(at.x, at.y);
     await expect.poll(() => cardText(id).then((c) => c.length)).toBeGreaterThan(0);
     for (const card of await cardText(id)) {
       expect(list).toContain(card.title);
       expect(list).toContain(card.body);
+      for (const text of card.clearer) expect(list).toContain(`Suggested wording: ${text}`);
+      suggested += card.clearer.length;
       seen.add(card.title);
     }
     await page.keyboard.press("Escape");
     await expect.poll(() => cardText(id).then((c) => c.length)).toBe(0);
   }
   expect(seen.size).toBe(9); // every tag has a card
+  expect(suggested).toBeGreaterThan(0);
 });
 
-test("a card takes focus, opens the help page from the keyboard and closes on Escape", async () => {
+test("a card takes focus, and closes from the keyboard with its one button or with Escape", async () => {
   const { page, id } = await label("rows.html");
   await page.bringToFront();
   const [at] = await markPoints(page);
   await page.mouse.click(at.x, at.y);
   await expect.poll(() => cardText(id).then((c) => c.length)).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.activeElement?.id)).toBe("cfl-card");
-  const opened = context.waitForEvent("page");
-  await page.keyboard.press("Enter"); // focus starts on "How this works"
-  const help = await opened;
-  expect(new URL(help.url()).pathname).toBe("/src/help/index.html");
-  await expect(help.getByRole("heading", { level: 1 })).toHaveText("How this works");
-  await page.bringToFront();
+  const tabs = context.pages().length;
+  await page.keyboard.press("Enter"); // focus starts on "Close", the card's only button
+  await expect.poll(() => cardText(id).then((c) => c.length)).toBe(0);
+  expect(context.pages()).toHaveLength(tabs);
   await page.mouse.click(at.x, at.y);
   await expect.poll(() => cardText(id).then((c) => c.length)).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
@@ -242,12 +293,10 @@ test("a card takes focus, opens the help page from the keyboard and closes on Es
 });
 
 test("the popup works with the keyboard alone, in reading order", async () => {
-  await firstRun(true);
   const { popup } = await label("rows.html");
-  await expect(popup.locator(".sentences")).toBeVisible();
-  await popup.locator("body").click({ position: { x: 1, y: 1 } });
+  await expect(popup.locator(".list")).toBeVisible();
+  await popup.locator("h1").click();
   const order: string[] = [];
-  // what a closed <details> holds cannot take focus
   const controls = popup.locator("button:visible, summary:visible, a:visible");
   const count = await controls.count();
   for (let i = 0; i < count; i++) {
@@ -259,36 +308,37 @@ test("the popup works with the keyboard alone, in reading order", async () => {
   // every control is reached once, in the order it is read
   const inPage = await controls.evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText.trim()));
   expect(order).toEqual(inPage);
-  expect(order.slice(0, 6)).toEqual([
-    "How this works",
-    "Got it",
-    "What the studies found",
-    "Clear highlights",
-    "Show in article",
-    "What this means",
-  ]);
-  expect(order.at(-1)).toBe("Researcher details");
-  // dismiss the note and open a control with the keyboard
-  await popup.getByRole("button", { name: "Got it" }).focus();
+  expect(order.slice(0, 2)).toEqual(["Highlights", "About"]);
+  expect(order[2]).toMatch(/^HEADLINE\s+Cyclist struck by streetcar on King Street\s+Vehicle shown hitting/);
+  expect(order).toHaveLength(2 + 8 + 1);
+  expect(order.at(-1)).toMatch(/^2 not counted/);
+  // each control has a name a screen reader can say
+  await expect(popup.getByRole("switch", { name: "Highlights" })).toHaveAttribute("aria-checked", "true");
+  await expect(popup.getByRole("region", { name: "Crash sentences" })).toBeVisible();
+  // open a sentence and switch the highlights off with the keyboard
+  const second = rows(popup).nth(1).locator("button.row");
+  await second.focus();
   await popup.keyboard.press("Enter");
-  await expect(popup.getByRole("button", { name: "Got it" })).toHaveCount(0);
-  await popup.getByText("What this means").first().focus();
-  await popup.keyboard.press("Enter");
-  await expect(popup.locator(".sentences > ol > li").first().locator(".means")).toBeVisible();
-  // the header button opens the help page
+  await expect(second).toHaveAttribute("aria-expanded", "true");
+  await expect(rows(popup).nth(1).locator(".detail")).toHaveText("“A driver” is shown hitting.");
+  await popup.getByRole("switch", { name: "Highlights" }).focus();
+  await popup.keyboard.press("Space");
+  await expect(popup.getByRole("switch", { name: "Highlights" })).toHaveAttribute("aria-checked", "false");
+  // the header button opens the About page
   const opened = context.waitForEvent("page");
-  await popup.getByRole("button", { name: "How this works" }).focus();
+  await popup.getByRole("button", { name: "About" }).focus();
   await popup.keyboard.press("Enter");
   expect(new URL((await opened).url()).pathname).toBe("/src/help/index.html");
 });
 
-test("the first-run note", async () => {
-  await firstRun(true);
-  const { popup } = await label("rows.html");
-  await expect(popup.getByText(/^This tool looks at news about crashes/)).toBeVisible();
-  await shoot(popup, "popup-first-run");
-  await popup.getByRole("button", { name: "Got it" }).click();
-  await expect(popup.getByText(/^This tool looks at news about crashes/)).toHaveCount(0);
+test("the highlights switch clears the marks and puts them back", async () => {
+  const { page, popup } = await label("rows.html");
+  const marked = () => page.evaluate(() => [...CSS.highlights.keys()].filter((k) => k.startsWith("cfl-")).length);
+  await expect.poll(marked).toBeGreaterThan(0);
+  await popup.getByRole("switch", { name: "Highlights" }).click();
+  await expect.poll(marked).toBe(0);
+  await popup.getByRole("switch", { name: "Highlights" }).click();
+  await expect.poll(marked).toBeGreaterThan(0);
 });
 
 test("the working line says to keep the window open", async () => {
@@ -299,40 +349,23 @@ test("the working line says to keep the window open", async () => {
   await shoot(popup, "popup-working");
 });
 
-const NO_NUMBER: [fixture: string, shot: string, lines: string[]][] = [
-  [
-    "headline-only",
-    "popup-no-number-headline-only",
-    [
-      "We didn't find a crash sentence in the article text.",
-      "This tool can miss a driver that a sentence mentions.",
-      "Headline: doesn't show a driver doing the hitting.",
-    ],
-  ],
-  [
-    "uncounted",
-    "popup-no-number-uncounted",
-    [
-      "We found 2 crash sentences in the article text, but couldn't count them.",
-      "1 is a quote.",
-      "1 is unclear.",
-      "This tool can miss a driver that a sentence mentions.",
-    ],
-  ],
-];
-for (const [fixture, shot, lines] of NO_NUMBER) {
-  test(`no number: ${fixture} has no rows, no badge text and no Toronto line`, async () => {
-    const { popup, id } = await label(`${fixture}.html`);
-    await expect(popup.locator(".summary > p")).toHaveText(lines);
-    await expect(popup.locator(".rows")).toHaveCount(0);
-    expect(await ext.evaluate((tab) => chrome.action.getBadgeText({ tabId: tab }), id)).toBe("");
-    await popup.getByText("Researcher details").click();
-    await expect(popup.locator("details.researcher")).not.toContainText("For comparison");
-    await expect(popup.locator("details.researcher")).not.toContainText("do not show a driver");
-    await popup.locator(".scroll").evaluate((e) => e.scrollTo(0, 0));
-    await shoot(popup, shot);
-  });
-}
+test("nothing countable: the sentences are listed under the line, with no collapsed line and no badge text", async () => {
+  const { popup, id } = await label("uncounted.html");
+  await expect(popup.locator(".status p")).toHaveText(["We found 2 crash sentences, but couldn't count them."]);
+  await expect(rows(popup).locator(".tag")).toHaveText(["Unclear", "Quote"]);
+  await expect(popup.locator(".uncounted")).toHaveCount(0);
+  await expect(rows(popup).first().locator(".detail")).toHaveText("We couldn't tell who or what this sentence shows hitting, so it is not counted.");
+  expect(await ext.evaluate((tab) => chrome.action.getBadgeText({ tabId: tab }), id)).toBe("");
+  await shoot(popup, "popup-nothing-countable");
+});
+
+test("a story whose only crash sentence is the headline is counted", async () => {
+  const { popup, id } = await label("headline-only.html");
+  await expect(popup.locator(".status p")).toHaveText([`The 1 crash sentence doesn't show ${TAIL}`]);
+  await expect(rows(popup)).toHaveCount(1);
+  expect(await ext.evaluate((tab) => chrome.action.getBadgeText({ tabId: tab }), id)).toBe("0/1");
+  await shoot(popup, "popup-headline-only");
+});
 
 const MESSAGES: [fixture: string, shot: string, message: string][] = [
   ["baseball.html", "none", "No crash involving someone walking or cycling found on this page."],
@@ -345,6 +378,8 @@ for (const [fixture, shot, message] of MESSAGES) {
   test(`message: ${shot}`, async () => {
     const { popup } = await label(fixture);
     await expect(popup.locator(".status")).toHaveText(message);
+    // nothing to mark: no highlights switch
+    await expect(popup.getByRole("switch")).toHaveCount(0);
     await shoot(popup, `popup-${shot}`);
   });
 }
@@ -385,9 +420,9 @@ test("message: the page changed, and a sentence that is not on the page", async 
 
   await page.goto(`${base}/rows.html`);
   popup = await openPopup(await tabId(page));
-  await expect(popup.locator(".sentences")).toBeVisible();
+  await expect(popup.locator(".list")).toBeVisible();
   await page.evaluate(() => document.querySelector("article p")!.remove());
-  await popup.locator(".sentences > ol > li").nth(1).getByRole("button", { name: "Show in article" }).click();
+  await rows(popup).nth(1).locator("button.row").click();
   await expect(popup.getByText("We couldn't find this sentence on the page.")).toBeVisible();
   await shoot(popup, "popup-sentence-not-found");
 });
@@ -398,12 +433,14 @@ test("200% text size: nothing is cut off in the popup", async () => {
   // Chrome lets a popup grow to 800 x 600
   const popup = await openPopup(await tabId(page), "", { width: 800, height: 600 });
   await popup.addStyleTag({ content: "html { font-size: 200%; }" });
-  await expect(popup.locator(".sentences")).toBeVisible();
+  await expect(popup.locator(".list")).toBeVisible();
   expect(await popup.locator("body").evaluate((b) => b.getBoundingClientRect().width)).toBeLessThanOrEqual(800);
   expect(await clipped(popup)).toEqual([]);
   // the sentence list can still be reached
-  await popup.locator(".sentences > ol > li").first().scrollIntoViewIfNeeded();
-  await expect(popup.locator(".sentences > ol > li").first()).toBeInViewport();
+  await rows(popup).last().scrollIntoViewIfNeeded();
+  await expect(rows(popup).last()).toBeInViewport();
+  await popup.locator(".app").evaluate((e) => e.scrollTo(0, 0));
+  await popup.locator(".list").evaluate((e) => e.scrollTo(0, 0));
   await shoot(popup, "popup-report-200");
   await shoot(popup, "popup-report-200-full", { fullPage: true });
   await popup.close();
@@ -417,23 +454,47 @@ test("200% text size: nothing is cut off in the popup", async () => {
   await shoot(failed, "popup-technical-details-200");
 });
 
-test("the help page: sections, links, keyboard, both modes and 200%", async () => {
+test("the About page: summary, collapsed sections, links, keyboard, both modes and 200%", async () => {
   const help = await context.newPage();
   await help.setViewportSize({ width: 900, height: 800 });
-  await help.goto(`chrome-extension://${extension}/src/help/index.html#studies`);
-  await expect(help.getByRole("heading", { level: 1 })).toHaveText("How this works");
-  await expect(help.locator("section[id]")).toHaveCount(6);
-  await expect(help.locator("#studies h2")).toBeInViewport();
-  // Tab reaches the page's only links: the two papers
-  const hrefs: string[] = [];
-  for (let i = 0; i < 2; i++) {
+  await help.goto(`chrome-extension://${extension}/src/help/index.html`);
+  await expect(help).toHaveTitle("About: Crash Framing Labels");
+  await expect(help.getByRole("heading", { level: 1 })).toHaveText("About");
+  // the summary is read without opening anything
+  await expect(help.locator("h1 + p")).toHaveText(
+    "This tool counts how many crash sentences in a news story show a driver doing the hitting. It counts wording and doesn't say who was at fault. It can make mistakes.",
+  );
+  await expect(help.locator("details")).toHaveCount(9);
+  await expect(help.locator("details[open]")).toHaveCount(0);
+  await shoot(help, "help", { fullPage: true });
+  // Tab reaches every section's heading, and Enter opens it
+  const ids: string[] = [];
+  for (let i = 0; i < 9; i++) {
     await help.keyboard.press("Tab");
-    hrefs.push(await help.evaluate(() => (document.activeElement as HTMLAnchorElement).href));
+    expect(await help.evaluate(() => document.activeElement?.tagName)).toBe("SUMMARY");
+    expect(await help.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).not.toBe("none");
+    ids.push(await help.evaluate(() => document.activeElement!.parentElement!.id));
   }
-  expect(hrefs).toEqual(["https://doi.org/10.1016/j.trip.2019.100073", "https://doi.org/10.55329/oyoz9269"]);
+  expect(ids).toEqual(["counts", "pointer", "not-told", "studies", "toronto", "accuracy", "limits", "privacy", "codebook"]);
+  for (const id of ids) {
+    await help.locator(`#${id} > summary`).focus();
+    await help.keyboard.press("Enter");
+  }
+  await expect(help.locator("details[open]")).toHaveCount(9);
+  // the figures come from the data files
+  await expect(help.locator("#toronto")).toContainText(/\d+% of crash sentences in article text showed a driver doing the hitting/);
+  await expect(help.locator("#toronto")).toContainText("This comparison covers article text only.");
+  await expect(help.locator("#accuracy")).toContainText(/Article text only: we checked \d+ sentences/);
+  await expect(help.locator("#accuracy")).toContainText(/Headlines, checked separately: of \d+ tags on 60 headlines drawn at random, \d+ (was|were) false/);
+  // the page's only links: the two papers and the codebook
+  expect(await help.locator("a").evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))).toEqual([
+    "https://doi.org/10.1016/j.trip.2019.100073",
+    "https://doi.org/10.55329/oyoz9269",
+    expect.stringMatching(/^https:\/\/github\.com\/Shen-42\/media-bias\/blob\/v\d+\.\d+\.\d+\/codebook\.md$/),
+  ]);
   await help.evaluate(() => (document.activeElement as HTMLElement).blur());
   await help.evaluate(() => scrollTo(0, 0));
-  await shoot(help, "help", { fullPage: true });
+  await shoot(help, "help-open", { fullPage: true });
   await help.addStyleTag({ content: "html { font-size: 200%; }" });
   expect(await help.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await shoot(help, "help-200", { fullPage: true });

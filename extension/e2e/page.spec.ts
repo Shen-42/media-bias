@@ -79,13 +79,13 @@ function read(id: number): Promise<{ title: string; text: string; lang: string; 
   }, id);
 }
 
-function cardText(id: number): Promise<{ title: string; body: string }[]> {
+function cardText(id: number): Promise<{ title: string; body: string; clearer: string[] }[]> {
   return ext.evaluate(async (tab) => {
     const [r] = await chrome.scripting.executeScript({
       target: { tabId: tab },
       func: () => (globalThis as unknown as { __cfl: { cardText(): unknown } }).__cfl.cardText(),
     });
-    return r.result as { title: string; body: string }[];
+    return r.result as { title: string; body: string; clearer: string[] }[];
   }, id);
 }
 
@@ -100,9 +100,9 @@ test("labels a crash story and reads a headline styled as capitals as it was typ
   const got = await read(id);
   expect(got.title).toBe(HEADLINE);
   expect(got.text).not.toContain("City Daily");
-  await expect(popup.locator(".summary")).toBeVisible();
-  await expect(popup.locator(".sentences > ol > li")).toHaveCount(4);
-  await expect(popup.locator(".sentences > ol > li").first()).toContainText(HEADLINE);
+  await expect(popup.locator(".big")).toBeVisible();
+  await expect(popup.locator(".list li")).toHaveCount(4);
+  await expect(popup.locator(".list li").first()).toContainText(HEADLINE);
   expect((await marks(page)).length).toBeGreaterThan(0);
   expect(await badge(id)).not.toBe("");
   expect((await saved(id))?.url).toBe(page.url());
@@ -121,7 +121,7 @@ test("reads the story inside <main> and not the related articles beside it", asy
   expect(got.text).toContain(LAST);
   expect(got.text).not.toContain("Council");
   expect(got.text).not.toContain("falling tree");
-  await expect(popup.locator(".sentences")).not.toContainText("falling tree");
+  await expect(popup.locator(".list")).not.toContainText("falling tree");
 });
 
 test("reads both halves of a story split across two containers", async () => {
@@ -139,7 +139,7 @@ test("reads every entry of a live blog", async () => {
   expect(got.text).toContain(FIRST);
   expect(got.text).toContain("A pedestrian was hit by a driver on Queen Street an hour later, police say.");
   expect(got.text).toContain("Both roads have reopened");
-  await expect(popup.locator(".summary")).toBeVisible();
+  await expect(popup.locator(".big")).toBeVisible();
 });
 
 test("leaves out a comment section, a related list and an aside inside the article", async () => {
@@ -147,7 +147,7 @@ test("leaves out a comment section, a related list and an aside inside the artic
   const got = await read(id);
   expect(got.text).toContain(LAST);
   for (const left of ["Ottawa", "taxi", "Hamilton"]) expect(got.text).not.toContain(left);
-  await expect(popup.locator(".sentences")).not.toContainText("taxi");
+  await expect(popup.locator(".list")).not.toContainText("taxi");
 });
 
 for (const fixture of ["comments-open", "has-related"]) {
@@ -158,7 +158,7 @@ for (const fixture of ["comments-open", "has-related"]) {
     expect(got.text).toContain(FIRST);
     expect(got.text).toContain(LAST);
     expect(got.text).not.toContain("taxi");
-    await expect(popup.locator(".summary")).toBeVisible();
+    await expect(popup.locator(".big")).toBeVisible();
   });
 }
 
@@ -219,7 +219,7 @@ test("does not read a filled textarea or a text field", async () => {
   expect(got.text).toContain(LAST);
   expect(got.text).not.toContain("draft comment");
   expect(got.text).not.toContain("text field");
-  await expect(popup.locator(".sentences")).not.toContainText("draft comment");
+  await expect(popup.locator(".list")).not.toContainText("draft comment");
 });
 
 test("clears the saved result and the badge when the page changes its address without loading", async () => {
@@ -254,7 +254,7 @@ for (const [fixture, message] of MESSAGES) {
   test(`gives the message for ${fixture}, with no badge, marks or saved result`, async () => {
     const { page, popup, id } = await label(fixture);
     await expect(popup.locator(".status")).toHaveText(message);
-    await expect(popup.locator(".sentences")).toHaveCount(0);
+    await expect(popup.locator(".list")).toHaveCount(0);
     expect(await saved(id)).toBeNull();
     expect(await badge(id)).toBe("");
     expect(await marks(page)).toEqual([]);
@@ -288,9 +288,9 @@ test("labels the page after Try again, when the labeler did not start the first 
   expect(await saved(id)).toBeNull();
   expect(await marks(page)).toEqual([]);
   await popup.getByRole("button", { name: "Try again" }).click();
-  await expect(popup.locator(".summary")).toBeVisible();
+  await expect(popup.locator(".big")).toBeVisible();
   await expect(popup.getByText("This tool couldn't start.")).toHaveCount(0);
-  await expect(popup.locator(".sentences > ol > li")).toHaveCount(4);
+  await expect(popup.locator(".list li")).toHaveCount(4);
   await expect.poll(() => marks(page).then((m) => m.length)).toBeGreaterThan(0);
   expect(await badge(id)).not.toBe("");
   expect((await saved(id))?.url).toBe(page.url());
@@ -308,7 +308,7 @@ test("takes the mark colours from the page's background, not from the system the
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(`${base}/story.html`);
   const popup = await openPopup(await tabId(page));
-  await expect(popup.locator(".summary")).toBeVisible();
+  await expect(popup.locator(".big")).toBeVisible();
   await expect.poll(() => marks(page).then((m) => m.length)).toBeGreaterThan(0);
   expect((await marks(page)).some((name) => name.startsWith("cfl-dark-"))).toBe(false);
 });
@@ -357,7 +357,7 @@ test("Escape closes the card on a page that stops keys from reaching the documen
   await page.goto(`${base}/rows.html`);
   const id = await tabId(page);
   const popup = await openPopup(id);
-  await expect(popup.locator(".summary")).toBeVisible();
+  await expect(popup.locator(".big")).toBeVisible();
   await expect.poll(() => marks(page).then((m) => m.length)).toBeGreaterThan(0);
   await page.bringToFront();
   const at = await page.evaluate(() => {
@@ -370,12 +370,12 @@ test("Escape closes the card on a page that stops keys from reaching the documen
   await expect.poll(() => cardText(id).then((c) => c.length)).toBe(0);
 });
 
-test("says so when Show cannot find the sentence on the page (bug 9)", async () => {
+test("says so when a clicked sentence cannot be found on the page (bug 9)", async () => {
   const { page, popup } = await label("story");
   await page.evaluate(() => document.querySelector("article p")!.remove());
-  await popup.locator(".sentences > ol > li").nth(2).getByRole("button", { name: "Show in article" }).click();
+  await popup.locator(".list li").nth(2).locator("button.row").click();
   await expect(popup.getByText("We couldn't find this sentence on the page.")).toHaveCount(0);
-  await popup.locator(".sentences > ol > li").nth(1).getByRole("button", { name: "Show in article" }).click();
+  await popup.locator(".list li").nth(1).locator("button.row").click();
   await expect(popup.getByText("We couldn't find this sentence on the page.")).toBeVisible();
 });
 

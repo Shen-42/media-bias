@@ -21,7 +21,7 @@ export interface PageSentence {
 }
 
 // The tags of one sentence. A quoted or unclear sentence gets only its own tag, plus the
-// "accident" tag: it is in no row's count. "A driver shown hitting" goes only to a
+// "accident" tag: it is not counted. "Driver shown hitting" goes only to a
 // sentence that is not in the counted group (docs/designs/extension-newcomer.md, 2b).
 export function tagsFor(s: ScoredSentence): Tag[] {
   const p = s.patterns;

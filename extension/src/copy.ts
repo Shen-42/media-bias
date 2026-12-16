@@ -255,7 +255,7 @@ export const groupLines = (a: Accuracy): string[] => (a.pending ? [] : GROUPS.ma
 
 // The headline figure, kept apart from the article-text figures: its own random sample.
 export function headlineLine(h: HeadlineAccuracy): string {
-  return `Headlines, checked separately: of ${h.n} tags on ${h.headlines} headlines drawn at random, ${h.false} were false (${pct(h.false / h.n)}%, 95% interval ${pct(h.lo)}–${pct(h.hi)}%). A headline where the tool missed a driver or vehicle counts as false here.`;
+  return `Headlines, checked separately: of ${h.n} tags on ${h.headlines} headlines drawn at random, ${h.false} ${h.false === 1 ? "was" : "were"} false (${pct(h.false / h.n)}%, 95% interval ${pct(h.lo)}–${pct(h.hi)}%). A headline where the tool missed a driver or vehicle counts as false here.`;
 }
 
 // --- messages with no result ------------------------------------------------------------
