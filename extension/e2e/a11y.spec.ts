@@ -78,13 +78,13 @@ async function shoot(page: Page, name: string, opts: { fullPage?: boolean } = {}
   await page.emulateMedia({ colorScheme: "light" });
 }
 
-function cardText(id: number): Promise<{ title: string; body: string; clearer: string[] }[]> {
+function cardText(id: number): Promise<{ title: string; body: string; clearer: string[]; advice: string | null }[]> {
   return ext.evaluate(async (tab) => {
     const [r] = await chrome.scripting.executeScript({
       target: { tabId: tab },
       func: () => (globalThis as unknown as { __cfl: { cardText(): unknown } }).__cfl.cardText(),
     });
-    return r.result as { title: string; body: string; clearer: string[] }[];
+    return r.result as { title: string; body: string; clearer: string[]; advice: string | null }[];
   }, id);
 }
 
@@ -210,7 +210,7 @@ test("report: one count, a tag on every sentence, the uncounted line, the marks 
   await third.locator("button.row").click();
   await expect(third.locator(".detail p")).toHaveText([
     "We didn't find a word in this sentence for who or what did the hitting. This tool can miss some.",
-    /^Suggested wording: A driver struck a cyclist near Spadina Avenue on Monday night\.$/,
+    /^Say who or what hit the cyclist, if it's known\.$/,
   ]);
   await expect(rows(popup).first().locator(".detail")).toHaveCount(0);
   await shoot(popup, "popup-sentence-open");
@@ -264,6 +264,9 @@ test("everything a card shows is in the popup's list", async () => {
       expect(list).toContain(card.title);
       expect(list).toContain(card.body);
       for (const text of card.clearer) expect(list).toContain(`Suggested wording: ${text}`);
+      if (card.advice) expect(list).toContain(card.advice);
+      // no card puts a driver into a sentence that names no one as hitting
+      if (card.advice) expect(card.clearer).toEqual([]);
       suggested += card.clearer.length;
       seen.add(card.title);
     }

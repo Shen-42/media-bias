@@ -172,8 +172,9 @@ it("one control per sentence: a click scrolls the article to it and opens its ex
   const detail = document.getElementById(row.getAttribute("aria-controls")!)!;
   expect([...detail.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
     "We didn't find a word in this sentence for who or what did the hitting. This tool can miss some.",
-    "Suggested wording: A driver struck a cyclist near Spadina Avenue on Monday night.",
+    "Say who or what hit the cyclist, if it's known.",
   ]);
+  expect(detail.textContent).not.toMatch(/Suggested wording|A driver struck/);
   // the one that was open is closed, and a second click closes this one without scrolling
   expect(rowOf("Cyclist struck by streetcar").getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(row);

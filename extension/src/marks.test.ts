@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { TAGS, explanation } from "./copy";
 import type { Report, ScoredSentence } from "./labeler";
-import { clearer, marksFor, pageSentences, tagged, tagsFor } from "./marks";
+import { advice, clearer, marksFor, pageSentences, tagged, tagsFor } from "./marks";
 import fixture from "./popup/fixture.json";
 
 // fixture.json is the labeler's own output (tests/test_score_summary.py)
@@ -57,10 +57,38 @@ it("gives each mark its tag's text and the explanation with the marked words", (
 
 it("gives a mark its sentence's rewritten wordings, and nothing for a note without one", () => {
   expect(marksFor(by("A cyclist was struck by a white"))[0].clearer).toEqual(["The driver of a white pickup truck on Bloor struck a cyclist."]);
-  // one suggestion with a note only, one with a rewrite
-  expect(clearer(by("A cyclist was killed in an accident"))).toEqual(["A cyclist was killed in a crash with a truck on Bloor."]);
   expect(clearer(by("Cyclist struck by streetcar"))).toEqual([]);
   expect(clearer(by("A driver struck"))).toEqual([]);
+});
+
+// The study's rewrite of "A cyclist was struck near Spadina Avenue" is "A driver struck a
+// cyclist…". The sentence never mentions a driver, so the tool would be adding a fact.
+it("shows advice and no rewritten sentence when a sentence names no one and nothing as hitting", () => {
+  const s = by("A cyclist was struck near");
+  expect(s.suggestions[0].rewrite).toMatch(/^A driver struck/); // what the study's code offers
+  expect(clearer(s)).toEqual([]);
+  expect(advice(s)).toBe("Say who or what hit the cyclist, if it's known.");
+  expect(marksFor(s)[0]).toMatchObject({ clearer: [], advice: "Say who or what hit the cyclist, if it's known." });
+  // also when the only rewrite changes the word "accident": no rewritten sentence at all
+  const accident = by("A cyclist was killed in an accident");
+  expect(clearer(accident)).toEqual([]);
+  expect(advice(accident)).toBe("Say who or what hit the cyclist, if it's known.");
+});
+
+it("words the advice for who was hit: cyclist, pedestrian, or person", () => {
+  const s = by("A cyclist was struck near");
+  const said = (text: string) => advice({ ...s, text });
+  expect(said("A pedestrian was struck near Spadina Avenue.")).toBe("Say who or what hit the pedestrian, if it's known.");
+  expect(said("Two pedestrians were struck near Spadina Avenue.")).toBe("Say who or what hit the pedestrians, if it's known.");
+  expect(said("Two cyclists were struck near Spadina Avenue.")).toBe("Say who or what hit the cyclists, if it's known.");
+  expect(said("A man was struck while crossing Spadina Avenue.")).toBe("Say who or what hit the person, if it's known.");
+  expect(said("A cyclist and a pedestrian were struck.")).toBe("Say who or what hit the person, if it's known.");
+});
+
+it("gives no advice where the sentence names who or what did the hitting", () => {
+  for (const start of ["A cyclist was struck by a white", "A driver struck", "It struck", "A man struck", "A cyclist collided", "Something hit", "“A cyclist was hit,”"]) {
+    expect(advice(by(start)), start).toBeNull();
+  }
 });
 
 it("still explains a tag whose words the rules could not point at", () => {

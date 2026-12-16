@@ -1,4 +1,4 @@
-import { TAGS, type Tag, explanation } from "./copy";
+import { TAGS, type Tag, explanation, sayWho } from "./copy";
 import type { ScoredSentence, SpanName } from "./labeler";
 import { rowsFor } from "./patterns";
 
@@ -11,6 +11,8 @@ export interface Mark {
   body: string;
   // the sentence's suggested wordings (nlp/rewrite.py); none for most sentences
   clearer: string[];
+  // shown in place of a rewrite when the sentence names no one and nothing as hitting
+  advice: string | null;
 }
 
 export interface PageSentence {
@@ -60,15 +62,24 @@ export function tagged(s: ScoredSentence): Tagged[] {
   });
 }
 
+// A sentence tagged "We didn't find anyone shown hitting" names no one and nothing as
+// hitting. The study's rewrite of it starts "A driver struck…" (nlp/rewrite.py), which adds
+// a driver the sentence never mentions, so the tool shows this advice and no rewritten
+// sentence. The study's code and its evaluation are unchanged.
+export function advice(s: ScoredSentence): string | null {
+  return tagsFor(s).includes("no_agent") ? sayWho(s.text) : null;
+}
+
 // The rewritten sentences a suggestion offers. A suggestion with a note and no rewrite
-// shows nothing.
+// shows nothing, and a sentence that gets advice shows none.
 export function clearer(s: ScoredSentence): string[] {
+  if (advice(s)) return [];
   return s.suggestions.flatMap((g) => (g.rewrite ? [g.rewrite] : []));
 }
 
 export function marksFor(s: ScoredSentence): Mark[] {
   return tagged(s).flatMap((t) =>
-    t.span ? [{ tag: t.tag, start: t.span.start, end: t.span.end, title: t.title, body: t.body, clearer: clearer(s) }] : [],
+    t.span ? [{ tag: t.tag, start: t.span.start, end: t.span.end, title: t.title, body: t.body, clearer: clearer(s), advice: advice(s) }] : [],
   );
 }
 

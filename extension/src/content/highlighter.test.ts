@@ -36,7 +36,7 @@ beforeEach(() => {
 afterEach(() => g.__cfl?.clear());
 
 const CSS_TEXT = "::highlight(cfl-no_agent) { text-decoration: underline; }";
-const mark = (tag: Mark["tag"], start: number, end: number): Mark => ({ tag, start, end, title: tag, body: "why", clearer: [] });
+const mark = (tag: Mark["tag"], start: number, end: number): Mark => ({ tag, start, end, title: tag, body: "why", clearer: [], advice: null });
 
 const sentences: PageSentence[] = [
   { index: 0, part: "headline", text: "Cyclist struck by streetcar on King Street", marks: [mark("driver_as_vehicle", 18, 27)] },
@@ -174,9 +174,25 @@ it("shows every mark under the click in one card (bug 10)", () => {
   };
   document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   expect(g.__cfl?.cardText()).toEqual([
-    { title: "Vehicle shown hitting", body: "first", clearer: ["A driver hit a cyclist on Bloor."] },
-    { title: "Second tag", body: "second", clearer: ["A driver hit a cyclist on Bloor."] },
+    { title: "Vehicle shown hitting", body: "first", clearer: ["A driver hit a cyclist on Bloor."], advice: null },
+    { title: "Second tag", body: "second", clearer: ["A driver hit a cyclist on Bloor."], advice: null },
   ]);
+});
+
+it("a card carries a mark's advice in place of a rewritten sentence", () => {
+  const said = "Say who or what hit the cyclist, if it's known.";
+  const one: PageSentence[] = [
+    { index: 0, part: "body", text: "A car hit a cyclist on Bloor.", marks: [{ ...mark("no_agent", 2, 5), advice: said }] },
+  ];
+  g.__cfl?.show(one, CSS_TEXT);
+  const text = document.querySelector("article p:nth-of-type(2)")!.firstChild!;
+  (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => {
+    const r = document.createRange();
+    r.setStart(text, 3);
+    return r;
+  };
+  document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(g.__cfl?.cardText()).toEqual([{ title: "no_agent", body: "why", clearer: [], advice: said }]);
 });
 
 it("reports a sentence that has left the page since it was marked (bug 9)", () => {
