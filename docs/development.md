@@ -1,6 +1,6 @@
 # Development
 
-Setup, the full pipeline, tests, and building and releasing the extension.
+This guide covers setup, the full pipeline, the tests, and building and releasing the extension.
 
 ## Requirements
 
@@ -37,8 +37,8 @@ python -m collect.police                 # Toronto Police releases from the Wayb
 The last steps print lines like:
 
 ```
-analysis: 979 articles, 3123 crash sentences -> .../analysis/tables
-score reference: 3123 crash sentences -> .../analysis/tables
+analysis: 997 articles, 3197 crash sentences -> .../analysis/tables
+score reference: 3197 crash sentences -> .../analysis/tables
 ```
 
 - Tables land in `analysis/tables/`.
@@ -80,7 +80,7 @@ pytest
 
 CI runs `pytest -m "not models"`, which skips tests that need the large models.
 
-Before changing a label, read `codebook.md`: it is the source of truth, and a label change starts there. Judgment calls go in `DECISIONS.md`.
+Before changing a label, read `codebook.md`: it is the source of truth, and a label change starts there. Judgment calls go in [`decisions.md`](decisions.md), one line each with a D-number that code comments cite.
 
 ## Extension
 
@@ -104,34 +104,50 @@ npm run package     # builds and writes media-bias-extension-vX.Y.Z.zip
 
 ### Accuracy figures on the About page
 
-`eval/extension_rows.py` measures how often each tag the popup gives is false (design `docs/designs/extension-newcomer.md`, 2g). The judgments come from an LLM annotator subagent, not a human.
+`eval/extension_rows.py` measures how often each tag the popup gives is false. The judgments come from an LLM annotator, not a human.
 
 ```bash
 python -m eval.extension_rows sample   # scores the study's crash articles (about 7 minutes; cached in data/), draws 60 per group
-# an annotator subagent labels data/eval/extension_rows/packet.jsonl into annot.jsonl
+# an LLM annotator labels data/eval/extension_rows/packet.jsonl into annot.jsonl
 python -m eval.extension_rows merge    # writes eval/reports/extension_rows.csv (IDs and labels only)
 python -m eval.extension_rows report   # per-group and weighted figures, and the stop rule
 python -m eval.extension_rows sample-headlines   # 60 counted headlines at random, none checked before
-# an annotator subagent labels data/eval/extension_rows/headlines/packet.jsonl into annot.jsonl
+# an LLM annotator labels data/eval/extension_rows/headlines/packet.jsonl into annot.jsonl
 python -m eval.extension_rows merge-headlines    # writes eval/reports/extension_headlines.csv
 UPDATE_FIXTURE=1 pytest tests/test_extension_accuracy.py   # writes extension/src/accuracy.json
 ```
 
 The groups' figures cover article text only. Headlines have their own figure, from their own sample, and the About page shows the two apart.
 
-Until the check is merged, `accuracy.json` is the placeholder `{"pending": true}` and `npm run release-check` fails.
+`npm run release-check` fails if `accuracy.json` is the placeholder `{"pending": true}`.
 
 ### Parser accuracy
 
 The extension uses spaCy's small English model instead of the study's transformer model, which is too large for a browser. On the random test rows, crash-sentence precision (0.89) and recall (0.98) are the same, and so is accuracy on `voice`, `driver_reference`, `vru_as_actor` and `accident_term`. `focus` drops from 0.85 to 0.73. Run `python -m eval.extension_parser` to regenerate `eval/reports/extension_parser.csv`.
+
+### Minimum Chrome version
+
+The manifest sets `minimum_chrome_version` to 113, the oldest Chrome the bundled labeler was seen to work on. To run the browser tests on that version:
+
+1. Download Chrome for Testing 113.0.5672.63 from `https://storage.googleapis.com/chrome-for-testing-public/113.0.5672.63/mac-arm64/chrome-mac-arm64.zip` (replace `mac-arm64` twice for another platform) and unzip it outside the repository.
+2. Build and run the tests with that binary. They run with a visible window when `CFL_CHROME` is set.
+
+```bash
+cd extension
+CFL_CHROME="/path/to/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" npm run e2e
+```
+
+On 16 December 2026 the suite passed 49 of 49 tests on Chrome 113.0.5672.63 and on current Chromium, one run each, with nothing retried. Earlier runs that day failed inside the test helpers, not the extension: on Chrome 113 the background worker handle that Playwright holds loses `chrome.tabs` and `chrome.storage` part-way through a file. The helpers now ask from a tab of the extension instead (`e2e/ext.ts`).
+
+Not checked on 113: a hand run of the release build (`dist/`) from the toolbar. The tests load the test build (`dist-e2e/`) and open the popup as a tab.
 
 ### Release
 
 Bump `version` in `extension/package.json`, then push a matching tag:
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.4.1
+git push origin v0.4.1
 ```
 
 `.github/workflows/release-extension.yml` builds the wheels, attaches the zip to a GitHub Release, and caches the wheels for later releases. Upload the same zip to the Chrome Web Store; the listing text is in [`store-listing.md`](store-listing.md).

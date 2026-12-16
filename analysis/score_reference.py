@@ -3,7 +3,8 @@
 Uses `nlp.score.patterns`, so the pipeline and the extension share one definition.
 Initial reports only. Body: canonical copies (wire deduped). Headlines: every outlet's
 headline, not deduped, because each outlet writes its own. Rates are given for
-non-quoted text (what the extension counts, newsroom + police-matched pooled) and for each text source separately.
+non-quoted text (what the extension counts, newsroom + police-matched pooled) and for
+each text source separately.
 
 Writes analysis/tables/score_reference.csv (sentence rates; the extension ships this file)
 and analysis/tables/score_articles.csv (how often articles are fully flagged).
