@@ -17,7 +17,7 @@ it.each([
   ["A man struck", [["person_not_driver", "A man"]]],
   ["A cyclist collided", [["vru_as_actor", "A cyclist"]]],
   ["A cyclist was killed in an accident", [["no_agent", "accident"], ["accident_term", "accident"]]],
-  ["Someone hit", [["unclear", "hit"]]],
+  ["Something hit", [["unclear", "hit"]]],
   ["Cyclist struck by streetcar", [["driver_as_vehicle", "streetcar"]]],
 ])("marks the words each tag rests on: %s", (start, expected) => {
   expect(words(by(start))).toEqual(expected);
@@ -31,11 +31,11 @@ it("gives a quoted sentence only its own tag, on the whole sentence", () => {
 });
 
 it("gives an unclear sentence no row tag", () => {
-  expect(tagsFor(by("Someone hit"))).toEqual(["unclear"]);
+  expect(tagsFor(by("Something hit"))).toEqual(["unclear"]);
 });
 
 it("keeps the accident tag on a quoted or unclear sentence", () => {
-  const s = by("Someone hit");
+  const s = by("Something hit");
   const withAccident = { ...s, patterns: { ...s.patterns, accident_term: true } };
   expect(tagsFor(withAccident)).toEqual(["unclear", "accident_term"]);
   expect(tagsFor({ ...withAccident, quoted: true })).toEqual(["quoted", "accident_term"]);

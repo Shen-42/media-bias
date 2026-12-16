@@ -31,7 +31,7 @@
     ],
     "hitter": [
      "vehicle",
-     "'streetcar on King Street' is shown hitting"
+     "'streetcar on King Street'is shown hitting"
     ]
    },
    "patterns": {
@@ -91,7 +91,7 @@
     ],
     "hitter": [
      "driver",
-     "'A driver' is shown hitting"
+     "'A driver'is shown hitting"
     ]
    },
    "patterns": {
@@ -204,7 +204,7 @@
     ],
     "hitter": [
      "vehicle",
-     "'a white pickup truck on Bloor' is shown hitting"
+     "'a white pickup truck on Bloor'is shown hitting"
     ]
    },
    "patterns": {
@@ -264,7 +264,7 @@
     ],
     "hitter": [
      "other",
-     "'It' is shown hitting"
+     "'It'is shown hitting"
     ]
    },
    "patterns": {
@@ -318,7 +318,7 @@
     ],
     "hitter": [
      "person",
-     "'A man' is shown hitting"
+     "'A man'is shown hitting"
     ]
    },
    "patterns": {
@@ -372,7 +372,7 @@
     ],
     "hitter": [
      "vru",
-     "'A cyclist' is shown hitting"
+     "'A cyclist'is shown hitting"
     ]
    },
    "patterns": {
@@ -472,9 +472,9 @@
   },
   {
    "part": "body",
-   "text": "Someone hit a cyclist on Dundas Street.",
+   "text": "Something hit a cyclist on Dundas Street.",
    "start": 343,
-   "end": 382,
+   "end": 384,
    "why": "cue 'hit'; road user 'cyclist'",
    "quoted": false,
    "labels": {
@@ -488,7 +488,7 @@
     ],
     "focus": [
      "other",
-     "subject 'Someone' is not a road user"
+     "subject 'Something' is not a road user"
     ],
     "vru_as_actor": [
      "false",
@@ -500,7 +500,7 @@
     ],
     "hitter": [
      "unclear",
-     "hitter slot, but no hitter found ('Someone')"
+     "hitter slot, but no hitter found ('Something')"
     ]
    },
    "patterns": {
@@ -518,16 +518,16 @@
    "spans": [
     {
      "pattern": "unclear",
-     "start": 8,
-     "end": 11
+     "start": 10,
+     "end": 13
     }
    ]
   },
   {
    "part": "body",
    "text": "“A cyclist was hit,” a witness said.",
-   "start": 383,
-   "end": 419,
+   "start": 385,
+   "end": 421,
    "why": "cue 'hit'; road user 'cyclist'",
    "quoted": true,
    "labels": {

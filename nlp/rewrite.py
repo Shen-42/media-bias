@@ -202,13 +202,14 @@ def vehicle_subject_rewrite(sent: Span) -> str | None:
     return (new + " " + after).strip()
 
 
-def suggest(sent: Span, vru_conduct: bool = False) -> list[dict]:
+def suggest(sent: Span, vru_conduct: bool = False, hit: str | None = None) -> list[dict]:
     """Suggestions for one crash sentence: [{point, note, rewrite}]."""
     out = []
     voice = rules.voice(sent)[0]
     # Advice never contradicts the row the sentence is shown in: it speaks of a driver or a
     # vehicle only where `hitter` (codebook 3.2) says that is what the sentence shows hitting.
-    hit = rules.hitter(sent)[0]
+    # `hit` is given when the caller has corrected it (nlp/score.py, D-131).
+    hit = hit or rules.hitter(sent)[0]
     # a charge name ("leaving the scene of an accident") is quoted law, not word choice
     has_accident = rules.accident_term(sent)[0] and not CHARGE_RE.search(sent.text)
     rewrite = None

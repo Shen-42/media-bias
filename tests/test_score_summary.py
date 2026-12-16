@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 import spacy
 
+from nlp import rules
 from nlp.score import COUNTED, patterns, score_article, score_page, summarize, wilson
 
 
@@ -197,7 +198,7 @@ FIXTURE_TEXT = (
     "A man struck a cyclist with his car.\n"
     "A cyclist collided with a car at Harbord Street.\n"
     "A cyclist was killed in an accident with a truck on Bloor.\n"
-    "Someone hit a cyclist on Dundas Street.\n"
+    "Something hit a cyclist on Dundas Street.\n"
     "“A cyclist was hit,” a witness said."
 )
 
@@ -296,7 +297,7 @@ def span_texts(nlp, text: str) -> dict[str, str]:
         ("A cyclist collided with a car at Harbord Street.", "vru_as_actor", "A cyclist"),
         ("A pedestrian was struck by a cyclist.", "vru_as_actor", "a cyclist"),
         ("A cyclist was killed in an accident with a truck on Bloor.", "accident_term", "accident"),
-        ("Someone hit a cyclist on Dundas Street.", "unclear", "hit"),
+        ("Something hit a cyclist on Dundas Street.", "unclear", "hit"),
     ],
 )
 def test_span_marks_the_matched_phrase(nlp, text, pattern, phrase):
@@ -309,7 +310,7 @@ def test_span_marks_the_matched_phrase(nlp, text, pattern, phrase):
         ("A driver struck a cyclist on Queen Street West.", "no_agent"),
         ("A cyclist was struck near Spadina Avenue on Monday night.", "hitter"),
         ("A cyclist is in hospital following a crash involving a dump truck.", "hitter"),
-        ("Someone hit a cyclist on Dundas Street.", "hitter"),
+        ("Something hit a cyclist on Dundas Street.", "hitter"),
         ("A car collided with a cyclist at Harbord Street.", "vru_as_actor"),
         ("A cyclist was struck by a driver in a crash on Bloor.", "accident_term"),
         ("A car hit a cyclist on Bloor.", "unclear"),
@@ -332,3 +333,10 @@ def test_sentence_carries_its_patterns_and_position(nlp):
     assert body["patterns"] == patterns(body["labels"])
     assert text[body["start"] : body["end"]] == body["text"]
     assert (head["start"], head["end"]) == (0, 0)
+
+
+def test_someone_is_in_the_person_row(nlp):
+    sent = nlp("Someone hit a cyclist on Dundas Street.")[:]
+    labels = {k: [str(v).lower(), ev] for k, (v, ev) in rules.label_crash_sentence(sent).items()}
+    p = patterns(labels)
+    assert p["person_not_driver"] and not p["unclear"]

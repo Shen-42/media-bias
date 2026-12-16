@@ -49,6 +49,69 @@ HARM_VERBS = {"kill", "injure", "hurt", "wound", "drag", "pin", "knock", "throw"
 # "a crowd of pedestrians": the people struck are the noun after "of"
 GROUP_NOUNS = {"group", "crowd", "pair", "couple", "number"}
 DRIVER_OF = re.compile(r"\bdriver(s?) of\b", re.I)
+# Small-parser fixes to `hitter`, in the extension only (D-131). The study's parser gets
+# these right, so the shared rules stay as they are.
+# "DETROIT (AP) — ": the small parser takes the dateline city as the subject
+DATELINE = re.compile(
+    r"^\s*[A-Z]{2,}[A-Za-z .,'’]{0,40}?(?:\([A-Za-z ./]+\)\s*)?(?:[—–]|--| - )\s*(?=[\"“'A-Z])"
+)
+PLACE_ENTS = {"GPE", "LOC", "FAC"}
+PLACE_NOUNS = {
+    "road", "street", "avenue", "highway", "intersection", "sidewalk", "crosswalk", "area",
+    "city", "town",
+}  # fmt: skip
+AGE = re.compile(r"^\d+s?$")
+# A bare person hitting in a sentence about an arrest, an assault or a fight is not a road
+# collision, unless the sentence has a vehicle, a driver or driving in it.
+NOT_ROAD = re.compile(
+    r"\b(arrest\w*|assault\w*|fight\w*|fought|brawl\w*|altercation|struggle|scuffle|punch\w*)\b",
+    re.I,
+)
+
+
+def _undated(text: str) -> str:
+    """The sentence with its dateline blanked out, so every offset stays the same."""
+    m = DATELINE.match(text)
+    return " " * m.end() + text[m.end() :] if m else text
+
+
+def _small_parser_hitter(sent, imp):
+    """(token, kind) where the small parser picks the wrong hitter, else None.
+
+    A place cannot be the one hitting. In "struck by a car speeding through the lights" the
+    parser makes "speeding" the head, so the vehicle beside it is used. In "a driver, in his
+    20s, who struck" it ties "who" to the age, so the road user before it is used."""
+    v = imp.verb
+    voice = rules.voice(sent)[0]
+    if v is None or voice in rules.NO_AGENT_VOICES:
+        return None
+    h = rules._agent(v) if voice == "passive_with_agent" else rules._subject(imp, sent)
+    tok, kind = rules._resolve_hitter(h)
+    if kind != "other" or tok is None:
+        return None
+    for c in tok.children:
+        if c.dep_ in ("compound", "nsubj", "nmod") and rules.category(c) in ("vehicle", "driver"):
+            return rules._resolve_hitter(c)
+    if AGE.match(tok.text):
+        for t in reversed(sent.doc[sent.start : tok.i]):
+            if rules.category(t) in ("driver", "vehicle", "vru", "person"):
+                return rules._resolve_hitter(t)
+    if tok.ent_type_ in PLACE_ENTS or tok.lemma_.lower() in PLACE_NOUNS:
+        return tok, "unclear"
+    return None
+
+
+def is_not_road_collision(d: dict, sent) -> bool:
+    """A bare person is shown hitting, and the sentence is about an arrest, an assault or a
+    fight with no vehicle, driver or driving in it."""
+    if d["labels"].get("hitter", [""])[0] != "person" or not NOT_ROAD.search(d["text"]):
+        return False
+    return not any(
+        rules.category(t) in ("vehicle", "driver")
+        or t.lemma_.lower() in lexicons.DRIVE_LEMMAS
+        or t.lower_ in lexicons.DRIVE_LEMMAS
+        for t in sent
+    )
 
 
 def _recased(text: str) -> str:
@@ -72,7 +135,7 @@ def _scored(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en", recase: bo
     for s in split(nlp_sm, title, body):
         if not cand.search(s["text"]):
             continue
-        sent = nlp_trf(_recased(s["text"]) if recase else s["text"])[:]
+        sent = nlp_trf(_undated(_recased(s["text"])) if recase else s["text"])[:]
         ok, why = R.is_crash_sentence(sent)
         if not ok:
             continue
@@ -85,8 +148,21 @@ def _scored(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en", recase: bo
             impact_range = (start + a, start + b)
         quoted = quotes.is_quoted(start, end, spans[s["part"]], impact_range)
         labels = {k: [str(v).lower(), ev] for k, (v, ev) in R.label_crash_sentence(sent).items()}
+        fixed = _small_parser_hitter(sent, imp) if recase else None
+        if fixed is not None:
+            tok, kind = fixed
+            words = " ".join(t.text for t in _phrase(tok))
+            labels["hitter"] = [
+                kind,
+                f"a place cannot be the one hitting ('{words}')"
+                if kind == "unclear"
+                else f"'{words}' is shown hitting",
+            ]
+        if recase and "hitter" in labels:
+            labels["hitter"][1] = re.sub(r"\s+", " ", labels["hitter"][1]).replace("' ", "'", 1)
+        hit_kind = labels["hitter"][0] if fixed is not None else None
         flags = patterns(labels)
-        found = phrase_spans(sent, flags) if lang == "en" else []
+        found = phrase_spans(sent, flags, fixed) if lang == "en" else []
         for sp in found:
             if sp["pattern"] == "hitter":
                 sp["text"] = s["text"][sp["start"] : sp["end"]]
@@ -102,7 +178,9 @@ def _scored(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en", recase: bo
                 "labels": labels,
                 "patterns": flags,
                 # rewrites are English-only and never offered for a source's own words
-                "suggestions": [] if quoted or lang != "en" else rewrite.suggest(sent),
+                "suggestions": []
+                if quoted or lang != "en"
+                else rewrite.suggest(sent, hit=hit_kind),
                 # where each matched pattern sits in the sentence, for in-page highlights
                 "spans": found,
             },
@@ -218,7 +296,9 @@ def score_page(nlp_sm, nlp_trf, title: str, text: str) -> dict:
     kept = [
         (d, sent, imp)
         for d, sent, imp in _scored(nlp_sm, nlp_trf, title, text, "en", recase=True)
-        if is_party_sentence(sent, imp) and not is_near_miss(sent, imp)
+        if is_party_sentence(sent, imp)
+        and not is_near_miss(sent, imp)
+        and not is_not_road_collision(d, sent)
     ]
     body = clean_body(title, text)
     if crash.is_crash_article([_filter_text(d) for d, _, _ in kept], title, body):
@@ -245,7 +325,8 @@ PHRASE_DEPS = {"det", "amod", "compound", "poss", "nummod"}
 def _phrase(tok) -> list:
     """A noun with the words before it that belong to it: "a white pickup truck", not
     "a truck whose driver fled"."""
-    return [*[c for c in tok.children if c.i < tok.i and c.dep_ in PHRASE_DEPS], tok]
+    before = [c for c in tok.children if c.i < tok.i and c.dep_ in PHRASE_DEPS and not c.is_space]
+    return [*before, tok]
 
 
 def hitter_token(sent, imp):
@@ -259,7 +340,7 @@ def hitter_token(sent, imp):
     return None if kind == "unclear" else tok
 
 
-def phrase_spans(sent, flags: dict[str, bool]) -> list[dict]:
+def phrase_spans(sent, flags: dict[str, bool], fixed=None) -> list[dict]:
     """Character spans of the phrase each tag rests on (English rules).
 
     Uses the tokens the rules themselves find: the impact verb with its auxiliaries or the
@@ -289,6 +370,8 @@ def phrase_spans(sent, flags: dict[str, bool]) -> list[dict]:
     if flags.get("unclear") and imp.verb is not None:
         out.append(verb_span("unclear"))
     hit = hitter_token(sent, imp)
+    if fixed is not None:  # the extension's small-parser fix (D-131)
+        hit = None if fixed[1] == "unclear" else fixed[0]
     if hit is not None:
         out.append(_token_span("hitter", _phrase(hit)))
     if flags["vru_as_actor"]:

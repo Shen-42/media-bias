@@ -268,3 +268,82 @@ def test_named_group_and_relative_clause_sentences_are_kept(nlp, text):
 )
 def test_names_groups_and_relative_clauses_without_a_road_party_are_dropped(nlp, text):
     assert check(nlp, text)[0] is False
+
+
+# --- small-parser hitter fixes, in the extension only (D-131). Sentences are made up. ------
+
+
+def page(nlp, text):
+    title = "Pedestrian struck by driver downtown"
+    return score_page(nlp, nlp, title, text + "\nA driver struck a pedestrian on Main Street.")
+
+
+def first(nlp, text):
+    return page(nlp, text)["sentences"][1]
+
+
+def test_a_dateline_city_is_not_the_hitter(nlp):
+    d = first(nlp, "DETROIT — A bus driver is charged after striking a pedestrian.")
+    assert d["labels"]["hitter"][0] == "driver"
+    span = next(s for s in d["spans"] if s["pattern"] == "hitter")
+    assert d["text"][span["start"] : span["end"]] == "A bus driver"
+    assert "  " not in d["labels"]["hitter"][1]
+
+
+def test_a_dateline_with_a_wire_tag_is_not_the_hitter(nlp):
+    d = first(nlp, "GOODYEAR, Ariz. (AP) — A driver hit a cyclist on Tuesday.")
+    assert d["labels"]["hitter"][0] == "driver"
+
+
+def test_a_place_is_not_the_hitter(nlp):
+    d = first(nlp, "A cyclist was struck by the road on Tuesday.")
+    assert d["labels"]["hitter"][0] == "unclear"
+    assert d["patterns"]["unclear"] and not d["patterns"]["other_agent"]
+    assert d["suggestions"] == []
+
+
+def test_the_vehicle_in_a_vehicle_phrase_is_the_hitter(nlp):
+    d = first(nlp, "A woman is dead after being struck by a car speeding through an intersection.")
+    assert d["labels"]["hitter"][0] == "vehicle"
+    assert d["patterns"]["driver_as_vehicle"] and not d["patterns"]["other_agent"]
+    span = next(s for s in d["spans"] if s["pattern"] == "hitter")
+    assert d["text"][span["start"] : span["end"]] == "car"
+
+
+def test_an_age_between_the_driver_and_who_is_not_the_hitter(nlp):
+    d = first(nlp, "A driver, in his 20s, who allegedly struck pedestrians, has been charged.")
+    assert d["labels"]["hitter"][0] == "driver"
+
+
+def test_a_make_with_no_vehicle_word_stays_other(nlp):
+    d = first(nlp, "A pedestrian was struck by a Honda Civic.")
+    assert d["labels"]["hitter"][0] == "other"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "During the struggle, an officer struck the woman.",
+        "A man hit a pedestrian during a fight outside the bar.",
+        "Police say he struck a woman and was arrested for assault.",
+    ],
+)
+def test_an_arrest_assault_or_fight_with_a_bare_person_hitting_is_dropped(nlp, text):
+    assert text not in [d["text"] for d in page(nlp, text)["sentences"]]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # a vehicle or driving in the sentence: a road collision
+        "A man was arrested after he struck a cyclist with his car.",
+        "A man driving a van struck a pedestrian and was arrested.",
+        # no bare person hitting
+        "A driver was arrested after striking a pedestrian.",
+        "A pedestrian was struck during a fight between two drivers.",
+        # a bare person hitting, and no arrest, assault or fight
+        "A man struck a woman at the crosswalk.",
+    ],
+)
+def test_a_road_collision_is_not_dropped(nlp, text):
+    assert text in [d["text"] for d in page(nlp, text)["sentences"]]
