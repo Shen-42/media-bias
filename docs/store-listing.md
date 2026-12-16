@@ -1,57 +1,166 @@
-# Chrome Web Store listing (draft)
+# Chrome Web Store listing checklist
 
-Text to paste into the Chrome Web Store developer dashboard. Upload the zip from the GitHub Release (`media-bias-extension-vX.Y.Z.zip`).
+For Crash Framing Labels v0.4.0. The sections follow the tabs of the Chrome Web Store developer dashboard, in order. Each field has the text to paste or the file to upload.
 
-## Name
+The images come from one script. Rerun it for each version, then look at every image before uploading:
+
+```
+cd extension
+E2E=1 npx vite build --outDir dist-e2e && node scripts/store-assets.mjs
+```
+
+## 1. Package
+
+- [ ] Upload `media-bias-extension-v0.4.0.zip` from the GitHub Release.
+- [ ] Check that the dashboard shows the name, short description and version below. It reads them from the zip's manifest, so they cannot be typed here.
+
+### Name
 
 Crash Framing Labels
 
-## Short description (132 characters max)
+### Short description (132 characters max)
 
 Counts how many sentences in a pedestrian or cyclist crash story show a driver doing the hitting, and marks the words behind each.
 
-## Category
+The release check compares this line with `extension/package.json`. Change both together.
 
-Tools (alternative: News & Weather)
+## 2. Store listing
 
-## Detailed description
+- [ ] Description
+- [ ] Category
+- [ ] Language
+- [ ] Store icon
+- [ ] Screenshots, in order 1 to 5
+- [ ] Small promo tile
+- [ ] Marquee promo tile
+- [ ] Homepage URL
+- [ ] Support URL
+- [ ] Leave empty: global promo video, official URL, mature content
 
-Crash Framing Labels shows how a news article words a traffic crash involving someone walking or cycling.
+### Description
 
-Open an article and click the toolbar button. The tool counts how many of the story's crash sentences, the headline included, show a driver doing the hitting. It lists every crash sentence with a tag that says how it is worded: a vehicle shown hitting, a person not called a driver, the pedestrian or cyclist shown as acting, or no word found for who or what did the hitting. It marks the words behind each tag in the article. Click a sentence for a plain explanation.
+```
+See how a news story words a crash involving someone walking or cycling. Open the article, click the icon, and Crash Framing Labels counts how many crash sentences show a driver doing the hitting.
 
-It gives counts, not a score or grade. It does not say who was at fault, and it does not say an outlet or reporter is biased.
+WHAT IT DOES
+• Lists each crash sentence, including the headline
+• Tags how it is worded, such as "Vehicle shown hitting" or "Driver shown hitting"
+• Marks the words behind each tag in the article
+• Explains each tag in plain language and suggests clearer wording where it can
 
-The tool can miss things. It uses a small language model, and its measured error rates are on its About page. An LLM annotator, not a human, judged them.
+PRIVATE
+• Everything runs in your browser. Page text is never sent anywhere
+• It reads a page only when you click the icon
 
-Private by design: everything runs inside the extension. Page text never leaves your computer and the extension makes no network requests. It does nothing on a page until you click it. Labeling takes several seconds; keep the window open while it works.
+GOOD TO KNOW
+• It counts wording. It doesn't say who was at fault or whether a story is biased
+• It makes mistakes. Measured error rates, judged by an LLM and not a human, are on the About page
+• English pages only. Labeling takes several seconds, so keep the popup open
 
-English pages only. The rules come from a study of Toronto crash coverage. Source code, method and results: https://github.com/Shen-42/media-bias
+Based on a study of Toronto crash coverage: https://shen-42.github.io/media-bias/
+```
 
-## Single purpose
+### Category
 
-Shows grammatical framing labels and counts, with their evidence, for the crash-describing sentences on the news article the user is viewing.
+News & Weather
 
-## Permission justifications
+The extension does something only on news articles, and the people who would want it are news readers. Tools is the store's catch-all category and says nothing about what the extension is for.
 
-**activeTab**: The extension needs to read the article you are viewing when you click its toolbar button. activeTab gives access to that one tab only, only after the click, and only until you leave the page. The extension has no standing access to any site.
+### Language
 
-**scripting**: Used after a click to run short functions in the current tab that copy the headline, the article text and the page language, and that highlight the labeled phrases. Without it the extension cannot read the article.
+English
 
-**storage**: Keeps the labels for the current tab in `chrome.storage.session` (memory only, deleted when the tab navigates or closes) so reopening the popup does not relabel. Nothing else is stored.
+### Store icon
 
-**Host permissions**: None requested.
+`extension/store-assets/store-icon-128.png` (128×128 PNG: the packaged artwork at 96×96 with 16 px of transparent padding on each side).
 
-**Remote code**: No. All code is in the package: the JavaScript, and a WebAssembly build of Python (Pyodide) with spaCy, its English model and the project's labeler as bundled files. The manifest's `'wasm-unsafe-eval'` content security policy lets that bundled WebAssembly run. The extension makes no network requests.
+### Global promo video
 
-## Privacy practices tab
+Leave empty. The dashboard does not require a video.
 
-- Data collected: none. The extension reads page text only to label it on the device and sends nothing, so leave every category unchecked.
-- Certify: not sold to third parties; not used or transferred for purposes unrelated to the single purpose; not used to determine creditworthiness or for lending.
-- Privacy policy URL: the published `PRIVACY.md` (for example `https://github.com/Shen-42/media-bias/blob/main/PRIVACY.md`, or its GitHub Pages copy).
+### Screenshots
 
-## Images to prepare
+Upload in this order. Each is a 1280×800 PNG with no alpha channel. They show the real v0.4.0 interface on a made-up article.
 
-- Store icon: `extension/public/icons/icon-128.png`
-- Screenshot (1280×800): `extension/store-assets/screenshot-1280x800.png`, the extension's real output on a made-up example page: the article with its marked words and a card, next to the popup. Put together on 2026-12-16 from two screenshots of the v0.4.0 test run (`extension/e2e/screenshots/page-card.light.png` and `popup-report.light.png`), and again that evening after the popup was simplified (D-138).
-- Small promo tile (440×280): `extension/store-assets/promo-tile-440x280.png`
+1. `extension/store-assets/screenshot-1-popup-1280x800.png`: the popup over a short story. Caption: "See how a crash story is worded".
+2. `extension/store-assets/screenshot-2-sentence-1280x800.png`: one sentence open, with its explanation and suggested wording. Caption: "Each tag explained, with a suggested wording".
+3. `extension/store-assets/screenshot-3-card-1280x800.png`: a marked phrase in the article with its card open. Caption: "Click marked words to see why".
+4. `extension/store-assets/screenshot-4-tags-1280x800.png`: a longer story with four kinds of tag. Caption: "Different wording, different tags".
+5. `extension/store-assets/screenshot-5-dark-1280x800.png`: the same story on a dark page with Chrome in dark mode. Caption: "Works in dark mode too".
+
+### Small promo tile
+
+`extension/store-assets/promo-tile-440x280.png` (440×280 PNG)
+
+### Marquee promo tile
+
+`extension/store-assets/marquee-1400x560.png` (1400×560 PNG)
+
+### Official URL
+
+Leave empty. The dropdown lists only sites verified in Google Search Console.
+
+### Homepage URL
+
+https://shen-42.github.io/media-bias/
+
+### Support URL
+
+https://github.com/Shen-42/media-bias/issues
+
+### Mature content
+
+No.
+
+## 3. Privacy
+
+- [ ] Single purpose
+- [ ] One justification for each of the three permissions
+- [ ] Remote code: "No, I am not using remote code"
+- [ ] Data usage: no boxes ticked; all three certifications ticked
+- [ ] Privacy policy URL
+
+### Single purpose
+
+Labels how each crash sentence in the news article you are viewing is worded, and counts how many show a driver doing the hitting.
+
+### Permission justifications
+
+The v0.4.0 manifest asks for `activeTab`, `scripting` and `storage`. It has no host permissions and no content scripts.
+
+**activeTab**: The extension reads the article you are viewing when you click its toolbar icon. activeTab gives access to that one tab, only after the click, and only until the tab goes to another page. The extension has no standing access to any site.
+
+**scripting**: Used after the click to run the extension's own script in the current tab. The script copies the headline, the article text and the page language, marks the labeled phrases, and shows a small card when a marked phrase is clicked. Without it the extension cannot read or mark the article.
+
+**storage**: Keeps the labels for the current tab in `chrome.storage.session` (memory only, never written to disk), so reopening the popup does not relabel the page. They are deleted when the tab goes to another page or closes, or when Chrome quits. Nothing else is stored.
+
+**Host permissions**: None requested. If the dashboard shows a host permission field, the wrong build was uploaded.
+
+### Remote code
+
+Select "No, I am not using remote code". If the dashboard asks about the content security policy:
+
+All code is in the package: the JavaScript, and a WebAssembly build of Python (Pyodide) with spaCy, its small English model and the project's labeler as bundled files. The manifest's `'wasm-unsafe-eval'` content security policy lets that bundled WebAssembly run. The extension makes no network requests.
+
+### Data usage
+
+- Data collected: none. Leave every category unticked. The extension reads page text only to label it in the browser and sends nothing.
+- Tick all three certifications: data is not sold to third parties; not used or transferred for purposes unrelated to the single purpose; not used to determine creditworthiness or for lending.
+
+### Privacy policy URL
+
+https://github.com/Shen-42/media-bias/blob/main/PRIVACY.md
+
+## 4. Distribution
+
+- [ ] Payments: free of charge
+- [ ] Visibility: Public
+- [ ] Regions: All regions
+
+## 5. Test instructions
+
+- [ ] Optional. The extension needs no account. This text tells the reviewer what to expect:
+
+```
+No login or setup. Open an English news article about a crash involving a pedestrian or cyclist and click the toolbar icon. Labeling takes several seconds the first time; keep the popup open. On a page with no such crash the popup says so.
+```
