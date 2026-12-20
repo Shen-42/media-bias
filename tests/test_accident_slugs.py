@@ -118,6 +118,21 @@ def test_counts_by_window_and_year(paths):
         " VALUES (?,?,?,?,'accident_slug_later')",
         later,
     )
+    band = [  # Global URLs the fetch skipped as out of window, by sitemap page of the band
+        ("https://x.ca/news/3/accident-f/", "sitemap-910.xml", "2023-02-01"),  # after 2022
+        ("https://x.ca/news/4/accident-g/", "sitemap-650.xml", "2023-05-01"),  # before 2019
+        ("https://x.ca/news/5/accident-h/", "sitemap-912.xml", "2026-12-01"),  # modified late
+    ]
+    con.executemany(
+        "INSERT INTO discovered_urls (url, outlet, source, lastmod, topic_hint, status)"
+        " VALUES (?,'global',?,?,'accident_slug','skipped:out_of_window')",
+        [(u, f"https://globalnews.ca/{sm}", lm) for u, sm, lm in band],
+    )
+    con.execute(
+        "INSERT INTO discovered_urls (url, outlet, topic_hint) VALUES"
+        " ('https://x.ca/news/6/accident-i/', 'global', 'accident_slug_later')"
+    )
+    con.execute("UPDATE articles SET published=NULL WHERE id='s2'")
     con.execute("CREATE TABLE later_walk (outlet TEXT PRIMARY KEY, pages_read INTEGER, ended TEXT)")
     con.execute("INSERT INTO later_walk VALUES ('global', 7, 'http_404')")
     con.commit()
@@ -131,6 +146,39 @@ def test_counts_by_window_and_year(paths):
     assert c.loc[("citynews", "2023-2026", "2024")].found == 1
     assert c.loc[("citynews", "2023-2026", "all")].walk_ended == "not run"
     g = c.loc[("global", "2023-2026", "all")]
-    assert (g.found, g.year_basis, g.pages_read, g.walk_ended) == (2, "lastmod", 7, "http_404")
+    assert (g.found, g.year_basis, g.pages_read, g.walk_ended) == (4, "lastmod", 7, "http_404")
     assert c.loc[("global", "2023-2026", "2025")].found == 2
     assert c.loc[("global", "2023-2026", "2024")].found == 0
+    assert c.loc[("global", "2023-2026", "2023")].found == 1  # the band's page 910
+    assert c.loc[("global", "2023-2026", "none")].found == 1  # no last-modified date
+    assert c.loc[("global", "2019-2022", "all")].out_of_window == 3
+    # s2 has no date now: stored, in the all row, in no year row and in no sample
+    assert c.loc[("global", "2019-2022", "none")].articles == 1
+    assert c.loc[("global", "2019-2022", "2020")].articles == 0
+    assert c.loc[("global", "2019-2022", "all")].articles == 1
+
+
+def test_later_rows_differ_only_when_a_slug_article_duplicates_a_later_article(paths):
+    assert a.later_rows_that_differ(a.sensitivity(*paths)).empty
+    con = db.connect(paths[2])  # give s2 the body of m1, the CityNews article of 2023
+    con.execute("UPDATE articles SET text=? WHERE id='s2'", (_text(3),))
+    con.commit()
+    con.close()
+    moved = a.later_rows_that_differ(a.sensitivity(*paths))
+    assert set(zip(moved.outlet, moved.series, moved.year, strict=True)) == {
+        ("citynews", "body_no_wire", "2023")
+    }
+    assert set(moved["sample"]) == {"main"}  # under the other sample m1 is in a wire group
+
+
+def test_main_refuses_when_a_history_slug_url_was_not_copied(paths, tmp_path, capsys):
+    con = db.connect(paths[1])
+    con.execute(
+        "INSERT INTO discovered_urls (url, outlet, topic_hint) VALUES"
+        " ('https://x.ca/2019/01/01/an-accident/', 'citynews', 'accident_slug')"
+    )
+    con.commit()
+    con.close()
+    out = tmp_path / "out"
+    assert a.main(_args(paths, out)) == 1
+    assert not out.exists() and "1 accident-only slug URLs not copied" in capsys.readouterr().out

@@ -96,6 +96,14 @@ def test_merge_reads_an_answers_file_kept_outside_the_local_folder(tmp_path):
     assert {r["charge_name"] for r in csv.DictReader(open(labels))} == {"yes"}
 
 
+def test_main_passes_the_answers_option_to_merge(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(h, "merge", lambda **kw: seen.append(kw) or 0)
+    assert h.main(["merge", "--answers", str(tmp_path / "a.jsonl")]) == 0
+    assert h.main(["merge"]) == 0
+    assert seen == [{"answers": tmp_path / "a.jsonl"}, {"answers": None}]
+
+
 @pytest.mark.parametrize(
     "answers",
     [

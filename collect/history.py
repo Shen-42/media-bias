@@ -10,6 +10,8 @@ import re
 import sqlite3
 import sys
 
+import requests
+
 from collect import discover
 from collect.http import Blocked, Fetcher
 from common import config, db
@@ -304,14 +306,18 @@ def slugs_later(f, con, outlet: str) -> tuple[int, str]:
                     if r.status_code != 200:
                         ended = f"http_{r.status_code}"
                         break
-                    _later(con, outlet, sm, discover.parse_sitemap(r.text))
+                    entries = discover.parse_sitemap(r.text)
+                    if not entries:  # a 200 that is no sitemap page: stop, leave it unread
+                        ended = "empty"
+                        break
+                    _later(con, outlet, sm, entries)
                     con.execute("INSERT OR IGNORE INTO sitemaps_done VALUES (?,?)", (sm, outlet))
                     con.commit()
                 pages += 1
     except Blocked:
         ended = "blocked"
-    except RuntimeError as e:  # the CityNews sitemap index could not be read
-        ended = f"error:{e}"[:80]
+    except (RuntimeError, requests.RequestException) as e:  # index unread, or the network
+        ended = f"error:{type(e).__name__}: {e}"[:80]
     con.execute("INSERT OR REPLACE INTO later_walk VALUES (?,?,?)", (outlet, pages, ended))
     con.commit()
     return pages, ended

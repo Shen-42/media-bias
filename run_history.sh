@@ -5,14 +5,15 @@
 #   ./run_history.sh label      after collect: sentences, rule labels, filters, wire groups
 #   ./run_history.sh slugs      after label: the accident-only slugs, in their own database
 # collect and slugs resume where they stopped and share one lock, so each site sees one
-# fetcher. LIMIT=3 fetches three URLs per outlet as a smoke run.
+# fetcher. LIMIT=3 fetches three URLs per outlet as a smoke run (slugs then skips its
+# sitemap walk).
 set -euo pipefail
 cd "$(dirname "$0")"
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1  # pinned models are cached (D-59)
 PY=${PY:-.venv/bin/python}
 DB=data/history.sqlite
 SLUGS=data/history_slugs.sqlite
-LOCK=${LOCK:-data/history.lock}
+LOCK=${HISTORY_LOCK:-data/history.lock}
 step() { echo "== $*"; caffeinate -is "$PY" -m "$@"; }
 take_lock() {
   if ! mkdir "$LOCK" 2>/dev/null; then
@@ -55,9 +56,11 @@ case "${1:-}" in
         --end 2022-12-31 --retry-failed --stop-on-blocked 5 ${LIMIT:+--limit "$LIMIT"}
     done
     label "$SLUGS"
-    for outlet in global citynews; do
-      step collect.history slugs-later "$outlet" --db "$SLUGS"
-    done
+    if [ -z "${LIMIT:-}" ]; then
+      for outlet in global citynews; do
+        step collect.history slugs-later "$outlet" --db "$SLUGS"
+      done
+    fi
     step collect.history slugs-status --db "$SLUGS"
     ;;
   status)

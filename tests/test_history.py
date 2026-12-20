@@ -338,7 +338,7 @@ def test_slugs_later_global_reads_pages_after_the_band_until_the_first_404(tmp_p
 
 def test_slugs_later_stops_at_the_page_cap_and_on_a_refusal(tmp_path, band, monkeypatch):
     monkeypatch.setattr(history, "LAST_PAGE", 13)
-    f = FakeFetcher({})
+    f = FakeFetcher({G.format(13): (200, _url("https://globalnews.ca/news/1/x/", "2024-01-01"))})
     assert history.slugs_later(f, _con(tmp_path), "global") == (1, "cap")
     assert f.seen == [G.format(13)]
 
@@ -370,7 +370,7 @@ def _run_script(tmp_path, command, lock_pid=None):
     env = os.environ | {
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         "PY": str(bin_dir / "py"),
-        "LOCK": str(lock),
+        "HISTORY_LOCK": str(lock),
     }
     script = Path(__file__).resolve().parent.parent / "run_history.sh"
     r = subprocess.run(["bash", str(script), command], env=env, capture_output=True, text=True)
@@ -406,3 +406,94 @@ def test_run_history_slugs_runs_its_steps_in_order_on_the_slug_database(tmp_path
     lines = [line for line in r.stdout.splitlines() if line.startswith("== ")]
     assert all("data/history_slugs.sqlite" in line for line in lines)
     assert all("--topic accident_slug" in x for x in lines if "collect.fetch" in x)
+
+
+def test_slugs_later_global_date_edges_and_a_missing_date(tmp_path, band):
+    news = "https://globalnews.ca/news/{}/an-accident/"
+    days = ["2022-12-31", "2023-01-01", "2026-10-31", "2026-11-01", None]
+    page = "".join(_url(news.format(i), d) for i, d in enumerate(days))
+    f = FakeFetcher({G.format(13): (200, page), G.format(14): (404, "")})
+    con = _con(tmp_path)
+    history.slugs_later(f, con, "global")
+    kept = {r[0] for r in con.execute("SELECT lastmod FROM discovered_urls")}
+    assert kept == {"2023-01-01", "2026-10-31", None}
+
+
+def test_slugs_later_global_stops_on_a_200_that_lists_nothing_and_leaves_it_unread(tmp_path, band):
+    f = FakeFetcher({})  # every page answers 200 with no URL
+    con = _con(tmp_path)
+    assert history.slugs_later(f, con, "global") == (0, "empty")
+    assert f.seen == [G.format(13)]
+    assert con.execute("SELECT count(*) FROM sitemaps_done").fetchone()[0] == 0
+
+
+def test_slugs_later_reports_unread_pages_and_errors(tmp_path, band):
+    index = _url(C.format(1))
+    f = FakeFetcher(
+        {"https://toronto.citynews.ca/sitemap.xml": (200, index), C.format(1): (504, "")}
+    )
+    assert history.slugs_later(f, _con(tmp_path), "citynews") == (0, "unread:1")
+    f = FakeFetcher({"https://toronto.citynews.ca/sitemap.xml": (500, "")})
+    pages, ended = history.slugs_later(f, _con(tmp_path, "b.sqlite"), "citynews")
+    assert pages == 0 and ended.startswith("error:RuntimeError")
+
+    class Offline:
+        def get(self, url):
+            raise requests.ConnectionError("no network")
+
+    con = _con(tmp_path, "c.sqlite")
+    pages, ended = history.slugs_later(Offline(), con, "global")
+    assert pages == 0 and ended.startswith("error:ConnectionError")
+    assert con.execute("SELECT ended FROM later_walk").fetchone()[0] == ended
+
+
+def test_slug_status_counts_urls_by_kind_and_the_later_slugs(tmp_path):
+    con = _slug_db(tmp_path)
+    _add_url(con, "https://x.ca/b-accident/", "failed:http_500 x", "global", "accident_slug")
+    _add_url(con, "https://x.ca/later/", "new", "global", "accident_slug_later")
+    rows = {r["outlet"]: r for r in history.slug_status(con)}
+    assert rows["global"] == {
+        "outlet": "global",
+        "urls": {"failed:http_500 x": 1, "fetched": 1},
+        "later_found": 1,
+    }
+    assert rows["citynews"]["urls"] == {"fetched": 1} and rows["citynews"]["later_found"] == 0
+
+
+@pytest.mark.parametrize(
+    ("argv", "want"),
+    [
+        (["status"], history.DB),
+        (["slugs-status"], history.SLUG_DB),
+        (["slugs-init"], history.SLUG_DB),
+        (["slugs-later", "global"], history.SLUG_DB),
+        (["slugs-status", "--db", "elsewhere.sqlite"], "elsewhere.sqlite"),
+    ],
+)
+def test_main_opens_the_slug_database_for_slug_commands(tmp_path, monkeypatch, argv, want):
+    opened = []
+
+    class Refusing:
+        def __init__(self, delays):
+            pass
+
+        def get(self, url):
+            raise history.Blocked("403")
+
+    real = _con(tmp_path, "opened.sqlite")
+
+    def connect(path):
+        opened.append(path)
+        return real
+
+    monkeypatch.setattr(history.db, "connect", connect)
+    monkeypatch.setattr(history, "Fetcher", Refusing)
+    monkeypatch.setattr(history, "slugs_init", lambda con, path: 0)
+    monkeypatch.setattr("sys.argv", ["history", *argv])
+    if argv[0] == "slugs-later":
+        with pytest.raises(SystemExit) as stop:  # a refusal ends the command with status 3
+            history.main()
+        assert stop.value.code == 3
+    else:
+        history.main()
+    assert opened == [want]

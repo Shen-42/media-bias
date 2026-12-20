@@ -49,11 +49,29 @@ def sensitivity(main_path: str, history_path: str, slugs_path: str) -> pd.DataFr
     return pd.concat(out)[cols].sort_values(["outlet", "series", "measure", "year", "sample"])
 
 
+def _years(window) -> list[str]:
+    return [str(y) for y in range(int(window[0][:4]), int(window[1][:4]) + 1)]
+
+
+def after_band(u: pd.DataFrame) -> pd.Series:
+    """Global slug URLs the fetch skipped as out of window that were published after 2022:
+    they come from the upper half of the page band, which is in article-ID order, and were
+    last modified inside the later window."""
+    first, last = history.GLOBAL_PAGES
+    page = pd.to_numeric(u.source.fillna("").str.extract(history.PAGE_RE)[0], errors="coerce")
+    day = u.lastmod.fillna("").str[:10]
+    return (
+        (u.status == "skipped:out_of_window")
+        & (page > (first + last) / 2)
+        & day.between(*history.LATER)
+    )
+
+
 def counts(con) -> pd.DataFrame:
     """Per outlet: what the slug fetch did with its URLs and what the filters kept, by
     publication year, and the accident-only slugs found for 2023 to 2026 (never fetched)."""
     urls = pd.read_sql(
-        "SELECT outlet, url_date, lastmod, topic_hint, status FROM discovered_urls", con
+        "SELECT outlet, url_date, lastmod, topic_hint, status, source FROM discovered_urls", con
     )
     arts = pd.read_sql(
         "SELECT outlet, published, is_crash, is_toronto, article_type FROM articles", con
@@ -88,15 +106,17 @@ def counts(con) -> pd.DataFrame:
             }
             | kept(a)
         )
-        year = a.published.fillna("").str[:4]
-        for y in range(int(history.WINDOW[0][:4]), int(history.WINDOW[1][:4]) + 1):
-            rows.append(early | {"year": str(y)} | kept(a[year == str(y)]))
+        year = a.published.fillna("").str[:4].replace("", "none")
+        for y in [*_years(history.WINDOW), "none"]:
+            rows.append(early | {"year": y} | kept(a[year == y]))
         basis = "url_date" if outlet == "citynews" else "lastmod"
         found = urls[(urls.outlet == outlet) & (urls.topic_hint == "accident_slug_later")]
-        year = found[basis].fillna("").str[:4]
+        if outlet == "global":  # the band's last pages hold 2023 URLs the fetch skipped
+            found = pd.concat([found, u[after_band(u)]])
+        year = found[basis].fillna("").str[:4].replace("", "none")
         later = {"outlet": outlet, "window": "2023-2026", "year_basis": basis}
-        for y in range(int(history.LATER[0][:4]), int(history.LATER[1][:4]) + 1):
-            rows.append(later | {"year": str(y), "found": int((year == str(y)).sum())})
+        for y in [*_years(history.LATER), "none"]:
+            rows.append(later | {"year": y, "found": int((year == y).sum())})
         pages, ended = walk.get(outlet, (None, "not run"))
         rows.append(
             later | {"year": "all", "found": len(found), "pages_read": pages, "walk_ended": ended}
@@ -105,6 +125,19 @@ def counts(con) -> pd.DataFrame:
     whole = [*COUNTS, "pages_read"]
     out[whole] = out[whole].astype("Int64")  # blank where a count does not apply
     return out
+
+
+def later_rows_that_differ(sens: pd.DataFrame) -> pd.DataFrame:
+    """Rows of 2023 on whose counts are not the same in both samples. The later years hold the
+    same articles, so this happens only when a slug article is a near-duplicate of a later
+    article and moves it into a wire group."""
+    keys = ["outlet", "series", "year", "measure"]
+    later = sens[sens.year >= history.LATER[0][:4]]
+    wide = later.pivot(index=keys, columns="sample", values=["k", "n_units", "n_articles"])
+    same = (wide.xs(SAMPLES[0], axis=1, level=1) == wide.xs(SAMPLES[1], axis=1, level=1)).all(
+        axis=1
+    )
+    return later.merge(wide[~same].index.to_frame(index=False), on=keys)
 
 
 def main(argv=None) -> int:
@@ -120,6 +153,12 @@ def main(argv=None) -> int:
         con.close()
         slugs = history.read_only(args.slugs)
         left += [f"slugs, {p}" for p in history.slug_problems(slugs)]
+        q = "SELECT url FROM discovered_urls WHERE topic_hint='accident_slug'"
+        con = history.read_only(args.history)
+        missing = {r[0] for r in con.execute(q)} - {r[0] for r in slugs.execute(q)}
+        con.close()
+        if missing:
+            left.append(f"slugs, {len(missing)} accident-only slug URLs not copied (slugs-init)")
     except sqlite3.OperationalError as e:
         left = [f"a database could not be read: {e}"]
     if left:
@@ -132,6 +171,10 @@ def main(argv=None) -> int:
     count = counts(slugs)
     count.to_csv(tables / "accident_slug_counts.csv", index=False)
     print(count.to_string(index=False))
+    moved = later_rows_that_differ(sens)
+    print(f"later-year rows that differ between the samples: {len(moved)}")
+    if len(moved):
+        print(moved.to_string(index=False))
     acc = sens[(sens.series == t.PRIMARY) & (sens.measure == "accident_term")]
     for outlet in history.OUTLETS:
         for sample in SAMPLES:
