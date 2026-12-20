@@ -78,7 +78,7 @@ ruff check . && ruff format .
 pytest
 ```
 
-CI runs `pytest -m "not models"`, which skips tests that need the large models.
+CI runs `bash scripts/check.sh`: ruff, `pytest -m "not models"` (which skips tests that need the large models), the extension's `tsc` and unit tests, and a check that the held-out labels and reference figures match `main`.
 
 Before changing a label, read `codebook.md`: it is the source of truth, and a label change starts there. Judgment calls go in [`decisions.md`](decisions.md), one line each with a D-number that code comments cite.
 

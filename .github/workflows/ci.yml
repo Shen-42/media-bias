@@ -5,39 +5,20 @@ on:
   pull_request:
 
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # check.sh compares the protected files with main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
-      - name: Install (CPU torch)
-        run: |
-          python -m pip install --upgrade pip
-          pip install --extra-index-url https://download.pytorch.org/whl/cpu -e ".[dev]"
-          python -m spacy download en_core_web_sm
-          python -m spacy download fr_core_news_sm
-      - name: Ruff
-        run: |
-          ruff check .
-          ruff format --check .
-      - name: Pytest (template suite and unit tests; no large models)
-        run: pytest -m "not models"
-
-  extension:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: extension
-    steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: extension/package-lock.json
-      - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npm test
+      - name: Checks (protected files, ruff, pytest without large models, tsc, vitest)
+        run: bash scripts/check.sh

@@ -10,13 +10,13 @@ The project measures framing. It does not assume any outlet or government is bia
 
 ## Checks
 
-Run these before every commit. CI runs the same ones.
+```
+bash scripts/check.sh
+```
 
-```
-ruff check . && ruff format --check .
-pytest -m "not models"        # skips the tests that need large models or Ollama
-cd extension && npx tsc --noEmit && npm test
-```
+Run it before every commit. CI runs the same script. It runs ruff, `pytest -m "not models"` (which skips the tests that need large models or Ollama), `tsc` and vitest.
+
+It also fails if the held-out labels (`eval/test_*.csv`, `eval/*_annotator2.csv`), `eval/excluded_ids.txt`, the reference figures (`analysis/tables/score_reference.csv`, `eval/reports/extension_rows.csv`, `extension/src/accuracy.json`) or the `scripts` section of `extension/package.json` differ from `main`, because a change there can turn a failing result into a passing one. If a task needs one of them changed, stop and say so. The author adds the path to `scripts/protected-allow.txt` on `main` first.
 
 ## Constraints
 
