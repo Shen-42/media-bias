@@ -106,6 +106,7 @@ def test_age_zero_is_a_real_age_only_with_the_flag():
         _person("driver_zero", road_user="driver", age=0),
         _person("mixed", age=0),
         _person("mixed", age=70),
+        _person("negative", age=-1),
     ]
     with_flag = km.predictors(pd.DataFrame(rows), age0_known=True).set_index("collision_id")
     assert with_flag.age_known.to_dict() == {
@@ -113,6 +114,7 @@ def test_age_zero_is_a_real_age_only_with_the_flag():
         "blank": False,
         "driver_zero": False,  # a driver aged 0 is still no victim age
         "mixed": True,
+        "negative": False,  # only 0 changes; a negative age stays unknown
     }
     assert with_flag.victim_under_18["zero"] and not with_flag.victim_65_plus["zero"]
     assert with_flag.victim_under_18["mixed"] and with_flag.victim_65_plus["mixed"]
@@ -142,7 +144,53 @@ def test_outputs_main_pair_by_default_and_age0_pair_with_the_flag(tmp_path):
         "ksi_coverage_model_age0.csv",
         "ksi_coverage_model_age0_sample.csv",
     ]
-    assert km.outputs(km.TABLES, False)[0].parent.name == "tables"
+
+
+class _Stop(Exception):
+    pass
+
+
+@pytest.mark.parametrize("flag", [False, True])
+def test_main_passes_the_flag_to_the_predictors_and_to_the_output_paths(
+    flag, tmp_path, monkeypatch
+):
+    """main() runs on synthetic inputs up to frame(), which records what it was given."""
+    import sqlite3
+    from types import SimpleNamespace
+
+    ksi = tmp_path / "ksi.csv"
+    pd.DataFrame([_person("zero", age=0), _person("known", age=40)]).to_csv(ksi, index=False)
+    income = tmp_path / "income.csv"
+    pd.DataFrame({"name": ["Annex"], "median_household_income_2020": [90000]}).to_csv(
+        income, index=False
+    )
+    con = sqlite3.connect(tmp_path / "c.sqlite")
+    con.execute("CREATE TABLE articles (id TEXT, outlet TEXT)")
+    con.close()
+    seen = {}
+
+    def frame(cols, pred, income, covered):
+        seen["age_known"] = pred.set_index("collision_id").age_known.to_dict()
+        raise _Stop
+
+    def outputs(out, age0_known):
+        seen["outputs"] = (out, age0_known)
+        return km_outputs(out, age0_known)
+
+    km_outputs = km.outputs
+    monkeypatch.setattr(km, "KSI", ksi)
+    monkeypatch.setattr(km, "INCOME", income)
+    cfg = SimpleNamespace(ROOT=tmp_path, load=lambda: {"corpus": {"db": "c.sqlite"}})
+    monkeypatch.setattr(km, "config", cfg)
+    monkeypatch.setattr(km, "crash_articles", lambda con: pd.DataFrame())
+    empty = pd.DataFrame({"article_id": [], "collision_id": []})
+    monkeypatch.setattr(km, "link", lambda arts, cols: empty)
+    monkeypatch.setattr(km, "frame", frame)
+    monkeypatch.setattr(km, "outputs", outputs)
+    with pytest.raises(_Stop):
+        km.main(["--age0-known"] if flag else [])
+    assert seen["age_known"] == {"zero": flag, "known": True}
+    assert seen["outputs"] == (km.TABLES, flag)  # the default --out is the tables directory
 
 
 def test_frame_leaves_out_and_counts_each_kind_of_record():

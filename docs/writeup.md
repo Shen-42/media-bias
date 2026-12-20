@@ -66,14 +66,14 @@ Three intervals include 1: a victim under 18, an evening collision and neighbour
 
 Six terms were read. If none were related to coverage, the chance that at least one interval would still exclude 1 is about 26% (1 − 0.95⁶, treating the terms as independent). Year terms are in the model to absorb changes in how much CityNews published and in how complete the police records are. They are not read.
 
-The under-18 reading depends on how a recorded age of 0 is read. The KSI file does not say what 0 means. The main run reads it as unknown (D-147): ten victims in the window are recorded at age 0, as many as at ages 1 to 6 together. A second run reads 0 as a real age (`ksi_coverage_model_age0.csv`, D-155). Its reading rule was written before it ran. Seven collisions enter the sample, which becomes 632 collisions with 124 covered, and eight collisions become "a victim under 18", three of them covered.
+The under-18 reading depends on how a recorded age of 0 is read. The KSI file does not say what 0 means. The main run reads it as unknown, because 1.8% of drivers in the window are also recorded at age 0 (D-147). A second run reads 0 as a real age (`ksi_coverage_model_age0.csv`, D-155). Its reading rule was written before it ran. Seven collisions enter the sample, which becomes 632 collisions with 124 covered, and eight collisions become "a victim under 18", three of them covered.
 
 | Term | Age 0 unknown (main table) | Age 0 as a real age |
 |---|---|---|
 | A victim under 18 | 2.33 (0.93–5.16), 41 collisions | 2.69 (1.19–5.78), 49 collisions |
 | A victim aged 65 or over | 0.42 (0.21–0.71), 163 collisions | 0.42 (0.21–0.71), 163 collisions |
 
-The interval for a victim aged 65 or over is the same to two decimals. The interval for a victim under 18 moves up and its lower bound crosses 1, so its reading changes from "includes 1" to "excludes 1". The two runs were not tested against each other and their intervals overlap, so this is not evidence that they differ. The main table stays the reported result.
+The interval for a victim aged 65 or over is the same to two decimals. The interval for a victim under 18 moves up and its lower bound crosses 1, so its reading changes from "includes 1" to "excludes 1". The two runs share 625 collisions and were not tested against each other, so no difference between them is claimed. The main table stays the reported result.
 
 The model describes which recorded collisions have a linked CityNews report. It does not show why. Its limits:
 
