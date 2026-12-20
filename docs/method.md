@@ -48,3 +48,4 @@ Coverage is uneven (D-45). Outlet comparisons use only the window all three outl
 - **Interval:** 95% percentile interval from 2,000 bootstrap resamples of whole neighbourhoods.
 - **Reading:** a term is reported as "interval excludes an odds ratio of 1" or "interval includes 1". A yes/no term with fewer than 10 covered or 10 uncovered collisions on its "yes" side is not read. The sample, terms and rule were fixed before results.
 - **Income:** `analysis/nbhd_income.csv`, built by `analysis/nbhd_income.py` from the City of Toronto's 2021 Neighbourhood Profiles (D-150).
+- **Sensitivity check:** `python -m analysis.ksi_model --age0-known` reads a victim age of 0 as a real age and writes `ksi_coverage_model_age0.csv` and its sample table (D-155). Nothing else changes. The main table is the reported result.

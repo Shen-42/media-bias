@@ -66,13 +66,22 @@ Three intervals include 1: a victim under 18, an evening collision and neighbour
 
 Six terms were read. If none were related to coverage, the chance that at least one interval would still exclude 1 is about 26% (1 − 0.95⁶, treating the terms as independent). Year terms are in the model to absorb changes in how much CityNews published and in how complete the police records are. They are not read.
 
+The under-18 reading depends on how a recorded age of 0 is read. The KSI file does not say what 0 means. The main run reads it as unknown (D-147): ten victims in the window are recorded at age 0, as many as at ages 1 to 6 together. A second run reads 0 as a real age (`ksi_coverage_model_age0.csv`, D-155). Its reading rule was written before it ran. Seven collisions enter the sample, which becomes 632 collisions with 124 covered, and eight collisions become "a victim under 18", three of them covered.
+
+| Term | Age 0 unknown (main table) | Age 0 as a real age |
+|---|---|---|
+| A victim under 18 | 2.33 (0.93–5.16), 41 collisions | 2.69 (1.19–5.78), 49 collisions |
+| A victim aged 65 or over | 0.42 (0.21–0.71), 163 collisions | 0.42 (0.21–0.71), 163 collisions |
+
+The interval for a victim aged 65 or over is the same to two decimals. The interval for a victim under 18 moves up and its lower bound crosses 1, so its reading changes from "includes 1" to "excludes 1". The two runs were not tested against each other and their intervals overlap, so this is not evidence that they differ. The main table stays the reported result.
+
 The model describes which recorded collisions have a linked CityNews report. It does not show why. Its limits:
 
 - Links are a lower bound. A report that names one of the two streets does not link. If reports name both streets more often for some kinds of collision, coverage is measured better for those.
 - The outcome is one outlet's coverage.
 - The 21 collisions whose record lacks a usable first street or a cross street are left out. None has a linked CityNews report.
 - Police records undercount pedestrian and cyclist injuries, and recent months of the KSI file may be incomplete.
-- Income is the 2020 median household income of the neighbourhood where the collision happened, from the 2021 census. It is not the victim's income.
+- Income is the 2020 median household income of the neighbourhood where the collision happened, from the 2021 census. It is not the victim's income. 2020 was a year of pandemic benefit payments: Statistics Canada reports that income supports offset losses in employment income among low-wage earners and that after-tax income grew faster for households with lower incomes ([The Daily, 2022-07-13](https://www150.statcan.gc.ca/n1/daily-quotidien/220713/dq220713d-eng.htm)). A neighbourhood's 2020 income may not match its income in 2023 to 2026.
 - The KSI file has no victim sex or race, so the model cannot test the predictors of two related studies. Christensen's abstract reports that mode of transport, gender and age affect which pedestrian and cyclist deaths get local coverage in her data; the paper was not read, so the directions cannot be compared. White, Stuart and Morrissey (2021) found less coverage for homicide victims killed in predominantly Black neighbourhoods of Chicago (abstract only read).
 
 ## Key results
