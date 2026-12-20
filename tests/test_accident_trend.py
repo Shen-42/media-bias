@@ -199,6 +199,54 @@ def test_the_seam_year_and_a_small_or_missing_baseline():
     assert t.first_lower_year(_cells(("2020", 0.30, 0.20, 0.40), ("2023", 0.01, 0.0, 0.03))) is None
 
 
+def _quarter_cells(*rows):
+    """Figure cells: (outlet, quarter, measure, rate, ci_lo, ci_hi, small)."""
+    cols = ["outlet", "quarter", "measure", "rate", "ci_lo", "ci_hi", "small"]
+    return pd.DataFrame(rows, columns=cols)
+
+
+@pytest.mark.parametrize(
+    ("high", "top"),
+    [(0.03, 0.05), (0.05, 0.05), (0.07, 0.10), (0.11, 0.20), (0.31, 0.50), (0.9, 1.0)],
+)
+def test_axis_top_is_the_smallest_step_at_or_above_the_highest_bound(high, top):
+    cells = _quarter_cells(
+        ("citynews", "2019Q1", "accident_term", high / 2, 0.0, high, 0),
+        ("global", "2019Q1", "accident_term", 0.01, 0.0, 0.02, 0),
+    )
+    assert t.axis_top(cells) == top
+
+
+def test_axis_top_ignores_small_cells_and_falls_back_to_the_lowest_step():
+    small = ("citynews", "2019Q1", "accident_term", 0.6, 0.2, 0.9, 1)
+    read = ("global", "2019Q2", "accident_term", 0.04, 0.02, 0.08, 0)
+    assert t.axis_top(_quarter_cells(small, read)) == 0.10
+    assert t.axis_top(_quarter_cells(small)) == 0.05
+    assert t.axis_top(_quarter_cells()) == 0.05
+
+
+def test_svg_scales_each_column_and_marks_a_small_cell_above_the_scale():
+    cells = _quarter_cells(
+        ("citynews", "2019Q1", "accident_term", 0.04, 0.02, 0.07, 0),
+        ("global", "2019Q1", "accident_term", 0.60, 0.20, 0.90, 1),  # small, above 10%
+        ("global", "2019Q2", "accident_term", 0.02, 0.00, 0.30, 1),  # small, bar cut at the top
+        ("citynews", "2019Q1", "vehicle_word", 0.40, 0.30, 0.50, 0),
+    )
+    root = ET.fromstring(t.svg(cells))
+    texts = [e.text for e in root.iter() if e.tag.endswith("text")]
+    assert texts.count("10%") == 2  # accident_term: both rows share the top
+    assert texts.count("50%") == 2 and texts.count("25%") == 2  # vehicle_word
+    # agentless passive has no cell and takes the lowest step; 5% is also half of 10%
+    assert texts.count("2.5%") == 2 and texts.count("5%") == 4
+    assert any("The scale differs by column" in (x or "") for x in texts)
+    marks = [e for e in root.iter() if e.get("class") == "cell"]
+    assert len(marks) == len(cells)
+    assert sum(e.tag.endswith("path") for e in marks) == 1  # the one cell above the scale
+    top_edge = 76  # y of the panel top in the first row
+    ys = [float(e.get(k)) for e in root.iter() if e.tag.endswith("line") for k in ("y1", "y2")]
+    assert min(ys) >= top_edge  # no bar leaves its panel
+
+
 def test_main_writes_the_four_files_when_the_corpus_is_complete(paths, tmp_path):
     main, hist = paths
     out = tmp_path / "out"

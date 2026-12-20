@@ -211,9 +211,20 @@ def coverage(history_con, arts: pd.DataFrame, body: pd.DataFrame, wire: set) -> 
     return out.sort_values(["outlet", "year"])
 
 
+AXIS_TOPS = (0.05, 0.10, 0.20, 0.50, 1.0)
+
+
+def axis_top(cells: pd.DataFrame) -> float:
+    """The y-axis top of one figure column (D-154): the smallest step at or above the highest
+    upper interval bound among cells that are not small. No such cell gives the lowest step."""
+    high = cells.ci_hi[cells.small == 0].max()
+    return next(s for s in AXIS_TOPS if pd.isna(high) or s >= high)
+
+
 def svg(quarter: pd.DataFrame) -> str:
     """The primary series by quarter: two outlets by three measures, one dot per cell with a
-    bar for the bootstrap interval. A hollow dot is a cell with fewer than 10 articles."""
+    bar for the bootstrap interval. A hollow dot is a cell with fewer than 10 articles. Each
+    column has its own y-axis top (`axis_top`), shared by both outlets."""
     ink, soft, grid, axis, mark = "#222222", "#666666", "#e7e7e7", "#c2c2c2", "#257de0"
     quarters = [f"{y}Q{q}" for y in range(2019, 2027) for q in range(1, 5)]
     w, h, left, top, pw, ph, gx, gy = 960, 460, 52, 76, 268, 150, 34, 52
@@ -223,22 +234,25 @@ def svg(quarter: pd.DataFrame) -> str:
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}"'
         f' font-family="Helvetica, Arial, sans-serif" font-size="12">',
         f'<rect width="{w}" height="{h}" fill="#ffffff"/>',
-        f'<text x="{left}" y="20" font-size="14" fill="{ink}">Share of crash sentences by quarter:'
+        f'<text x="{left}" y="18" font-size="14" fill="{ink}">Share of crash sentences by quarter:'
         " body text of initial reports, wire stories left out</text>",
-        f'<text x="{left}" y="38" fill="{soft}">Dot: rate. Bar: 95% bootstrap interval over'
+        f'<text x="{left}" y="34" fill="{soft}">Dot: rate. Bar: 95% bootstrap interval over'
         " articles. Hollow dot: fewer than 10 articles, not read.</text>",
+        f'<text x="{left}" y="49" fill="{soft}">The scale differs by column. Hollow triangle:'
+        " a hollow dot above the scale.</text>",
     ]
     for col, (measure, title) in enumerate(PANELS):
+        ymax = axis_top(quarter[quarter.measure == measure])
         for row, outlet in enumerate(OUTLETS):
             x0, y0 = left + col * (pw + gx), top + row * (ph + gy)
             out.append(f'<text x="{x0}" y="{y0 - 10}" fill="{ink}">{names[outlet]}: {title}</text>')
-            for pct in (0, 50, 100):
-                y = y0 + ph * (1 - pct / 100)
+            for pct in (0, 50 * ymax, 100 * ymax):
+                y = y0 + ph * (1 - pct / (100 * ymax))
                 out.append(
                     f'<line x1="{x0}" y1="{y:.2f}" x2="{x0 + pw}" y2="{y:.2f}"'
                     f' stroke="{grid if pct else axis}"/>'
                     f'<text x="{x0 - 6}" y="{y + 4:.2f}" text-anchor="end" fill="{soft}">'
-                    f"{pct}%</text>"
+                    f"{pct:g}%</text>"
                 )
             for i, year in enumerate(range(2019, 2027)):
                 x = x0 + 4 * i * step
@@ -253,17 +267,28 @@ def svg(quarter: pd.DataFrame) -> str:
                 ' stroke-dasharray="3 3"/>'
             )
             if col == 0:
-                out.append(f'<text x="{x21 + 4:.2f}" y="{y0 + 10}" fill="{soft}">2021</text>')
+                out.append(f'<text x="{x21 + 4:.2f}" y="{y0 + 20}" fill="{soft}">2021</text>')
             cells = quarter[(quarter.measure == measure) & (quarter.outlet == outlet)]
             for c in cells.itertuples():
                 x = x0 + (quarters.index(c.quarter) + 0.5) * step
-                lo, hi, rate = (y0 + ph * (1 - v) for v in (c.ci_lo, c.ci_hi, c.rate))
+                lo, hi, rate = (
+                    y0 + ph * (1 - min(v, ymax) / ymax) for v in (c.ci_lo, c.ci_hi, c.rate)
+                )
                 out.append(
                     f'<line x1="{x:.2f}" y1="{lo:.2f}" x2="{x:.2f}" y2="{hi:.2f}" stroke="{mark}"'
                     f' stroke-width="1.5" opacity="{0.4 if c.small else 1}"/>'
-                    f'<circle class="cell" cx="{x:.2f}" cy="{rate:.2f}" r="3" stroke="{mark}"'
-                    f' stroke-width="1.5" fill="{"#ffffff" if c.small else mark}"/>'
                 )
+                if c.rate > ymax:  # only a small cell can be above the scale
+                    out.append(
+                        f'<path class="cell" d="M{x - 4:.2f} {y0 + 5:.2f} L{x + 4:.2f}'
+                        f' {y0 + 5:.2f} L{x:.2f} {y0 - 2:.2f} Z" stroke="{mark}"'
+                        ' stroke-width="1.5" fill="#ffffff"/>'
+                    )
+                else:
+                    out.append(
+                        f'<circle class="cell" cx="{x:.2f}" cy="{rate:.2f}" r="3" stroke="{mark}"'
+                        f' stroke-width="1.5" fill="{"#ffffff" if c.small else mark}"/>'
+                    )
     return "\n".join([*out, "</svg>"]) + "\n"
 
 
