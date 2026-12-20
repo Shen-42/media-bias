@@ -17,6 +17,12 @@ Checked 2026-11-18 and 2026-11-19 with the user agent in `config/config.toml`, f
 
 Fetch rules: at least 2 s between requests to the same domain, or the site's crawl-delay if longer; robots.txt checked before every fetch; raw HTML kept in `data/raw/`, never committed.
 
+Rechecked 2026-12-20 for the 2019 to 2022 history corpus (D-140, D-141):
+
+- CityNews: the index lists 80 post sitemaps, the oldest from 2006. URLs carry their date.
+- Global: `sitemap-index-2.xml` returned 404. The numbered pages `sitemap-<n>.xml` still answered: 21 pages between 600 and 910 each returned 1,000 URLs in article-ID order. Page 660 held articles from late December 2018 and page 900 began on 2023-01-05. The page numbers differ from the ones the main crawl recorded, so the site renumbered them. robots.txt does not disallow these pages.
+- CTV: not rechecked. Its sitemaps returned nothing before about 2025.
+
 ## Comparison corpora (D-99 to D-101)
 
 Collected into separate databases (`data/compare.sqlite`, `data/cities.sqlite`) under the same fetch rules.

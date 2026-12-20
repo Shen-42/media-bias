@@ -47,6 +47,21 @@ score reference: 3197 crash sentences -> .../analysis/tables
 - `streamlit run app/streamlit_app.py` opens the dashboard. `MEDIA_BIAS_MODE=local` adds the full-text article viewer, which runs on your machine only.
 - `python site/build.py` rebuilds the summary site from the tables.
 
+## History corpus (2019 to 2022)
+
+The "accident" trend (issue #8, `docs/designs/accident-decline.md`) uses older CityNews and Global articles kept in `data/history.sqlite`. The main corpus is not touched.
+
+```bash
+LIMIT=3 ./run_history.sh collect     # smoke run: discovery, then three URLs per outlet
+nohup ./run_history.sh collect > data/logs/history_collect.log 2>&1 &
+./run_history.sh status              # pages read, URLs by status, hours left, what is missing
+./run_history.sh label               # after collect: sentences, rule labels, filters, wire groups
+```
+
+- `collect` takes about a day at the outlets' crawl delays. It resumes where it stopped: run the same command again. A second copy refuses to start while the first runs.
+- It stops if a site refuses five requests in a row (D-143). Nothing is retried another way. Run it again later.
+- `status` ends with `complete` or with the list of what is missing. No trend table is written until it says `complete`.
+
 ## Label one sentence
 
 ```python
