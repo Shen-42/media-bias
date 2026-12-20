@@ -37,3 +37,7 @@ The Gender Gap Tracker quote extractor is not used. Quote detection uses spaCy a
 
 - Article text: copyright of each outlet. Stored locally in `data/`, never committed or published.
 - Toronto Police news releases: fetched from the Internet Archive's Wayback Machine. Stored locally; only IDs, match scores, and short excerpts are published.
+- City of Toronto Open Data (checked 2026-12-20), all under the Open Government Licence – Toronto, version 1.0. Attribution: "Contains information licensed under the Open Government Licence – Toronto."
+  - Motor Vehicle Collisions involving Killed or Seriously Injured Persons (KSI). Stored locally in `data/external/ksi/`; only aggregate tables are published.
+  - Neighbourhood Profiles, 2021 census, 158-neighbourhood model. Stored locally in `data/external/toronto/`. The median household income of each neighbourhood is published in `analysis/nbhd_income.csv`.
+  - Neighbourhoods boundary table (158 model). Stored locally; neighbourhood numbers and names are published in `analysis/nbhd_income.csv`.

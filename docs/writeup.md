@@ -49,6 +49,32 @@ An initial report links to a collision when it was published 0–2 days after it
 
 The 260 linked reports also check two article labels against police records. `road_users` agreed on pedestrian and on cyclist involvement for 256 of 260 (98%). `severity` agreed on fatal or not for 234 of 260 (90%, 86–93). In 22 of the 26 disagreements the report described an injury and police recorded a death, which fits a victim who died after the first report. Police records are a check, not ground truth: a York University study found that they undercount pedestrian and cyclist injuries.
 
+One model puts severity, mode, victim age, time of day and neighbourhood income together, so each is read with the others held fixed (`ksi_coverage_model.csv`). It is a logistic regression of coverage by CityNews, the only outlet collected across the whole window: 126 of the 661 collisions have a linked CityNews initial report. The model uses the 625 collisions whose record has two street names, a known victim age and a neighbourhood; 121 of them were covered. The sample, the terms and the rule for reading them were fixed before any of these rates was computed (D-146 to D-149). Intervals are 95% bootstrap intervals that resample neighbourhoods.
+
+| Term | Collisions (covered) | Odds ratio | 95% interval |
+|---|---|---|---|
+| Fatal, against serious injury | 89 (44) | 6.90 | 4.04–13.62 |
+| Cyclist, against pedestrian | 142 (12) | 0.29 | 0.12–0.54 |
+| A victim aged 65 or over | 163 (26) | 0.42 | 0.21–0.71 |
+| A victim under 18 | 41 (14) | 2.33 | 0.93–5.16 |
+| Evening (18:00–23:59), against daytime | 194 (37) | 0.95 | 0.56–1.60 |
+| Neighbourhood median household income, per doubling | | 1.16 | 0.50–2.93 |
+
+Three intervals exclude an odds ratio of 1. With the other terms held fixed, fatal collisions were covered more often than serious-injury collisions, cyclist collisions less often than pedestrian collisions, and collisions with a victim aged 65 or over less often than those without one.
+
+Three intervals include 1: a victim under 18, an evening collision and neighbourhood income. The model does not show a relation for these and does not rule one out. The interval for a victim under 18 runs from slightly lower odds to five times the odds. Overnight collisions (00:00–05:59) had too few covered collisions to read: 6 of 57.
+
+Six terms were read. If none were related to coverage, the chance that at least one interval would still exclude 1 is about 26% (1 − 0.95⁶, treating the terms as independent). Year terms are in the model to absorb changes in how much CityNews published and in how complete the police records are. They are not read.
+
+The model describes which recorded collisions have a linked CityNews report. It does not show why. Its limits:
+
+- Links are a lower bound. A report that names one of the two streets does not link. If reports name both streets more often for some kinds of collision, coverage is measured better for those.
+- The outcome is one outlet's coverage.
+- The 21 collisions whose record lacks a usable first street or a cross street are left out. None has a linked CityNews report.
+- Police records undercount pedestrian and cyclist injuries, and recent months of the KSI file may be incomplete.
+- Income is the 2020 median household income of the neighbourhood where the collision happened, from the 2021 census. It is not the victim's income.
+- The KSI file has no victim sex or race, so the model cannot test the predictors of two related studies. Christensen's abstract reports that mode of transport, gender and age affect which pedestrian and cyclist deaths get local coverage in her data; the paper was not read, so the directions cannot be compared. White, Stuart and Morrissey (2021) found less coverage for homicide victims killed in predominantly Black neighbourhoods of Chicago (abstract only read).
+
 ## Key results
 
 Crash-sentence rates by text source (`overall_by_text_source.csv`). Quoted text is scored separately and left out here. In newsroom text, 37% of crash sentences name no agent at all (agentless passive, intransitive or nominal).

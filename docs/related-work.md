@@ -18,6 +18,13 @@ Only part of it is verified. A date in the Verified column means the figures wer
 | Von Schneidemesser et al. (2025), *Mobilities* | Germany, Austria, Switzerland | | | Passive voice, metonymy, reflexive verbs | | ? | Reflexive verbs have no English equivalent; passive and metonymy map to `voice` and `driver_reference`. |
 | Parachute (2020), Vision Zero media audit | Canada | | | Vision Zero policy coverage | | ? | Closest Canadian precedent. Covers policy coverage, not sentence-level crash framing. |
 
+## Which deaths and crashes get covered
+
+| Study | Country | Sample | Unit | Labels used | Rates reported | Verified | Relation to this project |
+|---|---|---|---|---|---|---|---|
+| Christensen, "Gatekeeping Bias in Local Media Coverage of Pedestrian and Cyclist Fatalities" (working paper; the author's CV lists a 2026 UC Berkeley Ph.D. dissertation, "The Political Consequences of Elite News Consumption and Media Gatekeeping") | | | | Victim race, mode of transport, gender, age | The abstract reports little evidence of racial disparities in coverage of pedestrian deaths, and says mode, gender and age affect the likelihood of coverage. No figure was read. | Abstract only (2026-12-20, author's website and CV); paper and dissertation not read | The same question for deaths. This project models police-recorded deaths and serious injuries in one city (`analysis/ksi_model.py`), has no victim race or gender, and adds time of day and neighbourhood income. |
+| White, Stuart & Morrissey (2021), "Whose Lives Matter? Race, Space, and the Devaluation of Homicide Victims in Minority Communities", *Sociology of Race and Ethnicity* 7(3), 333–349 | US (Chicago) | 2,245 news articles about all 762 homicide victims in 2016 | Victim | Amount of coverage; recognition of "complex personhood"; victim race; neighbourhood racial composition; multilevel models | Victims killed in predominantly Black neighbourhoods got less coverage than those killed in non-Hispanic White neighbourhoods (abstract, which gives no figure) | Abstract only (2026-12-20, Crossref record); full text not read | Homicides, not crashes. It models how much coverage a victim got; this project models whether a collision got any report, with neighbourhood income in place of racial composition. |
+
 ## Police press releases
 
 | Study | Country | Sample | Unit | Labels used | Rates reported | Verified | Relation to this project |

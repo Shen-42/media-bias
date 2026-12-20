@@ -36,3 +36,15 @@ An article is linked to a release when the dates are close and they share street
 Rates come with 95% bootstrap intervals, resampling articles. Outlets are not ranked, and no difference is claimed where intervals overlap.
 
 Coverage is uneven (D-45). Outlet comparisons use only the window all three outlets cover, because CTV starts in 2025. Trends over time are shown within each outlet and never pooled. Before/after Bill 212 (royal assent 2024-11-25) is compared only for outlets with articles on both sides.
+
+## Coverage model
+
+`analysis/ksi_model.py` fits one logistic regression of coverage on police-record predictors (D-146 to D-149; design in `docs/designs/ksi-coverage-model.md`).
+
+- **Unit:** a pedestrian or cyclist KSI collision, 2023-01-01 to 2026-10-31, whose record has a first street and a cross street, a known victim age and a neighbourhood.
+- **Outcome:** at least one linked CityNews initial report, by the link rule of `analysis/ksi_link.py` (D-95).
+- **Terms:** fatal, cyclist, a victim under 18, a victim aged 65 or over, evening, overnight, log2 of the neighbourhood's median household income, and three year terms that are not read.
+- **Model:** no penalty (scikit-learn). At most one parameter per 10 covered collisions.
+- **Interval:** 95% percentile interval from 2,000 bootstrap resamples of whole neighbourhoods.
+- **Reading:** a term is reported as "interval excludes an odds ratio of 1" or "interval includes 1". A yes/no term with fewer than 10 covered or 10 uncovered collisions on its "yes" side is not read. The sample, terms and rule were fixed before results.
+- **Income:** `analysis/nbhd_income.csv`, built by `analysis/nbhd_income.py` from the City of Toronto's 2021 Neighbourhood Profiles (D-150).
