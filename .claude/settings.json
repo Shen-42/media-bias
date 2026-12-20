@@ -68,7 +68,7 @@
       "Bash(git push * v*)",
       "Bash(git push *--delete*)",
       "Bash(git push * -d *)",
-      "Bash(git push * :*)",
+      "Bash(git push * :v*)",
       "Bash(git tag -d*)",
       "Bash(git tag --delete*)",
       "Bash(git tag -f*)",
