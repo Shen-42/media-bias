@@ -1,0 +1,17 @@
+{
+  "1000000001:b:0": {
+    "voice": "passive_with_agent",
+    "hitter": "driver",
+    "driver_reference": "person",
+    "focus": "vru",
+    "accident_term": "false"
+  },
+  "1000000001:h:0": {
+    "voice": "passive_with_agent",
+    "hitter": "driver"
+  },
+  "1000000002:b:0": {
+    "voice": "passive_with_agent",
+    "hitter": "driver"
+  }
+}

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RECORD>
+  <GOID>1000000004</GOID>
+  <Obj>
+    <SourceRollupType>Newspapers</SourceRollupType>
+    <ObjectTypes><mstar>News</mstar></ObjectTypes>
+    <TitleAtt><Title>Council adopts budget with tax increase</Title></TitleAtt>
+    <NumericDate>2025-03-04</NumericDate>
+    <Language><ISO><ISOExpansion>English</ISOExpansion></ISO></Language>
+  </Obj>
+  <TextInfo>
+    <Text HTMLContent="true">&lt;p&gt;City council voted on Thursday to adopt an operating budget that raises the property tax rate by a little under four per cent.&lt;/p&gt;&lt;p&gt;The plan adds money for library hours and for snow clearing on sidewalks in the inner suburbs.&lt;/p&gt;&lt;p&gt;Councillors debated the reserve funds for most of the afternoon before the final vote, which passed with a clear majority.&lt;/p&gt;</Text>
+  </TextInfo>
+  <DFS>
+    <PubFrosting>
+      <Title>Ottawa Citizen</Title>
+      <SortTitle>Ottawa Citizen</SortTitle>
+      <CurrentTitle><Title>Ottawa Citizen</Title></CurrentTitle>
+    </PubFrosting>
+  </DFS>
+</RECORD>

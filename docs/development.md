@@ -151,3 +151,16 @@ git push origin v0.4.1
 ```
 
 `.github/workflows/release-extension.yml` builds the wheels, attaches the zip to a GitHub Release, and caches the wheels for later releases. Upload the same zip to the Chrome Web Store; the listing text is in [`store-listing.md`](store-listing.md).
+
+## TDM Studio bundle
+
+`tdm/` packages the crash filter, the rules and dedupe to run on ProQuest TDM Studio documents (issue #7). It has run on synthetic documents only.
+
+```bash
+python -m tdm.build                      # dist/tdm_bundle.zip, for upload to the workbench
+python -m tdm.run tdm/fixtures --work data/tdm/work.sqlite
+python -m tdm.export --work data/tdm/work.sqlite --out data/tdm/export.sqlite
+HF_HUB_OFFLINE=1 pytest -m models -k tdm  # the fixture run with the spaCy models
+```
+
+[`tdm/README.md`](../tdm/README.md) has the workbench steps and the list of what is not confirmed.
