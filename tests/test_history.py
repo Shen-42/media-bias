@@ -216,3 +216,193 @@ def test_problems_reports_a_missing_or_empty_main_corpus(tmp_path):
     _con(tmp_path, "empty.sqlite").close()
     got = history.problems(con, str(tmp_path / "empty.sqlite"))
     assert "main corpus has no in-scope citynews article" in got
+
+
+def test_problems_output_is_pinned_on_a_fixture(tmp_path):
+    con, main = _complete(tmp_path)  # a1 is Global's article
+    con.execute("DELETE FROM sitemaps_done WHERE outlet='global'")
+    con.execute("UPDATE discovered_urls SET status='new' WHERE outlet='global'")
+    con.execute("UPDATE sentences SET text_source=NULL WHERE article_id='a1'")
+    con.commit()
+    assert history.problems(con, main) == [
+        "global: 1 of 1 sitemap pages not read",
+        "global: 1 crash URLs not fetched yet",
+        "global: 1 in-scope articles without text_source (run label)",
+    ]
+
+
+def _history_with_slugs(tmp_path):
+    con = _con(tmp_path, "history.sqlite")
+    _add_url(con, "https://globalnews.ca/news/1/pedestrian-struck/", "fetched")
+    _add_url(con, "https://globalnews.ca/news/2/highway-accident/", hint="accident_slug")
+    _add_url(con, "https://x.ca/2020/05/02/accident-on-401/", "new", "citynews", "accident_slug")
+    con.close()
+    return str(tmp_path / "history.sqlite")
+
+
+def test_slugs_init_copies_only_accident_slugs_and_leaves_the_history_corpus_alone(tmp_path):
+    hist = _history_with_slugs(tmp_path)
+    before = (tmp_path / "history.sqlite").read_bytes()
+    slugs = _con(tmp_path, "slugs.sqlite")
+    assert history.slugs_init(slugs, hist) == 2
+    assert history.slugs_init(slugs, hist) == 0  # a second call adds nothing
+    rows = slugs.execute("SELECT url, topic_hint, status FROM discovered_urls").fetchall()
+    assert sorted(tuple(r) for r in rows) == [
+        ("https://globalnews.ca/news/2/highway-accident/", "accident_slug", "new"),
+        ("https://x.ca/2020/05/02/accident-on-401/", "accident_slug", "new"),
+    ]
+    assert (tmp_path / "history.sqlite").read_bytes() == before
+
+
+def _slug_db(tmp_path):
+    """A slug database on which the check passes: one fetched, labelled article per outlet."""
+    con = _con(tmp_path, "slugs.sqlite")
+    for i, outlet in enumerate(history.OUTLETS):
+        url = f"https://x.ca/{outlet}/highway-accident/"
+        _add_url(con, url, "fetched", outlet, "accident_slug")
+        con.execute(
+            "INSERT INTO articles (id, outlet, url, published, is_crash, is_toronto)"
+            " VALUES (?,?,?, '2020-01-01', 1, 1)",
+            (f"a{i}", outlet, url),
+        )
+        con.execute(
+            "INSERT INTO sentences (id, article_id, part, idx, text, is_crash, text_source)"
+            " VALUES (?,?, 'body', 0, 'x', 1, 'newsroom')",
+            (f"a{i}:b:0", f"a{i}"),
+        )
+    con.commit()
+    return con
+
+
+def test_slug_problems_is_empty_on_a_complete_slug_database(tmp_path):
+    con = _slug_db(tmp_path)
+    _add_url(con, "https://x.ca/later/", "new", "global", "accident_slug_later")  # never fetched
+    assert history.slug_problems(con) == []
+
+
+@pytest.mark.parametrize(
+    ("sql", "want"),
+    [
+        ("UPDATE discovered_urls SET status='new' WHERE outlet='global'", "not fetched yet"),
+        ("UPDATE discovered_urls SET status='failed:blocked:403' WHERE outlet='global'", "refused"),
+        ("UPDATE discovered_urls SET status='failed:http_404' WHERE outlet='global'", "over 5%"),
+        ("DELETE FROM discovered_urls WHERE outlet='global'", "run slugs-init"),
+        ("UPDATE articles SET is_crash=NULL WHERE outlet='global'", "without the crash filter"),
+        ("UPDATE sentences SET text_source=NULL WHERE article_id='a1'", "without text_source"),
+    ],
+)
+def test_slug_problems_names_each_failed_condition(tmp_path, sql, want):
+    con = _slug_db(tmp_path)
+    con.execute(sql)
+    con.commit()
+    left = history.slug_problems(con)
+    assert any(want in p for p in left) and all(p.startswith("global") for p in left)
+
+
+def test_slugs_later_citynews_keeps_accident_only_slugs_dated_in_the_later_window(tmp_path):
+    index = _url(C.format(1))
+    page = (
+        _url("https://toronto.citynews.ca/2024/05/01/driver-charged-after-accident/")
+        + _url("https://toronto.citynews.ca/2020/05/01/highway-accident/")  # before the window
+        + _url("https://toronto.citynews.ca/2026/11/01/highway-accident/")  # after it
+        + _url("https://toronto.citynews.ca/2024/05/02/pedestrian-hurt-in-accident/")  # crash
+        + _url("https://toronto.citynews.ca/2024/05/03/raptors-win/")
+    )
+    f = FakeFetcher(
+        {"https://toronto.citynews.ca/sitemap.xml": (200, index), C.format(1): (200, page)}
+    )
+    con = _con(tmp_path)
+    assert history.slugs_later(f, con, "citynews") == (1, "ok")
+    rows = con.execute("SELECT topic_hint, status, url_date FROM discovered_urls").fetchall()
+    assert [tuple(r) for r in rows] == [("accident_slug_later", "new", "2024-05-01")]
+    assert tuple(con.execute("SELECT * FROM later_walk").fetchone()) == ("citynews", 1, "ok")
+
+
+def test_slugs_later_global_reads_pages_after_the_band_until_the_first_404(tmp_path, band):
+    news = "https://globalnews.ca/news/{}/"
+    page = (
+        _url(news.format("5/highway-accident"), "2024-03-01")
+        + _url(news.format("6/another-accident"), "2026-12-01")  # modified after the window
+        + _url("https://globalnews.ca/video/7/accident-video/", "2024-03-01")  # not /news/
+        + _url(news.format("8/cyclist-hurt-in-accident"), "2024-03-01")  # a crash slug
+    )
+    f = FakeFetcher({G.format(13): (200, page), G.format(14): (404, ""), G.format(15): (200, page)})
+    con = _con(tmp_path)
+    assert history.slugs_later(f, con, "global") == (1, "http_404")
+    assert f.seen == [G.format(13), G.format(14)]  # nothing in the band, nothing past the end
+    assert _hints(con) == {"highway-accident": "accident_slug_later"}
+    f2 = FakeFetcher({G.format(14): (404, "")})
+    assert history.slugs_later(f2, con, "global") == (1, "http_404")
+    assert f2.seen == [G.format(14)]  # a rerun does not read a finished page again
+
+
+def test_slugs_later_stops_at_the_page_cap_and_on_a_refusal(tmp_path, band, monkeypatch):
+    monkeypatch.setattr(history, "LAST_PAGE", 13)
+    f = FakeFetcher({})
+    assert history.slugs_later(f, _con(tmp_path), "global") == (1, "cap")
+    assert f.seen == [G.format(13)]
+
+    class Refusing:
+        def get(self, url):
+            raise history.Blocked("403")
+
+    con = _con(tmp_path, "b.sqlite")
+    assert history.slugs_later(Refusing(), con, "global") == (0, "blocked")
+    assert history.slugs_later(Refusing(), con, "citynews") == (0, "blocked")
+    assert con.execute("SELECT count(*) FROM discovered_urls").fetchone()[0] == 0
+
+
+def _run_script(tmp_path, command, lock_pid=None):
+    """Run run_history.sh with stub programs: no Python step and no network."""
+    import os
+    import subprocess
+    from pathlib import Path
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    for name, body in (("caffeinate", 'shift\nexec "$@"\n'), ("py", "exit 0\n")):
+        (bin_dir / name).write_text("#!/bin/sh\n" + body)
+        (bin_dir / name).chmod(0o755)
+    lock = tmp_path / "lock"
+    if lock_pid:
+        lock.mkdir()
+        (lock / "pid").write_text(str(lock_pid))
+    env = os.environ | {
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "PY": str(bin_dir / "py"),
+        "LOCK": str(lock),
+    }
+    script = Path(__file__).resolve().parent.parent / "run_history.sh"
+    r = subprocess.run(["bash", str(script), command], env=env, capture_output=True, text=True)
+    return r, lock
+
+
+@pytest.mark.parametrize("command", ["collect", "slugs"])
+def test_run_history_refuses_to_start_while_a_crawl_holds_the_lock(tmp_path, command):
+    import os
+
+    r, lock = _run_script(tmp_path, command, lock_pid=os.getpid())
+    assert r.returncode == 1 and "already running" in r.stdout
+    assert "==" not in r.stdout  # no step ran
+    assert (lock / "pid").read_text() == str(os.getpid())  # the holder's lock is left alone
+
+
+def test_run_history_slugs_runs_its_steps_in_order_on_the_slug_database(tmp_path):
+    r, lock = _run_script(tmp_path, "slugs")
+    steps = [line.split()[1:4] for line in r.stdout.splitlines() if line.startswith("== ")]
+    assert r.returncode == 0 and not lock.exists()
+    assert [" ".join(s[:2]) for s in steps] == [
+        "collect.history slugs-init",
+        "collect.fetch global",
+        "collect.fetch citynews",
+        "nlp.sentences --db",
+        "collect.crash --db",
+        "collect.dedupe --db",
+        "nlp.overlap --db",
+        "collect.history slugs-later",
+        "collect.history slugs-later",
+        "collect.history slugs-status",
+    ]
+    lines = [line for line in r.stdout.splitlines() if line.startswith("== ")]
+    assert all("data/history_slugs.sqlite" in line for line in lines)
+    assert all("--topic accident_slug" in x for x in lines if "collect.fetch" in x)
