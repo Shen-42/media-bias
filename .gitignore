@@ -47,3 +47,6 @@ extension/public/py/
 extension/pyodide/.cache/
 extension/pyodide/.build/
 extension/pyodide/wheels/
+
+# Review drafts and reports (local only)
+scratch/
