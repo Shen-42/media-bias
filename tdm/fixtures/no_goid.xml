@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RECORD>
+  <Obj>
+    <SourceRollupType>Newspapers</SourceRollupType>
+    <ObjectTypes><mstar>News</mstar></ObjectTypes>
+    <TitleAtt><Title>Pedestrian struck by driver in Scarborough</Title></TitleAtt>
+    <NumericDate>2025-03-06</NumericDate>
+    <Language><ISO><ISOExpansion>English</ISOExpansion></ISO></Language>
+  </Obj>
+  <TextInfo>
+    <Text HTMLContent="true">&lt;p&gt;A 34-year-old pedestrian was struck by the driver of an SUV in Toronto on Tuesday evening, police said.&lt;/p&gt;&lt;p&gt;The collision happened shortly after 6 p.m. near Kingston Road and Midland Avenue in Scarborough.&lt;/p&gt;&lt;p&gt;Paramedics took the pedestrian to a trauma centre with serious injuries, and the driver remained at the scene.&lt;/p&gt;&lt;p&gt;Toronto police closed Kingston Road in both directions for about four hours while investigators examined the area.&lt;/p&gt;&lt;p&gt;Officers asked anyone who was driving through the intersection at the time and has dashboard camera video to contact the traffic services unit.&lt;/p&gt;&lt;p&gt;Neighbours said the stretch of road is busy at rush hour and that many people cross there to reach a bus stop on the south side.&lt;/p&gt;&lt;p&gt;The city has listed the intersection for a signal timing review later this year, according to a notice posted on its website.&lt;/p&gt;</Text>
+  </TextInfo>
+  <DFS>
+    <PubFrosting>
+      <Title>Toronto Star</Title>
+      <SortTitle>Toronto Star</SortTitle>
+      <CurrentTitle><Title>Toronto Star</Title></CurrentTitle>
+    </PubFrosting>
+  </DFS>
+</RECORD>
