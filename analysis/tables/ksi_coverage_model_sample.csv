@@ -1,0 +1,2 @@
+n_window,covered_window,left_out_streets,left_out_age,left_out_neighbourhood,n_fitted,covered_fitted,parameters,resamples,not_converged,sklearn_version,ksi_sha256,nbhd_income_sha256
+661,126,21,9,6,625,121,10,2000,0,1.9.1,922c6d6fc26a7603,41950bb26b985b95
