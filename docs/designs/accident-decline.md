@@ -247,16 +247,16 @@ The work runs in three phases. The author is away, so the agent doing the work r
 
 8. **`analysis/accident_trend.py` (new).**
    - `load_both(main_path, history_path)`: `analysis.aggregate.load` on each database (the main one read-only), kept to the two outlets, with rule label `hitter` added.
-   - `wire_groups(texts)`: `collect.dedupe.groups` over the crash articles of both databases.
+   - `wire_groups(docs)`: `collect.dedupe.groups` over the crash articles of both databases.
    - `unit_frames(arts, sents, groups) -> dict[str, DataFrame]`: one frame per series, with 0/1 measure columns.
-   - `series(frame, by) -> DataFrame`: `analysis.aggregate.rates` plus `k`, the Wilson columns (`nlp.score.wilson`) and `small`.
+   - `series(frame, by, measures) -> DataFrame`: `analysis.aggregate.rates` plus `k`, the Wilson columns (`nlp.score.wilson`) and `small`.
    - `differs(a, b) -> bool`: true only when the bootstrap intervals are disjoint and the Wilson intervals are disjoint; bounds that touch count as overlap; a missing value gives false.
    - `first_lower_year(cells) -> str | None`: reading rules 4 and 5 on one outlet's year cells for one measure.
-   - `coverage(history_con, arts) -> DataFrame`.
+   - `coverage(history_con, arts, body, wire) -> DataFrame`.
    - `svg(quarter_table) -> str`.
    - `main(argv)`: completeness check, then write.
 9. **`eval/history_accident_check.py` (new).** It follows `eval/extension_rows.py` (sample, merge, report), on `data/history.sqlite`.
-   - `sample`: refuses to run while `problems` is not empty. Writes `data/eval/history_accident/packet.jsonl` (`item`, a running number in shuffled order, and `text`) and `key.csv` (`item`, sentence ID, stratum). One sentence per wire group.
+   - `sample`: refuses to run while `problems` is not empty. Writes `data/eval/history_accident/packet.jsonl` (`item`, a running number in shuffled order, and `text`) `key.csv` (`item`, sentence ID, stratum) and `population.csv` (the size of each stratum). A wire story enters once, through its earliest copy.
    - `merge`: reads `data/eval/history_accident/annot.jsonl` (`item`, `charge_name`, `accident_for_crash`, each `yes` or `no`; any other value is an error) and writes `eval/history_accident_check_labels.csv` (sentence ID, stratum, the two labels, `annotator = claude-subagent`).
    - `report`: writes `eval/reports/history_accident_check.csv` (stratum, size, sampled, errors, share, Wilson bounds, implied sentences).
    - The annotator is a subagent started by the agent doing the work, given the packet and codebook §1.1 and §2.5 only.
