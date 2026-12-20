@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import sys
 from datetime import UTC, datetime
 
 import trafilatura
@@ -45,6 +46,15 @@ def main() -> None:
     ap.add_argument(
         "--retry-failed", action="store_true", help="requeue failures other than blocks/404s"
     )
+    ap.add_argument("--start", default=None, help="window start (default: config)")
+    ap.add_argument("--end", default=None, help="window end (default: config)")
+    ap.add_argument(
+        "--stop-on-blocked",
+        type=int,
+        default=0,
+        metavar="N",
+        help="stop after N refusals in a row and leave those URLs for the next run",
+    )
     args = ap.parse_args()
     cfg = config.load()
     o = cfg["outlets"][args.outlet]
@@ -69,7 +79,8 @@ def main() -> None:
     )
     con.commit()
     rows = [(u,) for u in keep][: args.limit]
-    start, end = cfg["corpus"]["start"], cfg["corpus"]["end"]
+    start, end = args.start or cfg["corpus"]["start"], args.end or cfg["corpus"]["end"]
+    blocked: list[str] = []  # the current run of refused URLs
     for n, (url,) in enumerate(rows):
         status = "fetched"
         try:
@@ -102,6 +113,14 @@ def main() -> None:
         con.commit()
         if n % 50 == 0 or status.startswith("failed"):
             print(f"{args.outlet} {n}/{len(rows)} {status} {url}", flush=True)
+        blocked = [*blocked, url] if status.startswith("failed:blocked") else []
+        if args.stop_on_blocked and len(blocked) >= args.stop_on_blocked:
+            con.executemany(
+                "UPDATE discovered_urls SET status='new' WHERE url=?", [(u,) for u in blocked]
+            )
+            con.commit()
+            print(f"{args.outlet} STOPPED: {len(blocked)} refusals in a row ({status})", flush=True)
+            sys.exit(3)
     print(f"{args.outlet} done: {len(rows)}", flush=True)
 
 
