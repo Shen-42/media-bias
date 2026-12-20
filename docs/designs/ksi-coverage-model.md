@@ -180,6 +180,15 @@ No spreadsheet reader is installed and none can be added, so the script reads th
 
 The design and its decision lines are committed before `analysis.ksi_model` first runs on the real data, and the pull request cites that commit. The script is developed on synthetic frames. If a defect or a gap in the rule is found after results are seen, the change is logged in `docs/decisions.md` with the result before and after, as D-93 did.
 
+### Sensitivity check: age 0 as a real age
+
+Added on 2026-12-20, after the main result and before this check was run (D-155). The KSI file does not say what an `invage` of 0 means. The main run reads it as unknown. This check reads it as a real age.
+
+- **The one change.** A victim whose `invage` is 0 has a known age, 0, and so counts as under 18. A blank age stays unknown. A driver's age is still ignored.
+- **Unchanged.** The sample rules, the ten terms, the model, the 2,000 resamples, seed 0 and the reading rule. A collision is still `victim_under_18` when any victim with a known age is under 18 and `victim_65_plus` when any is 65 or over, so one collision can be both.
+- **Outputs.** `python -m analysis.ksi_model --age0-known` writes `analysis/tables/ksi_coverage_model_age0.csv` and `ksi_coverage_model_age0_sample.csv`, with the columns of the main pair. The main pair is not rewritten.
+- **Reading.** For `victim_under_18` and `victim_65_plus`, the write-up gives both runs' odds ratios and intervals side by side, the number of collisions that enter the sample, the number recoded to under 18, and whether the reading category (`excludes_1`, `includes_1`, `sparse`) changed. No test of the difference between the two runs is made, so none is claimed. A changed category is described as sensitivity to the coding. The main table stays the reported result, and neither coding of age 0 is called correct.
+
 ## Alternatives Considered
 
 - **A. All outlets over the whole window.** 175 covered collisions. Not chosen: "covered" would mean different things in different years.
