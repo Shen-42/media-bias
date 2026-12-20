@@ -10,10 +10,13 @@ Outputs (aggregates only):
   analysis/tables/ksi_coverage_model_sample.csv   counts, settings and input hashes
 
     python -m analysis.ksi_model
+    python -m analysis.ksi_model --age0-known   # sensitivity check (D-155): the _age0 pair
 """
 
+import argparse
 import sqlite3
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -26,8 +29,7 @@ from analysis.nbhd_income import OUT as INCOME
 from analysis.nbhd_income import sha
 from common import config
 
-TABLE = ROOT / "analysis" / "tables" / "ksi_coverage_model.csv"
-SAMPLE = ROOT / "analysis" / "tables" / "ksi_coverage_model_sample.csv"
+TABLES = ROOT / "analysis" / "tables"
 OUTLET = "citynews"
 YEARS = ["year_2024", "year_2025", "year_2026"]  # 2023 is the reference
 YES_NO = ["fatal", "cyclist", "victim_under_18", "victim_65_plus", "evening", "overnight"]
@@ -39,13 +41,15 @@ PER_PARAMETER = 10  # covered collisions needed per parameter
 MAX_ITER = 1000
 
 
-def predictors(ksi: pd.DataFrame) -> pd.DataFrame:
+def predictors(ksi: pd.DataFrame, age0_known: bool = False) -> pd.DataFrame:
     """One row per collision from the person rows: victim ages, hour and neighbourhood.
 
-    A victim is a person whose road_user is pedestrian or cyclist. Age 0 and blank are unknown."""
+    A victim is a person whose road_user is pedestrian or cyclist. Age 0 and blank are unknown.
+    With age0_known, age 0 is a real age (the sensitivity check, D-155); blank stays unknown."""
     k = ksi[["collision_id"]].copy()
     age = pd.to_numeric(ksi.invage, errors="coerce")
-    age = age.where(ksi.road_user.isin(["pedestrian", "cyclist"]) & (age > 0))
+    known = (age >= 0) if age0_known else (age > 0)
+    age = age.where(ksi.road_user.isin(["pedestrian", "cyclist"]) & known)
     k["age_known"] = age.notna()
     k["victim_under_18"] = age < 18
     k["victim_65_plus"] = age >= 65
@@ -183,7 +187,18 @@ def sample_row(counts: dict, n_boot: int, not_converged: int, hashes: dict) -> p
     return pd.DataFrame([row | {"sklearn_version": sklearn.__version__} | hashes])
 
 
-def main() -> None:
+def outputs(out: Path, age0_known: bool) -> tuple[Path, Path]:
+    """The table and sample paths: the main pair, or the _age0 pair for the sensitivity check."""
+    stem = "ksi_coverage_model_age0" if age0_known else "ksi_coverage_model"
+    return out / f"{stem}.csv", out / f"{stem}_sample.csv"
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--age0-known", action="store_true", help="read a victim age of 0 as real")
+    ap.add_argument("--out", default=str(TABLES), help="directory to write the two tables to")
+    args = ap.parse_args(argv)
+    table_path, sample_path = outputs(Path(args.out), args.age0_known)
     ksi = pd.read_csv(KSI, low_memory=False)
     cols = collisions(ksi)
     db_path = config.ROOT / config.load()["corpus"]["db"]
@@ -194,7 +209,7 @@ def main() -> None:
     linked = link(arts, cols)
     covered = linked[linked.article_id.map(outlet) == OUTLET].collision_id
     income = pd.read_csv(INCOME)
-    pred = predictors(ksi)
+    pred = predictors(ksi, args.age0_known)
     unknown = set(cols.merge(pred, on="collision_id").neighbourhood) - set(income.name) - {""}
     if unknown:
         print("KSI neighbourhood names with no income row:", sorted(unknown))
@@ -208,8 +223,8 @@ def main() -> None:
     s = sample_row(
         counts, N_BOOT, not_converged, {"ksi_sha256": sha(KSI), "nbhd_income_sha256": sha(INCOME)}
     )
-    t.to_csv(TABLE, index=False)
-    s.to_csv(SAMPLE, index=False)
+    t.to_csv(table_path, index=False)
+    s.to_csv(sample_path, index=False)
     print(s.T.to_string(header=False))
     print(t.round(3).to_string(index=False))
 

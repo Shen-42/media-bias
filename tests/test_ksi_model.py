@@ -98,6 +98,53 @@ def test_hour_bands(clock, evening, overnight):
     assert (bool(x.evening[0]), bool(x.overnight[0])) == (evening, overnight)
 
 
+def test_age_zero_is_a_real_age_only_with_the_flag():
+    rows = [
+        _person("zero", age=0),
+        _person("blank", age=None),
+        _person("driver_zero", age=None),
+        _person("driver_zero", road_user="driver", age=0),
+        _person("mixed", age=0),
+        _person("mixed", age=70),
+    ]
+    with_flag = km.predictors(pd.DataFrame(rows), age0_known=True).set_index("collision_id")
+    assert with_flag.age_known.to_dict() == {
+        "zero": True,
+        "blank": False,
+        "driver_zero": False,  # a driver aged 0 is still no victim age
+        "mixed": True,
+    }
+    assert with_flag.victim_under_18["zero"] and not with_flag.victim_65_plus["zero"]
+    assert with_flag.victim_under_18["mixed"] and with_flag.victim_65_plus["mixed"]
+    default = _pred(rows)
+    assert not default.age_known["zero"] and not default.victim_under_18["zero"]
+    assert default.victim_65_plus["mixed"] and not default.victim_under_18["mixed"]
+
+
+def test_frame_keeps_an_age_zero_collision_only_with_the_flag():
+    rows = [_person("ok"), _person("zero", age=0), _person("blank", age=None)]
+    ksi = pd.DataFrame(rows)
+    income = pd.DataFrame({"name": ["Annex"], "median_household_income_2020": [90000]})
+    kept = {}
+    for flag in (False, True):
+        pred = km.predictors(ksi, age0_known=flag)
+        df, counts = km.frame(collisions(ksi), pred, income, [])
+        kept[flag] = (sorted(df.collision_id), counts["left_out_age"])
+    assert kept == {False: (["ok"], 2), True: (["ok", "zero"], 1)}
+
+
+def test_outputs_main_pair_by_default_and_age0_pair_with_the_flag(tmp_path):
+    assert [p.name for p in km.outputs(tmp_path, False)] == [
+        "ksi_coverage_model.csv",
+        "ksi_coverage_model_sample.csv",
+    ]
+    assert [p.name for p in km.outputs(tmp_path, True)] == [
+        "ksi_coverage_model_age0.csv",
+        "ksi_coverage_model_age0_sample.csv",
+    ]
+    assert km.outputs(km.TABLES, False)[0].parent.name == "tables"
+
+
 def test_frame_leaves_out_and_counts_each_kind_of_record():
     rows = [
         _person("ok"),
