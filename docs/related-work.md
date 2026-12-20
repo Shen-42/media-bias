@@ -48,6 +48,7 @@ Only part of it is verified. A date in the Verified column means the figures wer
 |---|---|---|
 | Road Collision Reporting Guidelines (Laker & Active Travel Academy, 2021) | UK | Edge-case reference for the codebook; rewrite suggestions, labeled as suggestions |
 | Ralph et al., Guide to Improving Police Press Releases About Car Crashes (Rutgers) | US | Same |
+| Canadian Press stylebook entry against "accident" for crashes, as reported by Parachute (December 2021) | Canada | A date to set next to the "accident" series for CityNews and Global. Not confirmed from a Canadian Press source (D-145): the entry and its 2021 date are known from Parachute's report, which quotes the entry, and from an Editors Canada blog post of 2021-11-02. The two guides above supply rewrite suggestions; this entry supplies only a date, and the write-up reports timing next to it without claiming a cause. |
 
 ## Label mapping for bike lane and transit coverage
 
