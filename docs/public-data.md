@@ -26,6 +26,8 @@ Published crash-coverage studies (Ralph et al. 2019; Goddard et al. 2019; the Hi
 | Dataset | What it has | Use here |
 |---|---|---|
 | Toronto Police Public Safety Data Portal: Killed or Seriously Injured (KSI) collisions | Every collision with a death or serious injury, with pedestrian and cyclist fields | Which crashes get covered and how; check v1 `severity` and `road_users` against police records for matched crashes. Recent months lag by 6 months or more |
+| City of Toronto Open Data: Neighbourhood Profiles, 2021 census (158 neighbourhoods) | Census characteristics per neighbourhood, including 2020 median household income; a workbook only | Neighbourhood income for the coverage model (D-150). The KSI `neighbourhood` name matches `AREA_NAME` in the boundary table below, and its `AREA_LONG_CODE` matches the profile's `Neighbourhood Number`; seven profile names are spelled differently |
+| City of Toronto Open Data: Neighbourhoods (158 model) boundary table | Neighbourhood number and name | The join key between KSI names and the profile |
 | City of Toronto Open Data: Cycling Network | Bikeways with type and installation year | Link bike-lane coverage to specific installations and removals (Bloor, Yonge, University) |
 | City of Toronto Vision Zero dashboard and annual reports | Deaths and serious injuries by year and mode | Context for how coverage volume tracks harm |
 | TTC and Metrolinx open data (ridership, service) | Service levels | Context for transit coverage; not a label check |
@@ -37,6 +39,7 @@ The City notes a recent problem transferring KSI data to its Vision Zero dashboa
 1. Score the frame systems on the Media Frames Corpus annotations. Not done (D-97): the repo is deprecated and the article text needs LexisNexis Academic access through an account. SemEval-2023 Task 3, the other news set with this frame scheme, needs a registration form. If you have library access to LexisNexis, this can be revisited.
 2. Score the `attributed` rule on PolNeAR. Done 2026-11-22 (D-94): precision 0.90, recall 0.49 against PolNeAR's broader attribution definition (`eval/polnear_check.py`).
 3. Link v1 crash articles to the KSI records. Done 2026-11-22 (D-95, `analysis/ksi_link.py`): 26% of pedestrian and cyclist KSI crashes got an initial report; `road_users` agreed with police on 98% of linked reports, `severity` on 90%. The data came from the City of Toronto Open Data portal (Open Government Licence - Toronto), not the TPS portal.
+6. Model which KSI crashes got covered. Done 2026-12-20 (D-146 to D-150, `analysis/ksi_model.py`): fatal collisions were covered more often by CityNews, cyclist collisions and collisions with a victim aged 65 or over less often; the intervals for a victim under 18, evening and neighbourhood income include no difference.
 5. BABE test split: done (D-96, `eval/babe_check.py`): macro-F1 0.82, an upper bound because the model may have trained on it.
 4. For stance and crash grammar there is no public substitute. A small human-labeled sample of this corpus (about 50 sentences per label) remains the only direct check of the LLM annotator.
 
@@ -50,6 +53,9 @@ The City notes a recent problem transferring KSI data to its Vision Zero dashboa
 - Bike Frames: https://arxiv.org/abs/2301.06178 ; https://ojs.aaai.org/index.php/ICWSM/article/view/35934
 - Gender Gap Tracker (Canadian quote extraction, code only): https://github.com/sfu-discourse-lab/GenderGapTracker
 - TPS data portal and KSI: https://www.tps.ca/data-maps/data-analytics/fatal-collisions/ ; https://mdl.library.utoronto.ca/node/48251
+- Neighbourhood Profiles: https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/6e19a90f-971c-46b3-852c-0c48c436d1fc/resource/19d4a806-7385-4889-acf2-256f1e079060/download/nbhd_2021_census_profile_full_158model.xlsx
+- Neighbourhoods boundary table: https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/fc443770-ef0a-4025-9c2c-2cb558bfab00/resource/7f7dc9c5-42bb-446e-ad79-dd4dd792c9db/download/neighbourhoods-4326.csv
+- Open Government Licence – Toronto: https://open.toronto.ca/open-data-licence/
 - City of Toronto cycling network: https://www.toronto.ca/services-payments/streets-parking-transportation/cycling-in-toronto/torontos-cycling-infrastructure
 - Vision Zero dashboard: https://www.toronto.ca/services-payments/streets-parking-transportation/road-safety/vision-zero/vision-zero-dashboard/
 - Police undercount study (CBC): https://www.cbc.ca/1.7084128

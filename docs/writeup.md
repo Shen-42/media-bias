@@ -49,6 +49,41 @@ An initial report links to a collision when it was published 0–2 days after it
 
 The 260 linked reports also check two article labels against police records. `road_users` agreed on pedestrian and on cyclist involvement for 256 of 260 (98%). `severity` agreed on fatal or not for 234 of 260 (90%, 86–93). In 22 of the 26 disagreements the report described an injury and police recorded a death, which fits a victim who died after the first report. Police records are a check, not ground truth: a York University study found that they undercount pedestrian and cyclist injuries.
 
+One model puts severity, mode, victim age, time of day and neighbourhood income together, so each is read with the others held fixed (`ksi_coverage_model.csv`). It is a logistic regression of coverage by CityNews, the only outlet collected across the whole window: 126 of the 661 collisions have a linked CityNews initial report. The model uses the 625 collisions whose record has two street names, a known victim age and a neighbourhood; 121 of them were covered. The sample, the terms and the rule for reading them were fixed before any of these rates was computed (D-146 to D-149). Intervals are 95% bootstrap intervals that resample neighbourhoods.
+
+| Term | Collisions (covered) | Odds ratio | 95% interval |
+|---|---|---|---|
+| Fatal, against serious injury | 89 (44) | 6.90 | 4.04–13.62 |
+| Cyclist, against pedestrian | 142 (12) | 0.29 | 0.12–0.54 |
+| A victim aged 65 or over | 163 (26) | 0.42 | 0.21–0.71 |
+| A victim under 18 | 41 (14) | 2.33 | 0.93–5.16 |
+| Evening (18:00–23:59), against daytime | 194 (37) | 0.95 | 0.56–1.60 |
+| Neighbourhood median household income, per doubling | | 1.16 | 0.50–2.93 |
+
+Three intervals exclude an odds ratio of 1. With the other terms held fixed, fatal collisions were covered more often than serious-injury collisions, cyclist collisions less often than pedestrian collisions, and collisions with a victim aged 65 or over less often than those without one.
+
+Three intervals include 1: a victim under 18, an evening collision and neighbourhood income. The model does not show a relation for these and does not rule one out. The interval for a victim under 18 runs from slightly lower odds to five times the odds. Overnight collisions (00:00–05:59) had too few covered collisions to read: 6 of 57.
+
+Six terms were read. If none were related to coverage, the chance that at least one interval would still exclude 1 is about 26% (1 − 0.95⁶, treating the terms as independent). Year terms are in the model to absorb changes in how much CityNews published and in how complete the police records are. They are not read.
+
+The under-18 reading depends on how a recorded age of 0 is read. The KSI file does not say what 0 means. The main run reads it as unknown, because 1.8% of drivers in the window are also recorded at age 0 (D-147). A second run reads 0 as a real age (`ksi_coverage_model_age0.csv`, D-155). Its reading rule was written before it ran. Seven collisions enter the sample, which becomes 632 collisions with 124 covered, and eight collisions become "a victim under 18", three of them covered.
+
+| Term | Age 0 unknown (main table) | Age 0 as a real age |
+|---|---|---|
+| A victim under 18 | 2.33 (0.93–5.16), 41 collisions | 2.69 (1.19–5.78), 49 collisions |
+| A victim aged 65 or over | 0.42 (0.21–0.71), 163 collisions | 0.42 (0.21–0.71), 163 collisions |
+
+The interval for a victim aged 65 or over is the same to two decimals. The interval for a victim under 18 moves up and its lower bound crosses 1, so its reading changes from "includes 1" to "excludes 1". The two runs share 625 collisions and were not tested against each other, so no difference between them is claimed. The main table stays the reported result.
+
+The model describes which recorded collisions have a linked CityNews report. It does not show why. Its limits:
+
+- Links are a lower bound. A report that names one of the two streets does not link. If reports name both streets more often for some kinds of collision, coverage is measured better for those.
+- The outcome is one outlet's coverage.
+- The 21 collisions whose record lacks a usable first street or a cross street are left out. None has a linked CityNews report.
+- Police records undercount pedestrian and cyclist injuries, and recent months of the KSI file may be incomplete.
+- Income is the 2020 median household income of the neighbourhood where the collision happened, from the 2021 census. It is not the victim's income. 2020 was a year of pandemic benefit payments: Statistics Canada reports that income supports offset losses in employment income among low-wage earners and that after-tax income grew faster for households with lower incomes ([The Daily, 2022-07-13](https://www150.statcan.gc.ca/n1/daily-quotidien/220713/dq220713d-eng.htm)). A neighbourhood's 2020 income may not match its income in 2023 to 2026.
+- The KSI file has no victim sex or race, so the model cannot test the predictors of two related studies. Christensen's abstract reports that mode of transport, gender and age affect which pedestrian and cyclist deaths get local coverage in her data; the paper was not read, so the directions cannot be compared. White, Stuart and Morrissey (2021) found less coverage for homicide victims killed in predominantly Black neighbourhoods of Chicago (abstract only read).
+
 ## Key results
 
 Crash-sentence rates by text source (`overall_by_text_source.csv`). Quoted text is scored separately and left out here. In newsroom text, 37% of crash sentences name no agent at all (agentless passive, intransitive or nominal).
