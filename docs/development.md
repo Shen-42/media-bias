@@ -62,6 +62,16 @@ nohup ./run_history.sh collect > data/logs/history_collect.log 2>&1 &
 - It stops if a site refuses five requests in a row (D-143). Nothing is retried another way. Run it again later.
 - `status` ends with `complete` or with the list of what is missing. No trend table is written until it says `complete`.
 
+The slug filter never matched "accident" alone, so those URLs are not in the trend (D-142). A sensitivity check fetches them into a third database, `data/history_slugs.sqlite` (D-156):
+
+```bash
+nohup ./run_history.sh slugs > data/logs/history_slugs.log 2>&1 &   # after label
+python -m analysis.accident_slugs    # accident_slug_sensitivity.csv, accident_slug_counts.csv
+```
+
+- `slugs` copies the accident-only slug URLs, fetches and labels them, then counts the same kind of slug for 2023 to 2026 from the sitemaps without fetching it. It shares the lock of `collect`, so it refuses to start while a crawl runs.
+- `python -m collect.history slugs-status` ends with `complete` or with what is missing. The tables are written only when it and `./run_history.sh status` both say `complete`.
+
 ## Label one sentence
 
 ```python

@@ -102,10 +102,11 @@ def sample(history_path: str, main_path: str, local: Path = LOCAL) -> int:
     return 0
 
 
-def merge(local: Path = LOCAL, labels: Path = LABELS) -> int:
+def merge(local: Path = LOCAL, labels: Path = LABELS, answers: Path | None = None) -> int:
+    """`answers` is the annotator's file when it is kept outside `local` (D-157)."""
     with open(local / "key.csv") as f:
         key = {int(r["item"]): r for r in csv.DictReader(f)}
-    with open(local / "annot.jsonl") as f:
+    with open(answers or local / "annot.jsonl") as f:
         answers = {int(a["item"]): a for a in map(json.loads, f)}
     if set(answers) != set(key):
         raise ValueError("annot.jsonl must answer every item in key.csv once and no others")
@@ -171,10 +172,13 @@ def main(argv=None) -> int:
     ap.add_argument("step", choices=["sample", "merge", "report"])
     ap.add_argument("--history", default=history.DB)
     ap.add_argument("--main", default=config.load()["corpus"]["db"])
+    ap.add_argument("--answers", default=None, help="merge: the annotator's answers file")
     args = ap.parse_args(argv)
     if args.step == "sample":
         return sample(args.history, args.main)
-    return merge() if args.step == "merge" else report()
+    if args.step == "merge":
+        return merge(answers=Path(args.answers) if args.answers else None)
+    return report()
 
 
 if __name__ == "__main__":

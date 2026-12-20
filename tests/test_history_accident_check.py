@@ -84,6 +84,18 @@ def test_merge_writes_ids_and_labels_only(tmp_path):
     assert {r["annotator"] for r in rows} == {"claude-subagent"} and len(rows) == 5
 
 
+def test_merge_reads_an_answers_file_kept_outside_the_local_folder(tmp_path):
+    _local(tmp_path, PICKED)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    _answers(elsewhere, [(i, "yes", "no") for i in range(1, 6)])
+    labels = tmp_path / "labels.csv"
+    with pytest.raises(FileNotFoundError):  # the default path has no answers
+        h.merge(tmp_path, labels)
+    assert h.merge(tmp_path, labels, elsewhere / "annot.jsonl") == 0
+    assert {r["charge_name"] for r in csv.DictReader(open(labels))} == {"yes"}
+
+
 @pytest.mark.parametrize(
     "answers",
     [
