@@ -159,7 +159,7 @@ The files are fetched once, with the project's fetcher (robots.txt, delay, user 
 
 The join key is the neighbourhood number, compared as an integer. KSI carries only a name, in `neighbourhood`. On 2026-12-20 that name equalled the boundary table's `AREA_NAME` for all 158 neighbourhoods, and `AREA_LONG_CODE` equalled the profile's `Neighbourhood Number`; the profile's own names differ in spelling for seven, so names are not joined to the profile directly. The script asserts on each run: 158 numbers in each file, the same set in both, and 158 numeric incomes above zero. `ksi_model` prints any KSI name with no row in the table.
 
-No spreadsheet reader is installed and none can be added, so the script reads the sheet with the standard library (`zipfile`, `xml.etree.ElementTree`). It finds the sheet by name through the workbook's relationships, resolves shared strings and inline strings, places each cell by the column letters of its reference (a sheet omits empty cells, so position in the row is not the column), and reads the rows `Neighbourhood Name`, `Neighbourhood Number` and `Median total income of household in 2020 ($)` by exact label after stripping spaces. A missing or repeated label raises `ValueError`.
+No spreadsheet reader is installed and none can be added, so the script reads the sheet with the standard library (`zipfile`, `xml.etree.ElementTree`). It finds the sheet by name through the workbook's relationships, resolves shared strings and inline strings, places each cell by the column letters of its reference (a sheet omits empty cells, so position in the row is not the column), and reads the rows `Neighbourhood Name`, `Neighbourhood Number` and `Median total income of household in 2020 ($)` by exact label after stripping spaces. Each of the three labels must name exactly one row, or the script raises `ValueError`; other census labels repeat.
 
 ### Outputs
 
@@ -219,7 +219,7 @@ Four phases. Each ends with `ruff check .`, `ruff format --check .` and `HF_HUB_
 
 1. **Commit this design and the decision lines** (`docs/decisions.md`, one line per call, numbered from the next free D-number: the sample; the predictors, budget and missing-value rule; the model and interval; the reading rule; the income source and join; what was read of the two studies). This commit comes before `analysis.ksi_model` first runs on real data, and the pull request cites it.
 2. **`analysis/nbhd_income.py` (new).**
-   - `sheet_rows(path, sheet) -> dict[str, dict[str, str]]`: label in column A, then `{column letters: value}` for the rest of the row, for every row whose column A is text.
+   - `sheet_rows(path, sheet) -> list[tuple[str, dict[str, str]]]`: the label in column A and `{column letters: value}` for the rest of the row, for every row whose column A is text.
    - `profile(path) -> DataFrame`: `number` (int) and `income` (float) from the three labelled rows.
    - `income_table(profile, boundaries) -> DataFrame`: join on the integer number, assert the counts, return `number`, `name`, `median_household_income_2020`, `source`.
    - `main()`: read both files from `data/external/toronto/`, write `analysis/nbhd_income.csv`, print the hashes.
