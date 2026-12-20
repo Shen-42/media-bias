@@ -18,6 +18,8 @@ Run it before every commit. CI runs the same script. It runs ruff, `pytest -m "n
 
 It also fails if the held-out labels (`eval/test_*.csv`, `eval/*_annotator2.csv`), `eval/excluded_ids.txt`, the reference figures (`analysis/tables/score_reference.csv`, `eval/reports/extension_rows.csv`, `extension/src/accuracy.json`) or the `scripts` section of `extension/package.json` differ from `main`, because a change there can turn a failing result into a passing one. If a task needs one of them changed, stop and say so. The author adds the path to `scripts/protected-allow.txt` on `main` first.
 
+A task can have an acceptance test in `scripts/acceptance/`. `check.sh` runs the copy on `main` on any branch whose name contains the file's name, so use the branch name the task gives.
+
 ## Constraints
 
 - Keep one model in memory at a time and cache every output to disk, because the pipeline has to run in 8 GB of RAM.

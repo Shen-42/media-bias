@@ -48,6 +48,19 @@ if git grep --untracked -nE \
   fail "the pipeline uses only local, openly licensed models (CLAUDE.md, Rules for NLP code)"
 fi
 
+# Acceptance tests are read from main too. Each runs on branches named after it.
+branch=${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-$(git branch --show-current)}}
+for f in $(git ls-tree -r --name-only origin/main -- scripts/acceptance/ 2>/dev/null); do
+  name=$(basename "$f" .sh)
+  case "$branch" in
+    *"$name"*)
+      step "acceptance: $name"
+      git show "origin/main:$f" | BASE=$base bash -s
+      ;;
+    *) echo "acceptance: $name skipped (branch \"$branch\" does not contain \"$name\")" ;;
+  esac
+done
+
 # --- Dependencies, only when missing. --------------------------------------------------
 
 if [ ! -x .venv/bin/python ]; then
