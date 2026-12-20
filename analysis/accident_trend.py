@@ -49,11 +49,13 @@ def _quarter(published: pd.Series) -> pd.Series:
     return published.str[:4] + "Q" + ((month - 1) // 3 + 1).astype(str)
 
 
-def load_both(main_path: str, history_path: str):
+def load_both(main_path: str, history_path: str, extra: tuple[str, ...] = ()):
     """In-scope articles and crash sentences of the two outlets, each period from its own
-    database, plus the per-article flag for any non-quoted body "accident"."""
+    database, plus the per-article flag for any non-quoted body "accident". `extra` names
+    further databases of the history window (the accident-only slugs, D-156)."""
     arts, sents, flags, docs, urls = [], [], [], [], {}
-    for path, (start, end) in ((history_path, history.WINDOW), (main_path, MAIN_WINDOW)):
+    early = [(path, history.WINDOW) for path in (history_path, *extra)]
+    for path, (start, end) in (*early, (main_path, MAIN_WINDOW)):
         con = history.read_only(path)
         a, s = load(con)
         keep = a.outlet.isin(OUTLETS) & a.published.between(start, end)
