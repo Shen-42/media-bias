@@ -45,7 +45,7 @@ Three things need handling:
 ## Open Questions
 
 - **Global page walk.** With the index gone, the design reads a fixed band of numbered sitemap pages (see "Collection and labelling"). robots.txt does not disallow them (checked 2026-12-20). The main crawl's recorded page list cannot seed the walk, because the pages were renumbered. The author may prefer to wait for the index to return. The pull request lists this.
-- **Slugs with "accident" only.** The slug filter never matched "accident" alone (see Risks and limits). The design counts those URLs and does not fetch them. Fetching them would be a second crawl; the pull request lists it as a possible follow-up.
+- **Slugs with "accident" only.** The slug filter never matched "accident" alone (see Risks and limits). The main series counts those URLs and does not fetch them. A follow-up added on 2026-12-20 fetches them into a separate database for a sensitivity table (see "Accident-only slugs: sensitivity").
 
 ## Critical User Journeys
 
@@ -158,7 +158,7 @@ Wire groups span both outlets, so the check covers both together.
 
 - **CityNews.** The post sitemaps listed in `https://toronto.citynews.ca/sitemap.xml` (80 pages reaching 2006, checked 2026-12-20). URLs carry their date, so only URLs dated inside the window are stored.
 - **Global.** Pages 645 to 915 of `https://globalnews.ca/sitemap-<n>.xml`. On 2026-12-20, 21 pages between 600 and 910 were requested and all returned 200 with 1,000 URLs in article-ID order: page 660 held articles created in late December 2018 and page 900 began on 2023-01-05. The band adds about 15 pages on each side. The walk fails, and so the completeness check fails, if page 645 holds no URL last modified before 2019-01-01 or if page 915 holds any URL last modified before 2023-01-01. Global URLs have no date, so every crash-candidate `/news/` URL last modified on or after 2019-01-01 is stored, and the article's own date decides after the fetch.
-- **Accident-only slugs.** URLs whose slug contains "accident" and does not match `CRASH_SLUG` are stored with the hint `accident_slug` and are not fetched. `history_coverage.csv` counts them.
+- **Accident-only slugs.** URLs whose slug contains "accident" and does not match `CRASH_SLUG` are stored with the hint `accident_slug` and are not fetched into `data/history.sqlite`. `history_coverage.csv` counts them. The sensitivity follow-up fetches them into `data/history_slugs.sqlite`.
 
 **Skip known.** `collect.history skip-known` marks history URLs that the main corpus already has as `fetched` with `skipped:in_main_corpus`, so they are not requested again. URLs the main corpus skipped as out of its window stay `new`: they may date from 2019 to 2022.
 
@@ -193,6 +193,29 @@ A cell with no unit has no row. The 2023 to 2026 `accident_term` rows of `body_w
 
 **Y axis (changed on 2026-12-20, before any history table existed; D-154).** The first design fixed the axis at 0 to 100% in every panel. Rates of `accident_term` in 2023 to 2026 are in single digits, and on that axis they sit on the baseline with intervals too short to see. The rule now is: for each column, take the highest upper interval bound among the column's cells that are not small, both outlets together. The axis top is the smallest of 5%, 10%, 20%, 50% and 100% that is at or above it, so a bound of exactly 5% gives a 5% axis. A column with no cell that can be read uses 5%. Both rows of a column share the top, so the two outlets can be compared within a measure. Columns can differ, and the legend says so: the same dot height is a different rate in another column. Small cells do not set the scale, because they are not read. A small cell's bar is cut at the panel top, and a small cell whose rate is above the top is drawn as a hollow triangle on the top edge. The rule is a formula of the plotted cells and involves no choice made after seeing them.
 
+### Accident-only slugs: sensitivity
+
+Added on 2026-12-20, before any history table existed (D-156). The author asked for the 821 accident-only slugs of 2019 to 2022 (448 CityNews, 373 Global) to be fetched with the same fetch rules, reported in a separate table, kept out of the main series, and for the same kind of slug to be counted in 2023 to 2026.
+
+**Separate database.** `data/history_slugs.sqlite`. `python -m collect.history slugs-init` opens `data/history.sqlite` read-only and copies its `accident_slug` rows, with status `new`. It uses no network. Every slug command and every label step writes to the slug database only. `data/history.sqlite`, the three main tables and the figure do not change, and the verification checks that.
+
+**Fetch.** `collect.fetch <outlet> --db data/history_slugs.sqlite --topic accident_slug --start 2019-01-01 --end 2022-12-31 --retry-failed --stop-on-blocked 5`, Global then CityNews: the project fetcher, robots.txt, the configured delays and the one user agent. `./run_history.sh slugs` takes the lock that `collect` takes, so it cannot start while the main crawl runs and each domain sees one fetcher.
+
+**Label.** The four steps of `./run_history.sh label`, with `--db data/history_slugs.sqlite`. The crash and Toronto filters decide which of these articles are in scope. Nothing is tuned.
+
+**Completeness.** `history.slug_problems` applies the fetch and label checks of `history.problems` to the `accident_slug` URLs: none is `new` or `failed:blocked`, failed URLs are at most 5% of fetched plus failed per outlet, every stored article has the crash filter, and every in-scope article has sentences with a text source. `analysis.accident_slugs` writes nothing unless both this check and the main check pass. If the 5% rule trips, the threshold stays, failures are reported by outlet and quarter, and the work stops.
+
+**Samples.** `main` is the main series' sample. `with_accident_slugs` adds the in-scope articles of the slug database to 2019 to 2022. Wire groups for it are found again in memory over all three databases. Years 2023 to 2026 are the same in both samples, because no accident-only slug is fetched there.
+
+**Later-window count.** `python -m collect.history slugs-later <outlet>` reads sitemaps with the project fetcher and stores accident-only slugs of 2023-01-01 to 2026-10-31 in the slug database with the hint `accident_slug_later`. They are counted and never fetched. CityNews: every post sitemap is read again, and a URL counts by the date in its path. Global: the numbered pages after the band, from page 916 until the first page that does not return 200, and never past page number 1,500; a `/news/` URL counts when its last-modified date is not after 2026-10-31, and its year is the last-modified year. The walk is complete for Global only if it ended on a 404. A refusal stops the walk, is not retried, and the count is reported as incomplete. Band pages 900 to 915 also hold early-2023 URLs; those are among the `out_of_window` URLs of the slug fetch and are not in the later count.
+
+**Outputs** of `python -m analysis.accident_slugs`:
+
+- `analysis/tables/accident_slug_sensitivity.csv`: `outlet`, `sample`, `series`, `year`, `measure`, then the rate and interval columns of `accident_by_year.csv`. Rows: `accident_term` for `body_no_wire` and `body_with_wire`, and the two article measures for `article`; all years.
+- `analysis/tables/accident_slug_counts.csv`: `outlet`, `window`, `year`, `year_basis`, `found`, `fetched`, `failed`, `out_of_window`, `articles`, `in_scope`, `initial`, `pages_read`, `walk_ended`. For 2019 to 2022 there is one `all` row per outlet with the URL counts, and one row per publication year with the article counts. For 2023 to 2026 there is one row per year and one `all` row with `found` only, plus the pages read and how the walk ended.
+
+**Reading (fixed before results).** For each outlet the write-up gives the 2019 `accident_term` rate of the primary series under both samples, and says whether reading rules 4 and 5 give the same answer under `with_accident_slugs` as under `main`. The `with_accident_slugs` sample is selected on the word being measured, in the early period only, so it is not a second series and its early rates are not compared with 2023 to 2026 as a finding. The later-window count shows how many such URLs the later years would add. The main series stays the reported result.
+
 ## Alternatives Considered
 
 - **A. Archive copies for the early years.** Not chosen: archive coverage is uneven by year.
@@ -201,7 +224,7 @@ A cell with no unit has no row. The 2023 to 2026 `accident_term` rows of `body_w
 - **D. Read a partial crawl.** Not chosen: fetch order is tier 1 first and then by date, so a partial crawl is skewed in time. The completeness check removes that bias; failed URLs are reported by year.
 - **E. Months as time cells.** Not chosen: the 2023 to 2026 quarters already include cells under 10 articles (`analysis/tables/coverage_by_quarter.csv`).
 - **F. Periods built around 2021.** Not chosen: the task is to date the fall, and periods around a candidate date presuppose it.
-- **G. Fetch accident-only slugs now.** Not chosen: it is a second crawl of unknown size in both periods. The count is reported so the size of the gap is visible.
+- **G. Fetch accident-only slugs into the main series.** Not chosen: the later period never fetched them, so the two periods would be selected differently. The count is reported so the size of the gap is visible, and the follow-up reports them in a separate table.
 
 ## Risks and limits
 
@@ -259,7 +282,7 @@ The work runs in three phases. The author is away, so the agent doing the work r
    - `main(argv)`: completeness check, then write.
 9. **`eval/history_accident_check.py` (new).** It follows `eval/extension_rows.py` (sample, merge, report), on `data/history.sqlite`.
    - `sample`: refuses to run while `problems` is not empty. Writes `data/eval/history_accident/packet.jsonl` (`item`, a running number in shuffled order, and `text`) `key.csv` (`item`, sentence ID, stratum) and `population.csv` (the size of each stratum). A wire story enters once, through its earliest copy.
-   - `merge`: reads `data/eval/history_accident/annot.jsonl` (`item`, `charge_name`, `accident_for_crash`, each `yes` or `no`; any other value is an error) and writes `eval/history_accident_check_labels.csv` (sentence ID, stratum, the two labels, `annotator = claude-subagent`).
+   - `merge`: reads `data/eval/history_accident/annot.jsonl`, or the file given with `--answers` when the annotator cannot write under `data/` (`item`, `charge_name`, `accident_for_crash`, each `yes` or `no`; any other value is an error) and writes `eval/history_accident_check_labels.csv` (sentence ID, stratum, the two labels, `annotator = claude-subagent`).
    - `report`: writes `eval/reports/history_accident_check.csv` (stratum, size, sampled, errors, share, Wilson bounds, implied sentences).
    - The annotator is a subagent started by the agent doing the work, given the packet and codebook §1.1 and §2.5 only.
 10. **`tests/test_accident_trend.py` (new).** Hand-built frames and two temp databases: `differs` on disjoint, touching and missing intervals; a 0 of n cell against a small positive cell does not differ by the bootstrap alone; `first_lower_year` returns the right year for a step down, `None` for no fall, 2023 for the seam case, and skips small years; wire groups span both databases; `series` columns and the `small` flag; `coverage` on a small fixture; `main` writes nothing and exits non-zero when `problems` is not empty; the SVG parses as XML and has one dot per quarter row.
