@@ -184,6 +184,8 @@ def coverage(history_con, arts: pd.DataFrame, body: pd.DataFrame, wire: set) -> 
     kind = kind.where(~kind.str.startswith("failed"), "failed")
     urls["kind"] = kind.where(urls.topic_hint == "crash", "accident_only_slugs")
     u = urls.groupby(["outlet", "year", "kind"]).size().unstack(fill_value=0)
+    # a kind with no URL still gets its column, so "none failed" can be read from the table
+    u = u.reindex(columns=sorted({*u.columns, "failed", "fetched"}), fill_value=0)
     stored = pd.read_sql("SELECT outlet, published FROM articles", history_con)
     stored["year"] = stored.published.fillna("").str[:4].replace("", "none")
     n_art = stored.groupby(["outlet", "year"]).size().rename("articles")

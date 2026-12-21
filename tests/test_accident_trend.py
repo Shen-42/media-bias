@@ -256,6 +256,7 @@ def test_main_writes_the_four_files_when_the_corpus_is_complete(paths, tmp_path)
     cov = pd.read_csv(out / "analysis" / "tables" / "history_coverage.csv")
     row = cov[(cov.outlet == "citynews") & (cov.year.astype(str) == "2019")].iloc[0]
     assert (row.fetched, row.articles, row.in_scope, row.initial) == (2, 2, 2, 2)
+    assert row.failed == 0  # no URL failed, and the column is still there
     assert row.crash_sentences_per_initial == 1.0  # two non-quoted body sentences, two reports
     svg = ET.parse(out / "analysis" / "figures" / "accident_by_quarter.svg").getroot()
     quarter = pd.read_csv(out / "analysis" / "tables" / "accident_by_quarter.csv")
