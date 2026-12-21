@@ -36,3 +36,17 @@ An article is linked to a release when the dates are close and they share street
 Rates come with 95% bootstrap intervals, resampling articles. Outlets are not ranked, and no difference is claimed where intervals overlap.
 
 Coverage is uneven (D-45). Outlet comparisons use only the window all three outlets cover, because CTV starts in 2025. Trends over time are shown within each outlet and never pooled. Before/after Bill 212 (royal assent 2024-11-25) is compared only for outlets with articles on both sides.
+
+## "Accident" by year, 2019 to 2026
+
+`analysis/accident_trend.py` reports `accident_term`, `voice` and `hitter` by year and quarter for CityNews and Global (D-140 to D-144, D-154; design in `docs/designs/accident-decline.md`).
+
+- **Corpus:** 2019-01-01 to 2022-12-31 comes from a history corpus, `data/history.sqlite`, collected on 2026-12-20 and 2026-12-21 with the main corpus's fetcher and fetch rules. 2023 on comes from the main corpus, opened read-only. Global's sitemap index was gone, so its pages were read by number (D-141). CTV is left out because its sitemaps start about 2025.
+- **Labels:** the crash filter and the rules ran unchanged. The history corpus has no police releases, so its text is `quoted` or `newsroom`.
+- **Unit:** crash sentences in the body of initial reports, not quoted. The primary series leaves out wire stories. Wire groups are found again over both databases, among the two outlets' crash articles only. Body text with wire stories and headlines are second series. Two article-level measures bracket the label: the share of initial reports with "accident" anywhere in non-quoted body text, and the share with a sentence the label counts.
+- **Intervals:** each cell has a 95% bootstrap interval over articles and a Wilson interval over sentences. Two cells differ only when both pairs of intervals are disjoint.
+- **Reading:** each later year is compared with 2019. A cell with fewer than 10 articles is not read. Timing is read by year and is descriptive. The rule was fixed before any rate before 2023 was computed (D-144).
+- **Completeness:** no table is written unless every sitemap page was read, no crash URL is left to fetch or was refused, at most 5% of an outlet's URLs failed, and every article is labelled.
+- **Selection limit:** the slug filter never matched "accident" alone, so rates before 2023 are lower bounds (D-142). `analysis/accident_slugs.py` reports a sensitivity table with those URLs fetched into a separate database, `data/history_slugs.sqlite`, and counts the same kind of slug for 2023 to 2026 without fetching it (D-156).
+- **Charge-name check:** `eval/history_accident_check.py` samples history-corpus sentences that contain "accident", by what the rules did with them. One LLM annotator, not a human, read the sample, given sections 1.1 and 2.5 of the codebook and the sentences only. No agreement was measured. The rules were not changed.
+- **Figure:** one dot per quarter with its bootstrap interval. Each column's y axis is set by a rule fixed before the results (D-154).

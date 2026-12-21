@@ -87,6 +87,37 @@ Crash-sentence rates by text source (`overall_by_text_source.csv`). Quoted text 
 
 **Two article labels are not reported as findings.** The model behind `thematic_frame` (91% of articles) and `vru_conduct_any` (49%) scored poorly on the test set (see Evaluation), and both rates are far above the prior study. They are in the tables for completeness only. Neither rate can currently be reproduced: the model behind them was not saved, and one retraining did not match its labels (see the [second correction](corrections.md#second-correction-16-december-2026)). The 19 Toronto articles added by that correction have no label, so both rates are computed on 845 articles.
 
+### "Accident" by year, 2019 to 2026
+
+The corpus does not show a fall in "accident" for CityNews or for Global between 2019 and 2026 (`accident_by_year.csv`). In the body text of initial reports, with wire stories left out, no later year differs from 2019 for either outlet. The rule for reading the series was fixed before any rate before 2023 was computed (D-144).
+
+Crash sentences in which "accident" names the crash:
+
+| Year | CityNews | Global |
+|---|---|---|
+| 2019 | 1 of 224 (0.4%, 0.0–1.4) | 1 of 219 (0.5%, 0.0–1.4) |
+| 2020 | 1 of 138 (0.7%, 0.0–2.3) | 0 of 117 (0%, Wilson 0–3.2) |
+| 2021 | 2 of 170 (1.2%, 0.0–3.1) | 0 of 152 (0%, Wilson 0–2.5) |
+| 2022 | 1 of 204 (0.5%, 0.0–1.5) | 2 of 288 (0.7%, 0.0–1.8) |
+| 2023 | 1 of 258 (0.4%, 0.0–1.2) | 4 of 283 (1.4%, 0.0–4.0) |
+| 2024 | 0 of 224 (0%, Wilson 0–1.7) | 1 of 100 (1.0%, 0.0–3.1) |
+| 2025 | 0 of 242 (0%, Wilson 0–1.6) | 0 of 40 (0%, Wilson 0–8.8) |
+| 2026 | 0 of 182 (0%, Wilson 0–2.1) | 1 of 28 (3.6%, 0.0–10.7) |
+
+Intervals are 95% bootstrap intervals over articles. A bootstrap interval around zero has no width, so a zero cell shows its Wilson interval over sentences instead. Two cells differ only when both kinds of interval are disjoint. 2026 runs to October.
+
+Quoted text is left out throughout. The history corpus has no police releases to match, so from 2023 on the cells pool newsroom and police-matched sentences to keep one unit across the years. In the main corpus as a whole, police-matched text never uses the word for the crash (0 of 114 crash sentences, `overall_by_text_source.csv`).
+
+- **Sample.** 2019 to 2022 comes from a history corpus collected for this question with the main corpus's fetch rules (D-140). Every sitemap page was read, and every URL the fetch tiers select was fetched: 5,276 for CityNews and 9,689 for Global, with none failed or refused. The tiers skip crash-candidate URLs whose slug names no pedestrian, cyclist, crash or collision (1,220 and 368), as they do in the main corpus (D-32, D-38). Another 752 Global URLs were already in the main corpus, and 93 fell outside the window. Of the stored articles, 728 are in scope and 618 are initial reports (336 CityNews, 282 Global). 2023 on is the main corpus. `history_coverage.csv` gives the sample's make-up by year.
+- **This is not evidence that there was no fall.** The slug filter that selects crash stories never matched "accident" alone, in either period (D-142). A story whose URL says "accident" and no crash word is missing from the series, so the series can only understate early use of the word. The pages were fetched in December 2026, so the text is each story's current version, and stories removed since publication are missing, unevenly by year.
+- **Accident-only slugs.** A sensitivity check fetched those URLs for 2019 to 2022 into a separate database (D-156; `accident_slug_sensitivity.csv`, `accident_slug_counts.csv`). Of 821 URLs, 793 were fetched and stored, 28 Global URLs fell outside the window, and none failed. The crash and Toronto filters kept 5 of the 793 articles, 3 of them initial reports, all from 2021. Adding them changes two cells of the primary series: CityNews in 2021 goes from 2 of 170 sentences to 3 of 174 (1.7%, 0.0–4.0), and Global in 2021 from 0 of 152 to 1 of 154 (0.6%, 0.0–2.1). The 2019 cells do not change, and the reading is the same for both outlets: no later year differs from 2019. This sample is selected on the word being measured, in the early years only, so it is a sensitivity result and not a second series. The same kind of slug was counted, not fetched, for 2023 to 2026: 205 for CityNews, by the date in the URL, and 153 for Global, by sitemap position and last-modified date. For 2019 to 2022 the counts in the window are 448 and 345. These slugs are about accidents of every kind, so the counts are not rates of the word in crash coverage.
+- **Other series.** Body text with wire stories, headlines and the two article-level measures give the same answer: no year differs from 2019 and is lower, for either outlet. With wire stories, CityNews has 5 of 237 sentences in 2019 (2.1%, 0.0–4.5); four of the five are in wire stories. Headlines use the word for the crash twice in eight years (CityNews in 2022, Global in 2023). The share of initial reports with the word anywhere in non-quoted body text is 3 of 109 for CityNews in 2019 (2.8%, 0.0–6.4) and 5 of 123 in 2025 (4.1%, 0.8–8.1); for Global it is 1 of 72 (1.4%, 0.0–4.2) and 3 of 18 (16.7%, 0.0–33.3).
+- **Voice and who is shown hitting.** The same tables hold the five voice categories and the two hitter measures. None of the 14 comparisons of 2019 with 2025 differs on the primary series. Agentless passives: CityNews 16% (11–21) in 2019 and 9% (5–13) in 2025; Global 14% (10–19) and 18% (8–29). A vehicle shown hitting: CityNews 58% (51–65) and 52% (45–60); Global 38% (32–45) and 33% (18–48). Global's 2025 cell has 40 sentences from 17 articles.
+- **Charge names.** The history corpus has 21 non-quoted sentences of in-scope initial reports that contain "accident". With a wire story counted once, the rules counted 11, excluded 6 as charge names (D-69, D-108), and did not treat the other 4 as crash sentences. An LLM annotator, not a human, read all 17 of the first two groups, given sections 1.1 and 2.5 of the codebook and the sentences only. One annotator read them and no agreement was measured. It agreed with all 6 exclusions (0 of 6 wrongly excluded, Wilson 0–39%). It called 1 of the 11 counted sentences a charge name (9%, Wilson 2–38%): a 2021 CityNews sentence naming a breath-sample charge that ends "after an accident resulting in bodily harm", a wording the charge-name patterns do not cover. Removing it lowers CityNews's 2021 count from 2 to 1 and does not change the reading. The rules were not changed (`eval/reports/history_accident_check.csv`).
+- **Timing.** The rule names no year, so there is no date to set next to the Canadian Press entry against "accident". Parachute's report dates that entry to 2021, and it could not be confirmed from a Canadian Press source (D-145). The quarterly figure below is descriptive. Its dashed line marks 2021, the year Parachute's report gives for the entry, and plays no part in the reading rule. Its hollow dots are quarters with fewer than 10 articles: 1 of 32 for CityNews and 14 of 32 for Global. Nothing here is a claim about cause.
+
+![Share of crash sentences by quarter for CityNews and Global: "accident" names the crash, agentless passive, and a vehicle shown hitting](../analysis/figures/accident_by_quarter.svg)
+
 ## Methods
 
 See [method.md](method.md) for the full method. Points that affect how to read the results:
