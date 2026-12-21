@@ -1,0 +1,4 @@
+stratum,size,sampled,errors,share,wilson_lo,wilson_hi,implied
+counted,11,11,1,0.0909,0.0162,0.3774,1.0
+charge_excluded,6,6,0,0.0000,0.0000,0.3903,0.0
+neither,4,0,,,,,
