@@ -587,6 +587,39 @@ test("says so when a clicked sentence cannot be found on the page (bug 9)", asyn
   await expect(popup.getByText("We couldn't find this sentence on the page.")).toBeVisible();
 });
 
+// Whatever part of a page scrolls, a clicked sentence must end up where the reader can see it.
+const SCROLLERS: [name: string, css: string, top?: number][] = [
+  // the window: the sentence lands a third of the way down
+  ["the window", "", 1 / 3],
+  ["the window, with overflow set on body", "html, body { height: 100%; } body { overflow-y: auto; }", 1 / 3],
+  ["body", "html, body { height: 100%; margin: 0; overflow-x: hidden; }"],
+  ["main", "html, body { height: 100%; margin: 0; } main { height: 100%; overflow-y: auto; }"],
+  ["a box further down a page that scrolls too", "main { height: 400px; margin: 1500px 0; overflow-y: auto; }"],
+];
+for (const [name, css, top] of SCROLLERS) {
+  test(`scrolls to a clicked sentence at the end of a tall paragraph when the scroller is ${name}`, async () => {
+    const { page, popup } = await label("long-story");
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await page.addStyleTag({ content: `${css} /**/` });
+    // where the sentence is, and whether it is on screen and not cut off by a box around it
+    const sentence = () =>
+      page.evaluate((text) => {
+        const p = document.getElementById("long")!;
+        const node = p.firstChild as Text;
+        const range = document.createRange();
+        range.setStart(node, node.data.indexOf(text));
+        range.setEnd(node, node.data.indexOf(text) + text.length);
+        const box = range.getBoundingClientRect();
+        const seen = [box.top + 2, box.bottom - 2].every((y) => document.elementFromPoint(box.left + 5, y) === p);
+        return { top: box.top / innerHeight, seen };
+      }, LAST);
+    expect((await sentence()).seen).toBe(false);
+    await popup.locator(".list li", { hasText: LAST }).locator("button.row").click();
+    await expect.poll(async () => (await sentence()).seen, { timeout: 5000 }).toBe(true);
+    if (top) await expect.poll(async () => (await sentence()).top, { timeout: 5000 }).toBeCloseTo(top, 2);
+  });
+}
+
 test("the manifest check fails on the test build, so it cannot be zipped", () => {
   let output = "";
   try {
