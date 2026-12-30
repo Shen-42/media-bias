@@ -168,6 +168,45 @@ test("reads every entry of a live blog", async () => {
   await expect(popup.locator(".big")).toBeVisible();
 });
 
+test("does not freeze the tab on a story with 2,000 comments", async () => {
+  const { page, id } = await label("story");
+  await page.evaluate(() => {
+    const section = document.createElement("section");
+    section.id = "comments";
+    for (let i = 0; i < 2000; i++) {
+      const p = document.createElement("p");
+      p.textContent = `Reader ${i} says this corner has been dangerous for years.`;
+      const comment = document.createElement("div");
+      comment.className = "comment";
+      comment.append(p);
+      section.append(comment);
+    }
+    // the story is longer than the comments, as the rule for leaving them out needs
+    const filler = document.createElement("p");
+    filler.textContent = "The city counts crashes at every corner. ".repeat(4000);
+    document.querySelector("article")!.append(filler, section);
+  });
+  const got = await ext.evaluate(async (tab) => {
+    const [r] = await chrome.scripting.executeScript({
+      target: { tabId: tab },
+      func: () => {
+        const c = (globalThis as unknown as { __cfl: { read(): { text: string }; show(s: unknown[], css: string): unknown } }).__cfl;
+        const start = performance.now();
+        const { text } = c.read();
+        const read = performance.now();
+        c.show([], "");
+        return { text, read: read - start, show: performance.now() - read };
+      },
+    });
+    return r.result as { text: string; read: number; show: number };
+  }, id);
+  expect(got.text).toContain(LAST);
+  expect(got.text).not.toContain("Reader");
+  // a wide limit, for slow machines
+  expect.soft(got.read).toBeLessThan(3000);
+  expect.soft(got.show).toBeLessThan(3000);
+});
+
 test("leaves out a comment section, a related list and an aside inside the article", async () => {
   const { popup, id } = await label("comments");
   const got = await read(id);

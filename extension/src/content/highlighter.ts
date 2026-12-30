@@ -52,13 +52,22 @@ export function installHighlighter(): void {
     return n;
   }
 
+  // Paragraph text by element, kept for one read() or show(): mainText() starts both and
+  // empties it. Counting the whole page again for every comment froze pages with many.
+  let counted = new WeakMap<Element, number>();
+  function paragraphsOnce(el: Element): number {
+    const n = counted.get(el) ?? paragraphs(el);
+    counted.set(el, n);
+    return n;
+  }
+
   function notStory(el: Element): boolean {
     const named =
       /^(ASIDE|NAV|FOOTER)$/.test(el.tagName) ||
       NOT_STORY.test(`${el.id} | ${typeof el.className === "string" ? el.className : ""} | ${el.getAttribute("aria-label") ?? ""}`);
     // Some sites put "comments-open" or "has-related" on the story's own container: an
     // element that holds most of the page's paragraph text is never left out.
-    return named && 2 * paragraphs(el) <= paragraphs(document.body);
+    return named && 2 * paragraphsOnce(el) <= paragraphsOnce(document.body);
   }
 
   // Walks the text under `root`. With `story`, the parts that are not the story are left out.
@@ -100,6 +109,7 @@ export function installHighlighter(): void {
   // The main text: among <article> and <main>, start from the one with the most paragraph
   // text, then move to the innermost one inside it that still holds seven tenths of that amount.
   function mainText(): Element {
+    counted = new WeakMap();
     const inNotStory = (el: Element, within: Element | null) => {
       for (let p = el.parentElement; p && p !== within; p = p.parentElement) if (notStory(p)) return true;
       return false;
