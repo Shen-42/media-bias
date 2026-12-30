@@ -221,6 +221,41 @@ def test_struck_and_killed_with_a_pronoun_subject_gets_a_report(nlp):
     assert out["page"] == "report"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A jogger was struck by a vehicle on Main Street on Monday.",
+        "A runner was hit by an SUV while crossing Elm Street.",
+        "A driver struck and killed a walker on Main Street.",
+        "The driver of a truck struck a rider on Bay Street.",
+        "Two joggers were hit by a car on Friday.",
+    ],
+)
+def test_a_jogger_runner_walker_or_rider_struck_by_a_vehicle_gets_a_report(nlp, text):
+    out = score_page(nlp, nlp, "Police investigate crash", text)
+    assert out["page"] == "report"
+    assert text in [s["text"] for s in out["sentences"]]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # the vehicle is on the page and is not what hit them
+        "The runner was hit by a pitch in the ninth.\nThe team bus left after the game.",
+        "The leader was hit by another rider in the sprint.\nA team car was close behind.",
+        "A runner and a car were struck by a train.",
+        # a motorcyclist or a horse rider is not a cyclist
+        "The rider was struck by a truck on Highway 7.\nHis motorcycle was thrown into the ditch.",
+        "The rider was struck by a van on a country lane.\nHer horse was not hurt.",
+        # a surname
+        "Walker was hit by a truck while in his sedan on Highway 9.",
+        "Tom Walker was struck by a truck after his sedan broke down on Highway 9.",
+    ],
+)
+def test_a_runner_or_rider_not_struck_as_a_pedestrian_or_cyclist_gets_no_report(nlp, text):
+    assert score_page(nlp, nlp, "Tuesday news", text)["page"] != "report"
+
+
 def test_a_second_verb_with_its_own_subject_adds_no_party(nlp):
     # "the crowd cheered a cyclist" is another clause, not part of the hit
     sent = nlp("The ball hit the wall and the crowd cheered a cyclist.")[:]
