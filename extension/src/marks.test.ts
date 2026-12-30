@@ -61,6 +61,14 @@ it("gives a mark its sentence's rewritten wordings, and nothing for a note witho
   expect(clearer(by("A driver struck"))).toEqual([]);
 });
 
+it("shows a wording once when two suggestions give the same one", () => {
+  // what nlp/rewrite.py returns for "The accident happened when a truck struck a cyclist."
+  const rewrite = "The crash happened when the driver of a truck struck a cyclist.";
+  const [first] = by("A cyclist was struck by a white").suggestions;
+  const s = { ...by("A cyclist was struck by a white"), suggestions: [{ ...first, rewrite }, { ...first, rewrite }] };
+  expect(clearer(s)).toEqual([rewrite]);
+});
+
 // The study's rewrite of "A cyclist was struck near Spadina Avenue" is "A driver struck a
 // cyclist…". The sentence never mentions a driver, so the tool would be adding a fact.
 it("shows advice and no rewritten sentence when a sentence names no one and nothing as hitting", () => {

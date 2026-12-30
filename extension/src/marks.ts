@@ -74,7 +74,8 @@ export function advice(s: ScoredSentence): string | null {
 // shows nothing, and a sentence that gets advice shows none.
 export function clearer(s: ScoredSentence): string[] {
   if (advice(s)) return [];
-  return s.suggestions.flatMap((g) => (g.rewrite ? [g.rewrite] : []));
+  // the "accident" suggestion repeats the driver one when both apply (nlp/rewrite.py)
+  return [...new Set(s.suggestions.flatMap((g) => (g.rewrite ? [g.rewrite] : [])))];
 }
 
 export function marksFor(s: ScoredSentence): Mark[] {
