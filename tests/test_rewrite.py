@@ -94,6 +94,99 @@ def test_charge_name_is_left_alone(nlp):
     assert not any("accident" in s["point"] for s in R.suggest(next(nlp(t).sents)))
 
 
+@pytest.mark.parametrize(
+    ("text", "out"),
+    [
+        (
+            "A boy was struck by a motorist outside his home.",
+            "A motorist struck a boy outside his home.",
+        ),
+        (
+            "A cyclist was struck by a car on King Street.",
+            "The driver of a car struck a cyclist on King Street.",
+        ),
+        ("She was hit by a van near her home.", "The driver of a van hit her near her home."),
+        (
+            "A cyclist was struck and killed by a driver near his home on Friday.",
+            "A driver struck and killed a cyclist near his home on Friday.",
+        ),
+        (
+            "A cyclist was struck by a car on Main Street, police said.",
+            "The driver of a car struck a cyclist on Main Street, police said.",
+        ),
+        (
+            "A cyclist was hit by a car Monday night.",
+            "The driver of a car hit a cyclist Monday night.",
+        ),
+        (
+            "A woman was hit by a man on a motorcycle near her home.",
+            "A man on a motorcycle hit a woman near her home.",
+        ),
+        (
+            "A cyclist was hit by a driver on his phone on Elm Street.",
+            "A driver on his phone hit a cyclist on Elm Street.",
+        ),
+        # a car has no bike: these are the boy's
+        ("A boy was hit by a car on his bike.", "The driver of a car hit a boy on his bike."),
+    ],
+)
+def test_the_place_or_time_stays_at_the_end(nlp, text, out):
+    assert rw(nlp, text) == out
+
+
+@pytest.mark.parametrize(
+    ("text", "out"),
+    [
+        (
+            "A woman was struck by a driver in a pickup truck.",
+            "A driver in a pickup truck struck a woman.",
+        ),
+        ("A woman was struck by a driver in her 40s.", "A driver in her 40s struck a woman."),
+        (
+            "A man was hit by a car with tinted windows.",
+            "The driver of a car with tinted windows hit a man.",
+        ),
+        (
+            "A cyclist was hit by a truck from Ohio.",
+            "The driver of a truck from Ohio hit a cyclist.",
+        ),
+        ("A cyclist was hit by a driver on his phone.", "A driver on his phone hit a cyclist."),
+        ("A woman was hit by a man on a motorcycle.", "A man on a motorcycle hit a woman."),
+        ("A cyclist was struck by the driver of a car.", "The driver of a car struck a cyclist."),
+        (
+            "A pedestrian was struck by a truck that ran a light on Main Street.",
+            "The driver of a truck that ran a light on Main Street struck a pedestrian.",
+        ),
+        (
+            "A pedestrian was struck by a car on Elm Street, which then fled.",
+            "The driver of a car on Elm Street, which then fled, struck a pedestrian.",
+        ),
+        (
+            "A woman was struck by a man around 40 years old.",
+            "A man around 40 years old struck a woman.",
+        ),
+        ("A cyclist was hit by a driver on drugs.", "A driver on drugs hit a cyclist."),
+    ],
+)
+def test_what_describes_the_striker_never_moves_to_the_victim(nlp, text, out):
+    assert rw(nlp, text) == out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A boy was struck by a motorist outside his home, who then fled.",
+        "A boy was hit by a driver on his way home.",
+        "A cyclist was struck by a driver near her home on her phone.",
+        "A man was hit by a driver outside a bar in Ohio with no licence.",
+        "The pedestrian was struck at an intersection by a car.",
+        "A man had been hit by a car minutes earlier.",  # "A driver hit a man by a car ..."
+    ],
+)
+def test_no_rewrite_when_it_is_unclear_whose_place_or_who_hit(nlp, text):
+    assert rw(nlp, text) is None
+
+
 def test_intransitive_gets_a_note_without_rewrite(nlp):
     sg = R.suggest(next(nlp("A cyclist and a car collided on Queen Street.").sents))
     assert sg and all(s["rewrite"] is None for s in sg)
