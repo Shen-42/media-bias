@@ -182,6 +182,37 @@ def test_adverb_on_another_word_is_not_a_near_miss(nlp, text):
     assert check(nlp, text)[1] is False
 
 
+def quoted(nlp, text):
+    """Whether each crash sentence of the page is marked as a quote."""
+    return [s["quoted"] for s in score_page(nlp, nlp, "Tuesday news", text)["sentences"]]
+
+
+def test_an_inch_mark_does_not_open_a_quote(nlp):
+    text = (
+        "Police describe the suspect as 6'2\" tall and bald. "
+        "The driver struck a pedestrian on King Street. "
+        "The driver of a van hit a cyclist on Main Street."
+    )
+    assert quoted(nlp, text) == [False, False]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '"The driver struck a pedestrian on King Street," police said.',
+        # a quote that ends in a number, and the next quote in the same paragraph
+        '"He was 19" and "the driver struck a pedestrian on King Street," police said.',
+        # an inch mark first, then a real quote
+        'The suspect is 6\'2" tall. "The driver struck a pedestrian on King Street," police said.',
+        # a quote with no closing mark runs to the end of its paragraph
+        '"He was going 60. The driver struck a pedestrian on King Street.',
+        "“He was going 60. The driver struck a pedestrian on King Street.”",
+    ],
+)
+def test_a_quote_near_a_number_is_still_a_quote(nlp, text):
+    assert quoted(nlp, text) == [True]
+
+
 def test_headline_typed_in_capitals_is_a_crash_sentence(nlp):
     title = "CYCLIST STRUCK BY SUV NEAR TTC STOP ON BLOOR STREET"
     out = score_page(nlp, nlp, title, "A cyclist was struck by an SUV on Bloor Street.")
