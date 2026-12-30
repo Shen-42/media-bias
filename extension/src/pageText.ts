@@ -20,5 +20,6 @@ export function restricted(url: string): boolean {
   return !/^(https?|file):/i.test(url) || /^https?:\/\/chromewebstore\.google\.com(\/|$)/i.test(url);
 }
 
-// The address without the part after "#": the same page for saving and marking.
-export const pageOf = (url: string) => url.split("#")[0];
+// The address without the part after "#": the same page for saving and marking. A part that
+// starts with "#/" or "#!" stays: some sites keep the page's own address there.
+export const pageOf = (url: string) => url.split(/#(?![/!])/)[0];

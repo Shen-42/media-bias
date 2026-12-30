@@ -58,9 +58,9 @@ async function openPopup(id: number, query = ""): Promise<Page> {
 }
 
 // Opens a fixture and the popup on it, and waits until the popup has finished.
-async function label(fixture: string, query = ""): Promise<{ page: Page; popup: Page; id: number }> {
+async function label(fixture: string, query = "", hash = ""): Promise<{ page: Page; popup: Page; id: number }> {
   const page = await context.newPage();
-  await page.goto(`${base}/${fixture}.html`);
+  await page.goto(`${base}/${fixture}.html${hash}`);
   const id = await tabId(page);
   const popup = await openPopup(id, query);
   await expect(popup.locator(".app")).toBeVisible();
@@ -607,6 +607,69 @@ test("clears the saved result and the badge when the page changes its address wi
   await page.evaluate(() => history.pushState({}, "", "other-story.html"));
   await expect.poll(() => saved(id)).toBeNull();
   expect(await badge(id)).toBe("");
+});
+
+test("keeps the result, the badge and the Highlights choice while the reader stays on the page", async () => {
+  const { page, popup, id } = await label("same-page");
+  const count = await badge(id);
+  expect(count).not.toBe("");
+  await popup.getByRole("switch").click();
+  await expect(popup.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  await popup.close();
+  const stays: [string, () => Promise<unknown>][] = [
+    ["a #section link", () => page.getByRole("link", { name: "Jump to the background" }).click()],
+    ["replaceState to the same address", () => page.evaluate(() => history.replaceState({ seen: 1 }, ""))],
+    ["a frame that loads", () => page.locator("iframe").evaluate((f) => ((f as HTMLIFrameElement).src = "other.html"))],
+  ];
+  for (const [what, act] of stays) {
+    await act();
+    await page.waitForTimeout(500); // time for the background worker to react
+    expect(await badge(id), what).toBe(count);
+    expect(await saved(id), what).not.toBeNull();
+  }
+  const again = await openPopup(id);
+  await expect(again.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+});
+
+test("clears the result when a site that keeps its pages after # goes to another one", async () => {
+  const { page, id } = await label("same-page", "", "#/story/1");
+  expect(await saved(id)).not.toBeNull();
+  await page.evaluate(() => (location.hash = "#/story/2"));
+  await expect.poll(() => saved(id).then((r) => r === null), { timeout: 5000 }).toBe(true);
+  expect(await badge(id)).toBe("");
+});
+
+test("labels a reloaded page again when the popup opens while the page is still busy", async () => {
+  const { page, popup, id } = await label("same-page");
+  await popup.close();
+  await page.route("**/same-page.html", async (route) => {
+    const r = await route.fetch();
+    const body = (await r.text())
+      .replace("on Monday night", "on Friday night")
+      .replace("</body>", "<script>const t = Date.now(); while (Date.now() - t < 2000);</script></body>");
+    await route.fulfill({ response: r, body });
+  });
+  await page.reload({ waitUntil: "commit" });
+  const again = await openPopup(id);
+  await expect(again.getByText("on Friday night")).toBeVisible();
+  await expect(again.getByText("on Monday night")).toHaveCount(0);
+});
+
+test("clears the result and the badge on a reload, on another ?query and on another page", async () => {
+  const leaves: [string, (page: Page) => Promise<unknown>][] = [
+    ["reload", (page) => page.reload()],
+    ["link to the same address", (page) => page.evaluate(() => location.assign(location.href))],
+    ["another ?query", (page) => page.evaluate(() => history.replaceState({}, "", "?page=2"))],
+    ["another page", (page) => page.goto(`${base}/other.html`)],
+  ];
+  for (const [what, act] of leaves) {
+    const { page, id } = await label("same-page");
+    expect(await saved(id), what).not.toBeNull();
+    await act(page);
+    await expect.poll(() => saved(id).then((r) => r === null), { message: what, timeout: 5000 }).toBe(true);
+    expect(await badge(id), what).toBe("");
+    await closeTabs(context, ext);
+  }
 });
 
 test("saves, sets and marks nothing when the tab moves on while the labeler works (bug 13)", async () => {
