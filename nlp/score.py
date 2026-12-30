@@ -277,6 +277,22 @@ def _has_road_party(sent, imp) -> bool:
     return any(rules.category(t) in ("vehicle", "driver") for t in _parties(sent, imp)[1])
 
 
+def _vehicle_with_person(d: dict, sent, imp) -> bool:
+    """A vehicle or driver, by the rules' word lists, in a collision with a person. Not when
+    something else hit them both (a storm), and not "trailer", which can be a film's."""
+    if imp.verb is None:
+        return bool(crash.VRU_WORD_RE.search(sent.text)) and any(
+            rules.category(t) == "vehicle" for t in sent
+        )
+    parties = [t for t in _parties(sent, imp)[1] if t.lemma_.lower() != "trailer"]
+    kinds = {rules.category(t) for t in parties}
+    return (
+        d["labels"]["hitter"][0] != "other"
+        and bool(kinds & {"vehicle", "driver"})
+        and (bool(kinds & {"vru", "person", "pronoun"}) or any(_is_name(t) for t in parties))
+    )
+
+
 def _filter_text(d: dict) -> str:
     """The sentence as the article filter sees it. The filter reads "driver of" as a cue
     that the struck person was in a vehicle; when the rules show a driver doing the hitting
@@ -300,6 +316,10 @@ def score_page(nlp_sm, nlp_trf, title: str, text: str) -> dict:
         and not is_near_miss(sent, imp)
         and not is_not_road_collision(d, sent)
     ]
+    # The article filter looks for a motor vehicle in a list with no lorry, cab or tractor.
+    # When the rules find one in a collision with a person, the filter gets a word it knows.
+    if any(_vehicle_with_person(d, sent, imp) for d, sent, imp in kept):
+        text = f"{text}\nvehicle"
     body = clean_body(title, text)
     if crash.is_crash_article([_filter_text(d) for d, _, _ in kept], title, body):
         sentences = [d for d, _, _ in kept]
