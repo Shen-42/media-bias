@@ -437,7 +437,19 @@ export function installHighlighter(): void {
       // a range collapses when the page removes its text after it was marked
       if (!r || r.collapsed || !r.startContainer.isConnected) return false;
       const rect = r.getBoundingClientRect();
-      scrollTo({ top: scrollY + rect.top - innerHeight / 3, behavior: "smooth" });
+      let top = rect.top;
+      // on some pages body, main or another box scrolls: scroll each one, innermost first
+      for (let el = r.startContainer.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+        if (!/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+        // body's overflow applies to the window unless the html element sets its own
+        if (el === document.body && getComputedStyle(document.documentElement).overflowY === "visible") continue;
+        const from = el.scrollTop;
+        const wanted = from + top - el.getBoundingClientRect().top - el.clientHeight / 3;
+        const to = Math.max(0, Math.min(wanted, el.scrollHeight - el.clientHeight));
+        el.scrollTo({ top: to, behavior: "smooth" });
+        top -= to - from;
+      }
+      scrollTo({ top: scrollY + top - innerHeight / 3, behavior: "smooth" });
       const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
       const H = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
       if (reg && H) {
