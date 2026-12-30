@@ -234,6 +234,37 @@ def test_a_joined_verb_that_is_not_about_harm_adds_no_party(nlp):
     assert imp.verb is not None and not is_party_sentence(sent, imp)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A man was struck by gunfire on Friday night.\nA dark car was seen leaving.",
+        "A girl was hit by a stray bullet while sitting in an SUV.",
+        "An officer's shot struck a man in a van.",
+        "A woman was hit by shrapnel.\nCars burned on the street.",
+        "A cyclist was struck by lightning on the ridge.\nHis car was parked below.",
+        "A man was struck by a bolt of lightning beside his truck.",
+        "A tornado struck a woman near her van.",
+        "A man was hit by stray gunfire near a bus.",
+    ],
+)
+def test_a_shooting_or_a_storm_is_not_a_road_collision(nlp, text):
+    out = score_page(nlp, nlp, "Tuesday news", text)
+    assert out["page"] == "none" and out["sentences"] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A man was struck by a car during a lightning storm.",
+        "A woman was struck by a snow plow.\nThe driver stayed.",
+        "A driver fleeing gunfire struck a pedestrian on Main Street.",
+        "A pedestrian was struck by a Honda Civic.\nThe driver stayed.",
+    ],
+)
+def test_a_vehicle_in_a_storm_or_near_gunfire_is_a_road_collision(nlp, text):
+    assert score_page(nlp, nlp, "Tuesday news", text)["page"] == "report"
+
+
 # Widened after the page check on the study's articles (D-115): a named victim, a group
 # of people, and a relative clause. All sentences are made up.
 @pytest.mark.parametrize(
