@@ -430,6 +430,33 @@ test("message: the page changed, and a sentence that is not on the page", async 
   await shoot(popup, "popup-sentence-not-found");
 });
 
+test("layout: in a window lower than 600px there is one scrollbar, and the header and the main line stay put", async () => {
+  const { popup } = await label("rows.html");
+  await expect(rows(popup)).toHaveCount(8);
+  for (const height of [580, 400]) {
+    await popup.setViewportSize({ width: 430, height });
+    const scrollers = await popup.evaluate(() =>
+      [document.documentElement, ...document.querySelectorAll(".app, .app *")]
+        .filter((e) => e.scrollHeight > e.clientHeight + 1 && (e === document.documentElement || /auto|scroll/.test(getComputedStyle(e).overflowY)))
+        .map((e) => e.className || e.tagName),
+    );
+    expect(scrollers).toHaveLength(1);
+    // to the end of everything that scrolls
+    await popup.evaluate(() => [document.documentElement, ...document.querySelectorAll(".app, .list")].forEach((e) => e.scrollTo(0, e.scrollHeight)));
+    await expect(popup.getByRole("button", { name: "2 not counted" })).toBeInViewport({ ratio: 1 });
+    await expect(popup.getByRole("button", { name: "About", exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(popup.locator(".big")).toBeInViewport({ ratio: 1 });
+  }
+  // a sentence reached with the keyboard is not left under them
+  await popup.getByRole("button", { name: "2 not counted" }).focus();
+  for (let i = 0; i < 8; i++) {
+    await popup.keyboard.press("Shift+Tab");
+    const [row, main] = await popup.evaluate(() => [document.activeElement!, document.querySelector(".big")!].map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+    expect(row.top).toBeGreaterThanOrEqual(main.bottom);
+  }
+  await shoot(popup, "popup-short-window");
+});
+
 test("200% text size: nothing is cut off in the popup", async () => {
   const page = await context.newPage();
   await page.goto(`${base}/rows.html`);
