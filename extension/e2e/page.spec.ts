@@ -397,6 +397,36 @@ test("Escape closes the card on a page that stops keys from reaching the documen
   await expect.poll(() => cardText(id).then((c) => c.length)).toBe(0);
 });
 
+test("leaves Ctrl, Cmd, Shift and Alt clicks on a marked link to the browser", async () => {
+  const { page, id } = await label("link");
+  await page.bringToFront();
+  const at = await page.evaluate(() => {
+    const ranges = [...CSS.highlights.entries()].filter(([k]) => k.startsWith("cfl-")).flatMap(([, h]) => [...h]) as Range[];
+    const b = ranges.find((r) => r.startContainer.parentElement?.closest("a"))!.getClientRects()[0];
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+  });
+  const clickWith = async (key: string) => {
+    await page.keyboard.down(key);
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.up(key);
+  };
+  const opened = context.waitForEvent("page", { timeout: 10_000 });
+  await clickWith("Control");
+  await (await opened).waitForURL(`${base}/other.html`);
+  expect(await cardText(id)).toEqual([]);
+  // the others open a window, download or follow the link: only see that the page gets the click whole
+  await page.bringToFront();
+  await page.evaluate(() =>
+    addEventListener("click", (e) => {
+      document.body.append(e.defaultPrevented ? "(stopped)" : "(whole)");
+      e.preventDefault();
+    }),
+  );
+  for (const key of ["Meta", "Shift", "Alt"]) await clickWith(key);
+  expect(await page.evaluate(() => document.body.textContent!.match(/\((whole|stopped)\)/g))).toEqual(["(whole)", "(whole)", "(whole)"]);
+  expect(await cardText(id)).toEqual([]);
+});
+
 test("says so when a clicked sentence cannot be found on the page (bug 9)", async () => {
   const { page, popup } = await label("story");
   await page.evaluate(() => document.querySelector("article p")!.remove());
