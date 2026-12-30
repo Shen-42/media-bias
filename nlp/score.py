@@ -68,6 +68,13 @@ NOT_ROAD = re.compile(
     re.I,
 )
 
+# Shot, thrown by a blast, or weather: a person these hit was not in a road collision.
+PROJECTILES_AND_WEATHER = {
+    "bullet", "gunfire", "gunshot", "shot", "shrapnel", "missile", "rocket", "drone",
+    "airstrike", "lightning", "bolt", "tornado", "hurricane", "storm", "hail",
+}  # fmt: skip
+ALSO_NAMES = {"bolt", "lightning", "storm", "hurricane", "rocket"}  # Chevrolet Bolt, Seattle Storm
+
 
 def _undated(text: str) -> str:
     """The sentence with its dateline blanked out, so every offset stays the same."""
@@ -101,9 +108,44 @@ def _small_parser_hitter(sent, imp):
     return None
 
 
+def _hit_by_projectile_or_weather(d: dict, sent) -> bool:
+    # "person": the small parser takes "stray gunfire" for a name
+    if d["labels"].get("hitter", [""])[0] not in ("other", "person"):
+        return False
+    imp = rules.find_impact(sent)
+    hit = hitter_token(sent, imp)
+    if hit is None:
+        return False
+    phrase = _phrase(hit)
+    first = next((t for t in phrase if t.dep_ != "det"), hit)
+
+    def name(t) -> bool:  # capitalised after another word: "Ford Lightning", not "Lightning"
+        return (
+            t.lower_.removesuffix("s") in ALSO_NAMES
+            and t.text[0].isupper()
+            and (t.i != first.i or (t.text == "Bolt" and first.i > phrase[0].i))  # "a Bolt EV"
+        )
+
+    if not any(t.lemma_.lower() in PROJECTILES_AND_WEATHER and not name(t) for t in phrase):
+        return False
+    # "A storm chaser hit a pedestrian with his truck"
+    if hit.i < imp.verb.i and any(
+        t.lower_ == "with" and any(rules.category(c) == "vehicle" for c in t.children)
+        for t in sent
+        if t.i > imp.verb.i
+    ):
+        return False
+    # "A driver fleeing gunfire struck a pedestrian": the small parser makes gunfire the subject
+    return hit.i > imp.verb.i or not any(
+        rules.category(t) in ("vehicle", "driver") for t in sent.doc[: hit.i]
+    )
+
+
 def is_not_road_collision(d: dict, sent) -> bool:
-    """A bare person is shown hitting, and the sentence is about an arrest, an assault or a
-    fight with no vehicle, driver or driving in it."""
+    """A bullet or a storm is shown hitting. Or a bare person is, and the sentence is about an
+    arrest, an assault or a fight with no vehicle, driver or driving in it."""
+    if _hit_by_projectile_or_weather(d, sent):
+        return True
     if d["labels"].get("hitter", [""])[0] != "person" or not NOT_ROAD.search(d["text"]):
         return False
     return not any(
