@@ -96,7 +96,7 @@ export function sections(a: Accuracy, reference: Partial<Record<Pattern, number>
       id: "privacy",
       title: "Privacy",
       blocks: [
-        "The tool runs in your browser. It reads the page only when you click its button. The page's text is never sent anywhere. The result is kept in memory until you leave the page or close the tab. Labeling stops if you close the tool's window. The tool itself stays loaded for 10 minutes after you last use it, so the next page is faster.",
+        "The tool runs in your browser. It reads the page only when you click its button. The page's text is never sent anywhere. The result is kept in memory until you leave the page or close the tab. If you close the tool's window during labeling, labeling stops and the tool unloads. Otherwise it stays loaded for 10 minutes after you last use it, so the next page is faster.",
       ],
     },
     {

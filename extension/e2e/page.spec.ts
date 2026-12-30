@@ -159,6 +159,16 @@ test("closing the toolbar popup while a page is labeled ends the labeler, so the
   await expect.poll(() => popupStatus(ext)).toMatch(/sentence/);
 });
 
+test("labels the page when the keep-alive page is not open", async () => {
+  await unloadLabeler(ext);
+  const page = await context.newPage();
+  await page.goto(`${base}/story.html`);
+  const popup = await openPopup(await tabId(page));
+  await page.waitForTimeout(300); // the labeler is still loading
+  expect(await keptLoaded()).toBe(true); // and its keep-alive page is now closed
+  await expect(popup.locator(".big")).toBeVisible();
+});
+
 test("reads the real article when a related-story card comes first (bug 7)", async () => {
   const { id } = await label("related-first");
   const got = await read(id);

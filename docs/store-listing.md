@@ -131,7 +131,7 @@ The v0.4.2 manifest asks for `activeTab`, `offscreen`, `scripting` and `storage`
 
 **activeTab**: The extension reads the article you are viewing when you click its toolbar icon. activeTab gives access to that one tab, only after the click, and only until the tab goes to another page. The extension has no standing access to any site.
 
-**offscreen**: Keeps the bundled labeler (Python and a small language model, in WebAssembly) loaded in a worker after the popup closes. Loading takes several seconds and labeling a page a fraction of a second, so without it every page waits for the load. The offscreen page has no content and reads nothing. It closes after 10 minutes without use.
+**offscreen**: Keeps the bundled labeler (Python and a small language model, in WebAssembly) loaded in a worker after the popup closes. Loading takes several seconds and labeling a page a fraction of a second, so without it every page waits for the load. The offscreen page has no content and reads nothing. It closes after 10 minutes without use, or when the popup closes while a page is being labeled.
 
 **scripting**: Used after the click to run the extension's own script in the current tab. The script copies the headline, the article text and the page language, marks the labeled phrases, and shows a small card when a marked phrase is clicked. Without it the extension cannot read or mark the article.
 
