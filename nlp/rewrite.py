@@ -124,6 +124,13 @@ TIME_RE = re.compile(
     r"|earlier|later|ago",
     re.I,
 )
+# In a phrase that looks like a place or a time, these say it is about the one hitting:
+# "near the end of her shift", "on Main Street speeding away", "at the front of a convoy".
+STRIKERS_OWN = {
+    *("shift", "break", "job", "jobs", "retirement", "courts", "charge", "arrest", "trial"),
+    *("attack", "convoy", "him", "them", "speeding", "fleeing", "turning", "racing"),
+    *("texting", "heading"),
+}
 AGE_RE = re.compile(r"\d0s|teens|twenties|thirties|forties|fifties|sixties|seventies|eighties")
 CARRIED = {"phone", "cellphone", "mobile", "bike", "bicycle", "scooter"}
 HIS_HER = {"his", "her", "their"}
@@ -175,6 +182,29 @@ def _says_where_or_when(t: Token, agent: Token) -> bool:
     )
 
 
+def _about_striker(moved: list[Token], agent: Token) -> bool:
+    """Whether words after a place are about the one hitting: ', drunk', 'turning right', or a
+    make in 'inside a stolen Honda'."""
+    obj = next((c for c in moved[0].children if c.dep_ == "pobj"), None)
+    return (
+        any(
+            t.lower_ in STRIKERS_OWN
+            or t.tag_ in ("VBG", "VBN")
+            or (t.pos_ == "ADJ" and t.i > t.head.i)
+            for t in moved
+        )
+        or (obj is not None and obj.pos_ == "PRON")
+        or (moved[0].lower_ == "in" and len(moved) == 2 and moved[1].lower_ == "park")
+        or (
+            moved[0].lower_ == "inside"
+            and rules.category(agent) != "vehicle"
+            and obj is not None
+            and obj.pos_ == "PROPN"
+            and any(c.lower_ in ("a", "an") for c in obj.children)
+        )
+    )
+
+
 def _place_or_time(agent: Token) -> list[Token]:
     """The end of the agent's phrase that says where or when: 'on King Street' in 'a car on King
     Street'. The parse hangs it on the agent, where it would move to the driver."""
@@ -185,6 +215,8 @@ def _place_or_time(agent: Token) -> list[Token]:
             continue
         start = t.left_edge.i
         moved = [x for x in phrase if x.i >= start]
+        if _about_striker(moved, agent):
+            return []
         # Left alone: a place inside a clause about the vehicle ("a truck that ran a light on Main
         # Street"), or one with more about the striker after it ("on Elm Street, which then fled").
         if any(x.dep_ in CLAUSES for x in phrase if x.i > agent.i) or any(

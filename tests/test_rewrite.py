@@ -294,3 +294,24 @@ def test_no_advice_contradicts_the_row_on_the_template_suite(nlp):
             assert h in ALLOWED[key], (text, h, s["note"])
             seen.add(key)
     assert len(seen) >= 4
+
+
+@pytest.mark.parametrize(
+    "agent",
+    [
+        "a driver near the school, impaired and speeding",
+        "a driver outside a bar, drunk and without a licence",
+        "a driver inside a stolen Honda",
+        "a driver behind him",
+        "a driver near the end of her shift",
+        "a driver near retirement",
+        "a driver before the courts on another charge",
+        "a truck near Dundas Street turning right",
+        "a car on Main Street speeding away from police",
+        "a truck at the front of a convoy",
+    ],
+)
+def test_the_strikers_own_words_never_move_to_the_one_struck(nlp, agent):
+    out = rw(nlp, f"A cyclist was struck by {agent}.")
+    subject = agent if agent.startswith("a driver") else f"the driver of {agent}"
+    assert out is None or out.lower().startswith(subject.lower())
