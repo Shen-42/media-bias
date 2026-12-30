@@ -474,6 +474,25 @@ test("does not read a filled textarea or a text field", async () => {
   await expect(popup.locator(".list")).not.toContainText("draft comment");
 });
 
+for (const fixture of ["editable-article", "editable-parent", "editable-body"]) {
+  test(`does not read an editable box that holds the main text (${fixture})`, async () => {
+    const { page, popup, id } = await label(fixture);
+    expect((await read(id)).text).not.toContain("private draft");
+    await expect(popup.locator(".app")).toContainText("We couldn't find article text on this page.");
+    expect(await marks(page)).toEqual([]);
+  });
+}
+
+test("reads the story beside a longer editable box", async () => {
+  const { popup, id } = await label("editable-beside");
+  const got = await read(id);
+  expect(got.title).toBe(HEADLINE);
+  expect(got.text).toContain(FIRST);
+  expect(got.text).toContain(LAST);
+  expect(got.text).not.toContain("private draft");
+  await expect(popup.locator(".list li")).toHaveCount(4);
+});
+
 test("clears the saved result and the badge when the page changes its address without loading", async () => {
   const { page, id } = await label("pushstate");
   expect(await saved(id)).not.toBeNull();
