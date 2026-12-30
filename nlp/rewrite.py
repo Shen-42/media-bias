@@ -20,6 +20,12 @@ PAST = {"run": "ran", "mown": "mowed", "stricken": "struck", "ridden": "rode"}
 OBJECT_PRONOUN = {"he": "him", "she": "her", "they": "them", "i": "me", "we": "us"}
 CHARGE_RE = re.compile(r"scene of (?:an|the) accident", re.I)
 ACCIDENT_RE = re.compile(r"\b(an? )?(accident)(s?)\b", re.I)
+# Words in a vehicle's phrase that name who drove it, or say that no one did.
+NAMED_OR_NO_DRIVER_RE = re.compile(
+    r"\b(?:driven|operated|(?:behind|at) the wheel|driverless|self-driving|autonomous|robotaxis?"
+    r"|waymos?|unoccupied|unattended|unmanned|runaway)\b",
+    re.I,
+)
 # What a by-phrase holds, by `hitter`: the words the row uses.
 BY_PHRASE = {"driver": "the driver", "vehicle": "the vehicle", "person": "the person shown hitting"}
 
@@ -65,6 +71,21 @@ def _lower_first(text: str, first: Token) -> str:
     if first.pos_ == "PROPN" or (len(first.text) > 1 and first.text.isupper()):
         return text
     return text[:1].lower() + text[1:]
+
+
+def _named_or_no_driver(t: Token) -> bool:
+    """'a car driven by a teenager', 'his car', 'a car the suspect was driving', 'a driverless
+    car': "the driver of" would add a second driver, or one that was never there."""
+    return bool(NAMED_OR_NO_DRIVER_RE.search(_span_text(_np(t)))) or any(
+        rules.category(x) == "driver"
+        or (x.dep_ == "poss" and x.head.i == t.i)
+        or (x.lower_ == "parked" and x.head.i == t.i)
+        or (
+            x.lemma_ in ("drive", "operate")
+            and any(c.dep_ == "nsubj" and c.lower_ not in rules.RELATIVE for c in x.children)
+        )
+        for x in t.subtree
+    )
 
 
 def _cap(text: str) -> str:
@@ -163,6 +184,8 @@ def passive_rewrite(sent: Span) -> str | None:
             break
     if agent is not None:
         cat = rules.category(agent)
+        if cat == "vehicle" and _named_or_no_driver(agent):
+            return None
         agent_text = _lower_first(_span_text(_np(agent)), _np(agent)[0])
         if cat == "vehicle":
             striker = _driver_of(agent)
@@ -224,6 +247,8 @@ def vehicle_subject_rewrite(sent: Span) -> str | None:
         return None
     if any(rules.category(t) == "driver" for t in sent):
         return None  # the driver is named elsewhere; "the driver of" would repeat them
+    if _named_or_no_driver(subj):
+        return None
     if any(c.dep_ == "poss" for c in subj.children) or _shared_subject_clause(imp.verb, [imp.verb]):
         return None  # "his motorcycle": the person named is the driver
     np_ = _np(subj)

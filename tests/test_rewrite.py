@@ -153,6 +153,51 @@ def test_no_rewrite_for_possessed_vehicle_or_named_driver(nlp):
     assert rw(nlp, t) is None
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A pedestrian was struck by a car driven by a 19-year-old man.",
+        "A cyclist was struck by a truck operated by a city employee.",
+        "A cyclist was hit by a car whose driver fled.",
+        "A pedestrian was struck by a car the suspect was driving.",
+        "A pedestrian was struck by a car with a teenager behind the wheel.",
+        "The man was charged after a cyclist was hit by his car.",
+        "A car driven by a 19-year-old man struck a pedestrian.",
+        "A van being driven by a delivery worker hit a cyclist.",
+    ],
+)
+def test_no_driver_of_a_vehicle_whose_driver_is_already_named(nlp, text):
+    assert rw(nlp, text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A driverless car struck a pedestrian in San Francisco.",
+        "A self-driving car hit a pedestrian in Phoenix.",
+        "A pedestrian was hit by an autonomous vehicle.",
+        "A pedestrian was hit by an unoccupied truck.",
+        "A Waymo robotaxi hit a cyclist.",
+        "A parked car hit a pedestrian after rolling down a hill.",
+    ],
+)
+def test_no_driver_is_added_to_a_vehicle_without_one(nlp, text):
+    assert rw(nlp, text) is None
+
+
+def test_another_vehicle_that_is_parked_does_not_matter(nlp):
+    assert rw(nlp, "A pedestrian was struck by a car that crashed into a parked truck.") == (
+        "The driver of a car that crashed into a parked truck struck a pedestrian."
+    )
+    assert rw(nlp, "A pedestrian was hit by a car parked on a slope.") is None
+
+
+def test_a_vehicle_driving_somewhere_still_gets_its_driver(nlp):
+    assert rw(nlp, "A pedestrian was struck by a car that was driving the wrong way.") == (
+        "The driver of a car that was driving the wrong way struck a pedestrian."
+    )
+
+
 def test_charge_name_is_left_alone(nlp):
     t = "He was charged with leaving the scene of an accident."
     assert not any("accident" in s["point"] for s in R.suggest(next(nlp(t).sents)))
