@@ -301,7 +301,8 @@ export function installHighlighter(): void {
     cardMarks = hits;
     card = document.createElement("div");
     card.id = "cfl-card";
-    card.style.cssText = `position:fixed;z-index:2147483647;left:${Math.max(8, Math.min(x, innerWidth - 328))}px;top:0`;
+    // the page's own rules reach this element (div:empty{display:none}): reset them all
+    card.style.cssText = `all:initial!important;position:fixed!important;z-index:2147483647!important;left:${Math.max(8, Math.min(x, innerWidth - 328))}px!important;top:0!important`;
     const root = card.attachShadow({ mode: "closed" });
     const style = document.createElement("style");
     style.textContent = `
@@ -365,7 +366,7 @@ export function installHighlighter(): void {
     // too tall for the side it is on: the card scrolls inside
     box.style.maxHeight = `${Math.max(under ? below : above, 0)}px`;
     const shown = Math.min(height, Math.max(under ? below : above, 0));
-    card.style.top = `${under ? words.bottom + gap : words.top - gap - shown}px`;
+    card.style.setProperty("top", `${under ? words.bottom + gap : words.top - gap - shown}px`, "important");
     close.focus({ preventScroll: true });
   }
 
