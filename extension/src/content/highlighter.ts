@@ -43,8 +43,22 @@ export function installHighlighter(): void {
     return e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true });
   }
 
+  // With less text than this the popup says it found no article (MIN_TEXT in popup/App.tsx).
+  const MIN_TEXT = 200;
+  // True while storyRoot() looks for a story that is not written in <p> elements.
+  let anyText = false;
+
+  // Characters of visible text under an element, in any kind of element.
+  function visibleText(el: Element, story: boolean): number {
+    let n = 0;
+    if (shown(el)) walk(el, story, (t) => (n += t.nodeType === Node.TEXT_NODE ? (t as Text).data.replace(/\s+/g, "").length : 0));
+    return n;
+  }
+
   // Characters of visible paragraph text under an element.
   function paragraphs(el: Element): number {
+    // on the second look, only an element with the headline in it can be the story's own container
+    if (anyText && el.querySelector("h1")) return visibleText(el, false);
     let n = 0;
     for (const p of el.querySelectorAll("p")) {
       if (!p.closest(SKIP) && shown(p)) n += (p.textContent ?? "").replace(/\s+/g, "").length;
@@ -125,6 +139,8 @@ export function installHighlighter(): void {
       .filter((el) => !notStory(el) && !inNotStory(el, null))
       .map((el) => ({ el, n: amount(el) }));
     if (!candidates.length) return document.body;
+    // no paragraphs in any of them: compare all their text, or the first would win with none
+    if (anyText || candidates.every((c) => !c.n)) for (const c of candidates) c.n = visibleText(c.el, true);
     let start = candidates[0];
     for (const c of candidates) if (c.n > start.n) start = c;
     const inner = candidates.filter((c) => c.el !== start.el && start.el.contains(c.el) && c.n >= 0.7 * start.n);
@@ -155,6 +171,28 @@ export function installHighlighter(): void {
   let sentenceRanges: (Range | null)[] = [];
   let card: HTMLElement | null = null;
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // The element that read() and show() use: the main text. Only when that is too short for
+  // the popup to label, look again counting all text, then try the whole page.
+  function storyRoot(): Element {
+    anyText = false;
+    const main = mainText();
+    const length = textOf(main, true).length;
+    if (length >= MIN_TEXT) return main;
+    // The rest of the page has few paragraphs too: this is a short story beside links or lists.
+    const own = paragraphs(main);
+    if (main !== document.body && own > 0 && paragraphs(document.body) - own < MIN_TEXT) return main;
+    anyText = true;
+    const other = mainText();
+    if (textOf(other, true).length >= MIN_TEXT) return other;
+    // An element with text and an h1 of its own is a short story: the rest of the page is not it.
+    const brief = main !== document.body && length > 0 && main.querySelector("h1");
+    // the page must hold a story's worth of text besides the element, not a few stray words
+    if (!brief && textOf(document.body, true).length >= length + MIN_TEXT) return document.body;
+    // nothing better: the first choice, measured in the first way again
+    anyText = false;
+    return mainText();
+  }
 
   interface Index {
     nodes: Text[];
@@ -433,7 +471,7 @@ export function installHighlighter(): void {
 
   const api: Highlighter = {
     read() {
-      const root = mainText();
+      const root = storyRoot();
       return {
         title: headline(root),
         text: textOf(root, true),
@@ -445,7 +483,7 @@ export function installHighlighter(): void {
     show(sentences, css) {
       api.clear();
       // the same main text that read() gave the labeler; the headline may sit outside it
-      const article = mainText();
+      const article = storyRoot();
       const ixBody = index(article, true);
       const ixPage = index(document.body, false);
       // the h1 first: a breadcrumb or a trending list above it can repeat its words
