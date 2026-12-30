@@ -141,6 +141,23 @@ test("reads the real article when a related-story card comes first (bug 7)", asy
   expect(got.text).not.toContain("Leafs");
 });
 
+for (const [fixture, where] of [
+  ["divs-teaser", "in <div>s beside a teaser <article>"],
+  ["divs-related", "in <div>s in an article with the class has-related"],
+  ["story-outside", "outside the page's only <article>"],
+  ["empty-main", "beside an empty <main>"],
+]) {
+  test(`finds a story ${where}`, async () => {
+    const { page, popup, id } = await label(fixture);
+    const got = await read(id);
+    expect(got.title).toBe(HEADLINE);
+    expect(got.text).toContain(FIRST);
+    expect(got.text).toContain(LAST);
+    await expect(popup.locator(".list li")).toHaveCount(4);
+    expect((await marks(page)).length).toBeGreaterThan(0);
+  });
+}
+
 test("reads the story inside <main> and not the related articles beside it", async () => {
   const { popup, id } = await label("main-wrap");
   const got = await read(id);
