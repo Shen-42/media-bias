@@ -344,6 +344,23 @@ test("reopening the popup leaves an open card open, and Highlights off when it w
   expect(await wordsMarked(page)).toBe(0);
 });
 
+test("reopening the popup leaves an open card open when a sentence has no place on the page", async () => {
+  const { page, popup, id } = await label("og-title");
+  await expect(popup.getByText("1 of 4 sentences couldn't be marked on the page.")).toBeVisible();
+  await popup.close();
+  await page.bringToFront();
+  const at = await page.evaluate(() => {
+    const b = ([...CSS.highlights.values()].flatMap((h) => [...h]) as Range[])[0].getClientRects()[0];
+    return { x: b.left + 4, y: b.top + b.height / 2 };
+  });
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => cardText(id).then((c) => c.length)).toBeGreaterThan(0);
+  const again = await openPopup(id);
+  await expect(again.getByText("1 of 4 sentences couldn't be marked on the page.")).toBeVisible();
+  await page.waitForTimeout(500);
+  expect((await cardText(id)).length).toBeGreaterThan(0);
+});
+
 test("gives the message for a page Chrome does not let extensions read", async () => {
   const page = await context.newPage();
   await page.goto("chrome://version");

@@ -110,14 +110,8 @@ export const chromeBrowser: Browser = {
       run(
         tab,
         (s: PageSentence[], css: string, ifGone: boolean) => {
-          // a range collapses when the page removes its text
-          const there = [...CSS.highlights]
-            .filter(([name]) => /^cfl-(?!(dark-)?flash$)/.test(name))
-            .flatMap(([, h]) => [...h] as Range[])
-            .filter((r) => !r.collapsed).length;
-          const all = s.flatMap((x) => x.marks).length;
-          if (ifGone && there === all && document.getElementById("cfl-style")) return { found: s.length, total: s.length };
-          return (globalThis as unknown as { __cfl: Highlighter }).__cfl.show(s, css);
+          const cfl = (globalThis as unknown as { __cfl: Highlighter }).__cfl;
+          return (ifGone && cfl.shown()) || cfl.show(s, css);
         },
         [sentences, highlightCss(), ifGone],
       ),
