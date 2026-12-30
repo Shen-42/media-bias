@@ -438,7 +438,10 @@ export function installHighlighter(): void {
       if (!r || r.collapsed || !r.startContainer.isConnected) return false;
       // the page can also hide it, for example in a closed <details>. Opacity does not count:
       // some pages fade text in only once it is on screen.
-      if (r.startContainer.parentElement?.checkVisibility?.({ checkVisibilityCSS: true, visibilityProperty: true }) === false) return false;
+      let box = r.startContainer.parentElement;
+      // a display: contents element has no box of its own, though its text shows
+      while (box && getComputedStyle(box).display === "contents") box = box.parentElement;
+      if (box?.checkVisibility?.({ checkVisibilityCSS: true, visibilityProperty: true }) === false) return false;
       const rect = r.getBoundingClientRect();
       scrollTo({ top: scrollY + rect.top - innerHeight / 3, behavior: "smooth" });
       const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;

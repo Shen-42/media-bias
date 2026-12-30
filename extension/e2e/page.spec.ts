@@ -230,13 +230,18 @@ for (const [how, css] of HIDE) {
   });
 }
 
-test("still scrolls to a clicked sentence that is see-through until it is on screen", async () => {
-  const { page, popup } = await label("fold");
-  await page.addStyleTag({ content: "#last { opacity: 0; }" });
-  await popup.locator(".list li", { hasText: LAST }).locator("button.row").click();
-  await expect.poll(() => page.evaluate(() => scrollY), { timeout: 5000 }).toBeGreaterThan(1000);
-  await expect(popup.getByText("We couldn't find this sentence on the page.")).toHaveCount(0);
-});
+for (const [how, css] of [
+  ["is see-through until it is on screen", "#last { opacity: 0; }"],
+  ["is in an element with no box of its own", "#last { display: contents; }"],
+]) {
+  test(`still scrolls to a clicked sentence that ${how}`, async () => {
+    const { page, popup } = await label("fold");
+    await page.addStyleTag({ content: css });
+    await popup.locator(".list li", { hasText: LAST }).locator("button.row").click();
+    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 5000 }).toBeGreaterThan(1000);
+    await expect(popup.getByText("We couldn't find this sentence on the page.")).toHaveCount(0);
+  });
+}
 
 test("opens the card and does not follow the link when marked words are inside a link (bug 8)", async () => {
   const { page, id } = await label("link");
