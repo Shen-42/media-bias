@@ -1,6 +1,6 @@
 # Chrome Web Store listing checklist
 
-For Crash Framing Labels v0.4.2. The sections follow the tabs of the Chrome Web Store developer dashboard, in order. Each field has the text to paste or the file to upload.
+For Crash Framing Labels v0.4.3. The sections follow the tabs of the Chrome Web Store developer dashboard, in order. Each field has the text to paste or the file to upload.
 
 The images come from one script. Rerun it for each version, then look at every image before uploading:
 
@@ -12,7 +12,7 @@ E2E=1 npx vite build --outDir dist-e2e && node scripts/store-assets.mjs
 
 ## 1. Package
 
-- [ ] Upload `media-bias-extension-v0.4.2.zip` from the GitHub Release.
+- [ ] Upload `media-bias-extension-v0.4.3.zip` from the GitHub Release.
 - [ ] Check that the dashboard shows the name, short description and version below. It reads them from the zip's manifest, so they cannot be typed here.
 
 ### Name
@@ -127,7 +127,7 @@ Labels how each crash sentence in the news article you are viewing is worded, an
 
 ### Permission justifications
 
-The v0.4.2 manifest asks for `activeTab`, `offscreen`, `scripting` and `storage`. `offscreen` is new since v0.4.1. The manifest has no host permissions and no content scripts.
+The v0.4.3 manifest asks for `activeTab`, `offscreen`, `scripting` and `storage`. `offscreen` is new since v0.4.1. The manifest has no host permissions and no content scripts.
 
 **activeTab**: The extension reads the article you are viewing when you click its toolbar icon. activeTab gives access to that one tab, only after the click, and only until the tab goes to another page. The extension has no standing access to any site.
 

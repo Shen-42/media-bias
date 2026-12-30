@@ -146,8 +146,8 @@ Not checked on 113: a hand run of the release build (`dist/`) from the toolbar. 
 Bump `version` in `extension/package.json`, then push a matching tag:
 
 ```bash
-git tag v0.4.2
-git push origin v0.4.2
+git tag v0.4.3
+git push origin v0.4.3
 ```
 
 `.github/workflows/release-extension.yml` builds the wheels, attaches the zip to a GitHub Release, and caches the wheels for later releases. Upload the same zip to the Chrome Web Store; the listing text is in [`store-listing.md`](store-listing.md).
