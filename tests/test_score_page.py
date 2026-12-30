@@ -124,6 +124,39 @@ def test_page_result(nlp, name, title, text, expected):
         assert out["sentences"] == [] and out["summary"] is None
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A cyclist was hit by a lorry on the High Street.\nShe was taken to hospital.",
+        "A pedestrian was struck by a cab near the station.",
+        "A tractor hit a cyclist on a country road.",
+        "A man was hit by a lorry on the High Street.",
+        "A cyclist collided with a lorry on the A1.",
+        "A cyclist has died after a crash with a lorry in Leeds.",
+        "A trucker struck a cyclist on Route 9.",
+    ],
+)
+def test_a_lorry_cab_or_tractor_is_a_motor_vehicle(nlp, text):
+    out = score_page(nlp, nlp, "Police appeal for witnesses", text)
+    assert out["page"] == "report" and out["sentences"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # the lorry is in the story and hit no one walking or cycling
+        "The tornado hit a lorry on the A1.\nPeople were hit by flying glass.",
+        "The strike hit an ambulance and people were struck by shrapnel.",
+        "The tornado struck a lorry and killed a woman.\nPeople were hit by flying glass.",
+        "The trailer hit people with a twist.\nThe hero of the film is a cyclist.",
+        "A train struck a lorry at a level crossing.\nA man was hit by falling glass.",
+        "A lorry and a cab collided on the A40.\nA cyclist crashed on the same road in May.",
+    ],
+)
+def test_a_lorry_that_hit_no_one_adds_no_report(nlp, text):
+    assert score_page(nlp, nlp, "Tuesday news", text)["page"] == "none"
+
+
 def check(nlp, text: str) -> tuple[bool, bool]:
     sent = nlp(text)[:]
     imp = rules.find_impact(sent)
