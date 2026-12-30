@@ -105,13 +105,18 @@ def _plural(t: Token) -> bool:
     )
 
 
+def _bare(t: Token) -> bool:
+    """A vehicle with no article, number or owner, as in the headline 'Car hits cyclist'."""
+    return not any(c.dep_ in ("det", "nummod", "poss") for c in t.children)
+
+
 def _driver_of(t: Token) -> str:
     """'a white truck, which fled' -> 'the driver of a white truck, which fled,'"""
     np_ = _np(t)
     text = _lower_first(_span_text(np_), np_[0])
     if any(x.text == "," for x in np_) and not text.endswith(","):
         text += ","
-    return f"the driver{'s' if _plural(t) else ''} of {text}"
+    return f"{'' if _bare(t) else 'the '}driver{'s' if _plural(t) else ''} of {text}"
 
 
 def _shared_subject_clause(v: Token, group: list[Token]) -> bool:
@@ -255,6 +260,8 @@ def vehicle_subject_rewrite(sent: Span) -> str | None:
     if not _contiguous(np_):
         return None
     before = _span_text([t for t in sent if t.i < np_[0].i])
+    if _bare(subj) and before and before[-1] not in ":;,-–—|":
+        return None  # "Dump truck hits cyclist": the parse can split the vehicle's name
     after = "".join(t.text_with_ws for t in sent if t.i > np_[-1].i)
     head = _driver_of(subj)
     new = (before + " " + head) if before else _cap(head)
