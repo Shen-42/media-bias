@@ -817,6 +817,17 @@ test("gives the message for a page Chrome does not let extensions read", async (
   await expect(popup.locator(".status")).toHaveText("Chrome doesn't let extensions read this page.");
 });
 
+test("deletes the saved result when a tab that Chrome put to sleep is closed", async () => {
+  const { popup, id } = await label("story");
+  await popup.close();
+  expect(await saved(id)).not.toBeNull();
+  // Chrome gives a discarded tab a new id
+  const now = await ext.evaluate(async (tab) => (await chrome.tabs.discard(tab))!.id!, id);
+  await ext.evaluate((tab) => chrome.tabs.remove(tab), now);
+  const kept = () => ext.evaluate(async () => Object.keys(await chrome.storage.session.get(null)));
+  await expect.poll(kept, { timeout: 5000 }).toEqual([]);
+});
+
 test("gives the message when the labeler cannot start", async () => {
   const { popup } = await label("story", "&fail=load");
   await expect(popup.getByText("This tool couldn't start.")).toBeVisible();

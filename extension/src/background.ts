@@ -31,3 +31,9 @@ async function sameDocument(tabId: number, url?: string): Promise<boolean> {
 chrome.tabs.onRemoved.addListener((tabId) => {
   chrome.storage.session.remove(`tab:${tabId}`);
 });
+
+// Chrome gives a tab a new id when it discards it to save memory. The result under the old
+// id would outlive the tab.
+chrome.tabs.onReplaced.addListener((_, oldId) => {
+  chrome.storage.session.remove(`tab:${oldId}`);
+});
