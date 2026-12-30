@@ -227,6 +227,89 @@ test("opens the card and does not follow the link when marked words are inside a
   expect(await cardText(id)).toEqual([]);
 });
 
+// The boxes on screen of each marked phrase whose text contains `words`, line by line.
+const lines = (page: Page, words: string) =>
+  page.evaluate(
+    (w) =>
+      ([...CSS.highlights.entries()].filter(([k]) => k.startsWith("cfl-")).flatMap(([, h]) => [...h]) as Range[])
+        .filter((r) => String(r).includes(w))
+        .flatMap((r) => [...r.getClientRects()].map((b) => ({ left: b.left, right: b.right, top: b.top, bottom: b.bottom }))),
+    words,
+  );
+
+test("opens the card for a click anywhere on marked words, and only there", async () => {
+  const { page, id } = await label("quote");
+  await page.bringToFront();
+  await page.evaluate(() => addEventListener("click", () => document.body.append("*")));
+  const reached = () => page.evaluate(() => document.body.textContent!.split("*").length - 1);
+  const quote = await lines(page, "The driver struck");
+  expect(quote.length).toBeGreaterThan(2); // it wraps
+  for (const b of quote) {
+    const [x, y] = [(b.left + b.right) / 2, (b.top + b.bottom) / 2];
+    for (const at of [[b.left + 0.1, y], [b.right - 0.1, y], [x, b.top + 0.1], [x, b.bottom - 0.1]]) {
+      await page.mouse.click(at[0], at[1]);
+      expect(await cardText(id), JSON.stringify({ at, b })).not.toEqual([]);
+      await page.keyboard.press("Escape");
+    }
+  }
+  expect(await reached()).toBe(0);
+  // the blank space after each line
+  for (const [i, b] of quote.entries()) {
+    await page.mouse.click(Math.max(b.right, 600) + 60, (b.top + b.bottom) / 2);
+    expect(await cardText(id)).toEqual([]);
+    expect(await reached()).toBe(i + 1);
+  }
+});
+
+test("leaves keyboard and scripted clicks to the page when marked words are in the window's corner", async () => {
+  const { page, id } = await label("quote");
+  await page.bringToFront();
+  await page.evaluate(() => {
+    document.getElementById("menu")!.addEventListener("click", (e) => (e.currentTarget as Element).append("*"));
+    scrollTo(0, scrollY + document.getElementById("quote")!.getBoundingClientRect().top + 10);
+  });
+  const [first] = await lines(page, "The driver struck");
+  expect(first.left <= 0 && first.top < 0 && first.bottom > 0).toBe(true);
+  await page.locator("#menu").focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  await page.evaluate(() => document.getElementById("menu")!.click());
+  expect(await page.locator("#menu").textContent()).toBe("Menu***");
+  expect(await cardText(id)).toEqual([]);
+});
+
+test("leaves a click on something that covers marked words to the page", async () => {
+  const { page, id } = await label("quote");
+  await page.bringToFront();
+  const [b] = await lines(page, "The driver struck");
+  await page.evaluate((top) => {
+    const bar = document.createElement("div");
+    bar.id = "bar";
+    bar.style.cssText = `position:fixed;left:0;top:${top - 10}px;width:100%;height:60px;background:#eee`;
+    bar.addEventListener("click", () => (bar.dataset.clicked = "yes"));
+    document.body.append(bar);
+  }, b.top);
+  await page.mouse.click(b.left + 40, (b.top + b.bottom) / 2);
+  expect(await cardText(id)).toEqual([]);
+  expect(await page.locator("#bar").getAttribute("data-clicked")).toBe("yes");
+});
+
+test("opens no card for the old story after the page puts new text in the same place", async () => {
+  const { page, id } = await label("story");
+  await page.bringToFront();
+  await page.evaluate(() => {
+    document.querySelector("article h1")!.firstChild!.nodeValue = "City council votes on new budget";
+    for (const p of document.querySelectorAll("article p")) p.firstChild!.nodeValue = "Councillors voted on the budget on Tuesday.";
+  });
+  const boxes = await page.locator("article h1, article p").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+  for (const b of boxes) {
+    for (const x of [b.left - 3, b.left, b.left + 2]) {
+      await page.mouse.click(x, b.top + b.height / 2);
+      expect(await cardText(id)).toEqual([]);
+    }
+  }
+});
+
 test("takes the headline from an h1 before the article, not the site name (bug 7)", async () => {
   expect((await read((await label("h1-outside")).id)).title).toBe(HEADLINE);
 });

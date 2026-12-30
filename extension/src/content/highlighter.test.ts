@@ -20,6 +20,8 @@ beforeEach(() => {
       this.ranges = r;
     }
   };
+  // jsdom has no layout: every range is one line in the window's top left corner
+  Range.prototype.getClientRects = () => [new DOMRect(0, 0, 100, 20)] as unknown as DOMRectList;
   document.head.innerHTML = "";
   // headline outside <article>, body text split across nodes with odd whitespace
   document.body.innerHTML = `
@@ -148,7 +150,7 @@ it("leaves a click on unmarked words alone", () => {
     r.setStart(document.querySelector("h1")!.firstChild!, 1);
     return r;
   };
-  const ev = new MouseEvent("click", { bubbles: true, cancelable: true });
+  const ev = new MouseEvent("click", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 });
   document.body.dispatchEvent(ev);
   expect(ev.defaultPrevented).toBe(false);
 });
@@ -172,7 +174,7 @@ it("shows every mark under the click in one card (bug 10)", () => {
     r.setStart(text, 3);
     return r;
   };
-  document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
   expect(g.__cfl?.cardText()).toEqual([
     { title: "Vehicle shown hitting", body: "first", clearer: ["A driver hit a cyclist on Bloor."], advice: null },
     { title: "Second tag", body: "second", clearer: ["A driver hit a cyclist on Bloor."], advice: null },
@@ -191,7 +193,7 @@ it("a card carries a mark's advice in place of a rewritten sentence", () => {
     r.setStart(text, 3);
     return r;
   };
-  document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
   expect(g.__cfl?.cardText()).toEqual([{ title: "no_agent", body: "why", clearer: [], advice: said }]);
 });
 
