@@ -484,6 +484,17 @@ test("200% text size: nothing is cut off in the popup", async () => {
   await shoot(failed, "popup-technical-details-200");
 });
 
+test("a long web address in a sentence wraps, and the list does not scroll sideways", async () => {
+  const { popup } = await label("long-address.html");
+  await expect(popup.locator(".list")).toContainText("https://example.test/news/releases/verylong");
+  expect(await clipped(popup)).toEqual([]);
+  // the opened explanation repeats the address in its suggested wording
+  const last = rows(popup).last();
+  await last.locator("button.row").click();
+  await expect(last.locator(".detail")).toContainText("https://example.test/news/releases/verylong");
+  expect(await clipped(popup)).toEqual([]);
+});
+
 test("the About page: summary, collapsed sections, links, keyboard, both modes and 200%", async () => {
   const help = await context.newPage();
   await help.setViewportSize({ width: 900, height: 800 });

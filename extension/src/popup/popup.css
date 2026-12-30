@@ -52,6 +52,8 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .list li, .uncounted { border-top: 1px solid var(--line); }
 .row { display: block; width: 100%; text-align: left; background: none; border: none; border-radius: 0; padding: 0.375rem 0; }
 .row:focus-visible { outline-offset: -2px; }
+/* a web address longer than the popup is wide wraps */
+.text, .detail { overflow-wrap: anywhere; }
 .part { display: block; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.1875rem; }
 .tag { display: inline-block; background: var(--tag); border-radius: 0.25rem; padding: 0 0.375rem; margin-right: 0.25rem; }
