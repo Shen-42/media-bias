@@ -86,6 +86,13 @@ def test_no_driver_is_added_to_a_vehicle_without_one(nlp, text):
     assert rw(nlp, text) is None
 
 
+def test_another_vehicle_that_is_parked_does_not_matter(nlp):
+    assert rw(nlp, "A pedestrian was struck by a car that crashed into a parked truck.") == (
+        "The driver of a car that crashed into a parked truck struck a pedestrian."
+    )
+    assert rw(nlp, "A pedestrian was hit by a car parked on a slope.") is None
+
+
 def test_a_vehicle_driving_somewhere_still_gets_its_driver(nlp):
     assert rw(nlp, "A pedestrian was struck by a car that was driving the wrong way.") == (
         "The driver of a car that was driving the wrong way struck a pedestrian."

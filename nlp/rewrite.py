@@ -23,7 +23,7 @@ ACCIDENT_RE = re.compile(r"\b(an? )?(accident)(s?)\b", re.I)
 # Words in a vehicle's phrase that name who drove it, or say that no one did.
 NAMED_OR_NO_DRIVER_RE = re.compile(
     r"\b(?:driven|operated|(?:behind|at) the wheel|driverless|self-driving|autonomous|robotaxis?"
-    r"|waymos?|unoccupied|unattended|unmanned|runaway|parked)\b",
+    r"|waymos?|unoccupied|unattended|unmanned|runaway)\b",
     re.I,
 )
 # What a by-phrase holds, by `hitter`: the words the row uses.
@@ -69,6 +69,7 @@ def _named_or_no_driver(t: Token) -> bool:
     return bool(NAMED_OR_NO_DRIVER_RE.search(_span_text(_np(t)))) or any(
         rules.category(x) == "driver"
         or (x.dep_ == "poss" and x.head.i == t.i)
+        or (x.lower_ == "parked" and x.head.i == t.i)
         or (
             x.lemma_ in ("drive", "operate")
             and any(c.dep_ == "nsubj" and c.lower_ not in rules.RELATIVE for c in x.children)
