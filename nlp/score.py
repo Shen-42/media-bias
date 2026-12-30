@@ -73,6 +73,7 @@ PROJECTILES_AND_WEATHER = {
     "bullet", "gunfire", "gunshot", "shot", "shrapnel", "missile", "rocket", "drone",
     "airstrike", "lightning", "bolt", "tornado", "hurricane", "storm", "hail",
 }  # fmt: skip
+ALSO_NAMES = {"bolt", "lightning", "storm", "hurricane", "rocket"}  # Chevrolet Bolt, Seattle Storm
 
 
 def _undated(text: str) -> str:
@@ -113,7 +114,22 @@ def _hit_by_projectile_or_weather(d: dict, sent) -> bool:
         return False
     imp = rules.find_impact(sent)
     hit = hitter_token(sent, imp)
-    if hit is None or not any(t.lemma_.lower() in PROJECTILES_AND_WEATHER for t in _phrase(hit)):
+    if hit is None:
+        return False
+    phrase = _phrase(hit)
+    first = next((t for t in phrase if t.dep_ != "det"), hit)
+
+    def name(t) -> bool:  # capitalised after another word: "Ford Lightning", not "Lightning"
+        return t.lower_.removesuffix("s") in ALSO_NAMES and t.text[0].isupper() and t.i != first.i
+
+    if not any(t.lemma_.lower() in PROJECTILES_AND_WEATHER and not name(t) for t in phrase):
+        return False
+    # "A storm chaser hit a pedestrian with his truck"
+    if hit.i < imp.verb.i and any(
+        t.lower_ == "with" and any(rules.category(c) == "vehicle" for c in t.children)
+        for t in sent
+        if t.i > imp.verb.i
+    ):
         return False
     # "A driver fleeing gunfire struck a pedestrian": the small parser makes gunfire the subject
     return hit.i > imp.verb.i or not any(

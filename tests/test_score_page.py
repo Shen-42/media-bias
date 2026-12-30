@@ -244,6 +244,8 @@ def test_a_joined_verb_that_is_not_about_harm_adds_no_party(nlp):
         "A cyclist was struck by lightning on the ridge.\nHis car was parked below.",
         "A man was struck by a bolt of lightning beside his truck.",
         "A tornado struck a woman near her van.",
+        "Lightning struck a cyclist near a car.",
+        "Hurricane Milton hit a pedestrian and his car.",
         "A man was hit by stray gunfire near a bus.",
     ],
 )
@@ -259,6 +261,12 @@ def test_a_shooting_or_a_storm_is_not_a_road_collision(nlp, text):
         "A woman was struck by a snow plow.\nThe driver stayed.",
         "A driver fleeing gunfire struck a pedestrian on Main Street.",
         "A pedestrian was struck by a Honda Civic.\nThe driver stayed.",
+        # a car, a team or a person named after one
+        "A Chevrolet Bolt struck and killed a cyclist in Oakland on Friday.\nThe driver stayed.",
+        "A Ford F-150 Lightning struck a pedestrian.\nThe driver stopped.",
+        "A Tampa Bay Lightning forward struck a cyclist with his car.",
+        "A Seattle Storm player hit a pedestrian with her car.",
+        "A storm chaser hit a pedestrian with his truck.",
     ],
 )
 def test_a_vehicle_in_a_storm_or_near_gunfire_is_a_road_collision(nlp, text):
