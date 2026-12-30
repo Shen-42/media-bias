@@ -47,7 +47,8 @@ def _join(a: str, b: str) -> str:
     if not a:
         return b
     if not b or b[0] in ".,;:!?)”":
-        return a.rstrip(" ,–—") + b
+        a = a.rstrip(" ,–—")
+        return a + (b[1:] if a.endswith(".") and b.startswith(".") else b)  # "6 p.m." + "."
     return f"{a} {b}"
 
 

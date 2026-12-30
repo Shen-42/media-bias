@@ -61,6 +61,10 @@ def test_pronoun_object_case(nlp):
             "The man was struck in the crosswalk by a car on Friday.",
             "The driver of a car struck the man in the crosswalk on Friday.",
         ),
+        (
+            "A pedestrian was struck around 6 p.m. by a car.",
+            "The driver of a car struck a pedestrian around 6 p.m.",
+        ),
     ],
 )
 def test_no_stray_comma_or_space_before_punctuation(nlp, text, out):
