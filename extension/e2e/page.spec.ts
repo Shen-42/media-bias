@@ -212,6 +212,17 @@ test("reads the story inside <main> and not the related articles beside it", asy
   await expect(popup.locator(".list")).not.toContainText("falling tree");
 });
 
+test("reads and marks text inside display: contents wrappers, and still leaves out hidden text", async () => {
+  const { page, popup, id } = await label("contents");
+  const got = await read(id);
+  expect(got.text).toContain(FIRST);
+  expect(got.text).toContain(LAST);
+  expect(got.text).not.toContain("Hidden");
+  await expect(popup.locator(".list li")).toHaveCount(4);
+  const marked = await page.evaluate(() => ([...CSS.highlights.values()].flatMap((h) => [...h]) as Range[]).map(String));
+  expect(marked.sort()).toEqual(["A driver", "crash", "pickup truck driver", "the driver"]);
+});
+
 test("reads both halves of a story split across two containers", async () => {
   const { id } = await label("split");
   const got = await read(id);

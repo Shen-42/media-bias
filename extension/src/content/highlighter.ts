@@ -40,7 +40,14 @@ export function installHighlighter(): void {
     const e = el as Element & { checkVisibility?: (o: object) => boolean };
     if (!e.checkVisibility) return true; // not supported (tests): treat as visible
     // Chrome before 121 knows only the first two option names, later versions the last two
-    return e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true });
+    if (e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true })) return true;
+    // display: contents: the element has no box of its own, so Chrome calls it hidden, but
+    // what is in it shows wherever its parent shows its content
+    const s = getComputedStyle(el);
+    const up = el.parentElement;
+    if (s.display !== "contents" || s.visibility !== "visible" || !up) return false;
+    const closed = up.matches("details:not([open])") && el.tagName !== "SUMMARY";
+    return !closed && getComputedStyle(up).contentVisibility !== "hidden" && shown(up);
   }
 
   // With less text than this the popup says it found no article (MIN_TEXT in popup/App.tsx).
