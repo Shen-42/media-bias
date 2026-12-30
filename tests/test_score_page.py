@@ -227,14 +227,14 @@ def test_struck_and_killed_with_a_pronoun_subject_gets_a_report(nlp):
         "A jogger was struck by a vehicle on Main Street on Monday.",
         "A runner was hit by an SUV while crossing Elm Street.",
         "A driver struck and killed a walker on Main Street.",
-        "The driver of a truck struck a rider on Bay Street.",
+        "The driver of a truck struck a rider on Bay Street.\nHer bike was destroyed.",
         "Two joggers were hit by a car on Friday.",
     ],
 )
 def test_a_jogger_runner_walker_or_rider_struck_by_a_vehicle_gets_a_report(nlp, text):
     out = score_page(nlp, nlp, "Police investigate crash", text)
     assert out["page"] == "report"
-    assert text in [s["text"] for s in out["sentences"]]
+    assert text.split("\n")[0] in [s["text"] for s in out["sentences"]]
 
 
 @pytest.mark.parametrize(
@@ -247,6 +247,10 @@ def test_a_jogger_runner_walker_or_rider_struck_by_a_vehicle_gets_a_report(nlp, 
         # a motorcyclist or a horse rider is not a cyclist
         "The rider was struck by a truck on Highway 7.\nHis motorcycle was thrown into the ditch.",
         "The rider was struck by a van on a country lane.\nHer horse was not hurt.",
+        "A rider on a Harley-Davidson was struck by a truck on Highway 7.",
+        "A horseback rider was struck by a pickup truck.",
+        "A rider was struck by a roller coaster car at the theme park.",
+        "An Uber rider was hit by her driver after an argument.",
         # a surname
         "Walker was hit by a truck while in his sedan on Highway 9.",
         "Tom Walker was struck by a truck after his sedan broke down on Highway 9.",
