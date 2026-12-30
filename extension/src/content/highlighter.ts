@@ -391,6 +391,9 @@ export function installHighlighter(): void {
   function onClick(ev: MouseEvent) {
     if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return; // new tab, new window, download
     if (card && ev.composedPath().includes(card)) return;
+    // The end of a drag that selected text. A plain click can also find text selected (Chrome
+    // drops the selection only after the click), so the mouse must have moved too.
+    if (getSelection()?.isCollapsed === false && Math.hypot(ev.clientX - pressed.x, ev.clientY - pressed.y) > 3) return closeCard();
     const at = caret(ev.clientX, ev.clientY);
     const hits = at
       ? marks.filter((m) => {
@@ -416,6 +419,12 @@ export function installHighlighter(): void {
       ev.clientX,
       words,
     );
+  }
+
+  let pressed = { x: 0, y: 0 }; // where the mouse button last went down
+
+  function onDown(ev: MouseEvent) {
+    pressed = { x: ev.clientX, y: ev.clientY };
   }
 
   function onKey(ev: KeyboardEvent) {
@@ -455,6 +464,7 @@ export function installHighlighter(): void {
       style.textContent = css;
       document.head.append(style);
       paint();
+      addEventListener("mousedown", onDown, true);
       document.addEventListener("click", onClick, true);
       // on the window, first in line: a page that stops the key lower down cannot keep the card open
       addEventListener("keydown", onKey, true);
@@ -500,6 +510,7 @@ export function installHighlighter(): void {
       unpaint();
       document.getElementById("cfl-style")?.remove();
       closeCard();
+      removeEventListener("mousedown", onDown, true);
       document.removeEventListener("click", onClick, true);
       removeEventListener("keydown", onKey, true);
       marks = [];

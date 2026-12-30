@@ -561,6 +561,34 @@ test("the card never covers the clicked words, in a short window and at the bott
   }
 });
 
+test("selecting marked words opens no card, and a click on them does, whatever is selected", async () => {
+  const { page, id } = await label("story");
+  await page.bringToFront();
+  const b = await page.evaluate(() => {
+    const ranges = [...CSS.highlights.entries()].filter(([k]) => k.startsWith("cfl-")).flatMap(([, h]) => [...h]) as Range[];
+    return ranges.find((r) => r.startContainer.parentElement?.closest("p"))!.getClientRects()[0].toJSON() as DOMRect;
+  });
+  const y = b.top + b.height / 2;
+  const selected = () => page.evaluate(() => String(getSelection()));
+  await page.mouse.move(b.left + 2, y);
+  await page.mouse.down();
+  await page.mouse.move(b.right - 2, y, { steps: 5 });
+  await page.mouse.up();
+  expect((await selected()).length).toBeGreaterThan(3);
+  expect(await cardText(id)).toEqual([]);
+
+  // text elsewhere, then the story with the marked words in it
+  for (const css of ["header h1", "article"]) {
+    await page.evaluate((s) => getSelection()!.selectAllChildren(document.querySelector(s)!), css);
+    expect(await selected()).not.toBe("");
+    await page.waitForTimeout(600); // not a double click
+    await page.mouse.click(b.left + b.width / 2, y);
+    expect(await cardText(id), css).not.toEqual([]);
+    await page.keyboard.press("Escape");
+    expect(await cardText(id)).toEqual([]);
+  }
+});
+
 test("Escape closes the card on a page that stops keys from reaching the document", async () => {
   const page = await context.newPage();
   await page.addInitScript(() => window.addEventListener("keydown", (e) => e.stopPropagation(), true));
