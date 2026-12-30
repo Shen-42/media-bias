@@ -165,6 +165,9 @@ export function installHighlighter(): void {
     const main = mainText();
     const length = textOf(main, true).length;
     if (length >= MIN_TEXT) return main;
+    // The rest of the page has few paragraphs too: this is a short story beside links or lists.
+    const own = paragraphs(main);
+    if (main !== document.body && own > 0 && paragraphs(document.body) - own < MIN_TEXT) return main;
     anyText = true;
     const other = mainText();
     if (textOf(other, true).length >= MIN_TEXT) return other;

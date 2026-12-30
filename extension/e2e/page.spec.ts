@@ -158,7 +158,7 @@ for (const [fixture, where] of [
   });
 }
 
-for (const fixture of ["brief-latest", "brief-aside", "brief-comments"]) {
+for (const fixture of ["brief-latest", "brief-main", "brief-h1-above", "brief-aside", "brief-comments"]) {
   test(`does not label other text on the page of a story too short to label: ${fixture}`, async () => {
     const { popup, id } = await label(fixture);
     await expect(popup.locator(".status")).toHaveText("We couldn't find article text on this page.");
