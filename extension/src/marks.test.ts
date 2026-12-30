@@ -56,7 +56,7 @@ it("gives each mark its tag's text and the explanation with the marked words", (
 });
 
 it("gives a mark its sentence's rewritten wordings, and nothing for a note without one", () => {
-  expect(marksFor(by("A cyclist was struck by a white"))[0].clearer).toEqual(["The driver of a white pickup truck on Bloor struck a cyclist."]);
+  expect(marksFor(by("A cyclist was struck by a white"))[0].clearer).toEqual(["The driver of a white pickup truck struck a cyclist on Bloor."]);
   expect(clearer(by("Cyclist struck by streetcar"))).toEqual([]);
   expect(clearer(by("A driver struck"))).toEqual([]);
 });

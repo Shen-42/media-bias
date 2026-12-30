@@ -132,6 +132,149 @@ def _shared_subject_clause(v: Token, group: list[Token]) -> bool:
     )
 
 
+# What follows the one hitting and says where or when the crash was. "in" and "on" need a place
+# or a date after them: "in her 40s" and "on his phone" describe the one hitting.
+WHERE_WHEN = {
+    *("at", "near", "outside", "inside", "behind", "beside", "along", "opposite", "between"),
+    *("across", "around", "before", "after", "during"),
+}
+NOT_WHERE = {"wheel", "controls", "helm", "fault", "speed", "speeds", "limit", "mph", "kph", "km"}
+PLACE_RE = re.compile(
+    r"street|road|avenue|boulevard|highway|route|freeway|motorway|expressway|bridge|tunnel|sidewalk"
+    r"|pavement|crosswalk|crossing|intersection|corner|junction|roundabout|lot|driveway|alley|park"
+    r"|trail|path|block|neighbou?rhood|city|town|village|area|district|downtown|end|front|zone"
+    r"|campus|station|stop|square|ramp|beach|county|suburb|yard|[a-z]{1,3}-?\d+",
+    re.I,
+)
+TIME_RE = re.compile(
+    r"(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august"
+    r"|september|october|november|december|morning|afternoon|evening|night|weekend|(?:19|20)\d\d"
+    r"|today|yesterday|tonight|moments?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|[ap]\.?m\.?"
+    r"|earlier|later|ago",
+    re.I,
+)
+# In a phrase that looks like a place or a time, these say it is about the one hitting:
+# "near the end of her shift", "on Main Street speeding away", "at the front of a convoy".
+STRIKERS_OWN = {
+    *("shift", "break", "job", "jobs", "retirement", "courts", "charge", "arrest", "trial"),
+    *("attack", "convoy", "him", "them", "speeding", "fleeing", "turning", "racing"),
+    *("texting", "heading"),
+}
+AGE_RE = re.compile(r"\d0s|teens|twenties|thirties|forties|fifties|sixties|seventies|eighties")
+CARRIED = {"phone", "cellphone", "mobile", "bike", "bicycle", "scooter"}
+HIS_HER = {"his", "her", "their"}
+CLAUSES = {"acl", "relcl", "advcl", "ccomp", "parataxis", "appos"}
+
+
+def _has_owner(tokens: list[Token]) -> bool:
+    return any(t.lower_ in HIS_HER for t in tokens)
+
+
+def _describes_striker(prep: Token, agent: Token) -> bool:
+    """'with no licence', and after a person 'in her 40s', 'on his phone', 'in a pickup truck'. A
+    vehicle has no age, phone or bike: in "hit by a car on his bike" they are the struck one's."""
+    return prep.lower_ in ("with", "without", "from", "of") or (
+        prep.lower_ in ("in", "on", "inside")
+        and rules.category(agent) != "vehicle"
+        and any(
+            AGE_RE.fullmatch(c.lower_) or c.lower_ in CARRIED or rules.category(c) == "vehicle"
+            for c in prep.children
+            if c.dep_ == "pobj"
+        )
+    )
+
+
+def _says_where_or_when(t: Token, agent: Token) -> bool:
+    if t.dep_ != "prep":  # "by a car Monday night"
+        return bool(TIME_RE.fullmatch(t.text))
+    obj = next((c for c in t.children if c.dep_ == "pobj"), None)
+    if obj is None or _describes_striker(t, agent):
+        return False
+    if TIME_RE.fullmatch(obj.text) or PLACE_RE.fullmatch(obj.lemma_):
+        return t.lower_ in WHERE_WHEN | {"in", "on", "under"}
+    if t.lower_ in WHERE_WHEN:
+        # "a man around 40", "a driver between the ages of 20 and 30"
+        return (
+            obj.lower_ not in NOT_WHERE
+            and not obj.like_num
+            and not any(x.lower_ in ("old", "age", "ages") for x in t.subtree)
+        )
+    # A vehicle has no "his bike" and is not "on Ritalin": the words are about the one struck or
+    # name a place. After a person ("a man in a Honda") they may describe the one hitting.
+    return (
+        t.lower_ in ("in", "on")
+        and rules.category(agent) == "vehicle"
+        and (
+            _has_owner(list(obj.children))
+            or (obj.pos_ == "PROPN" and not any(c.dep_ == "det" for c in obj.children))
+        )
+    )
+
+
+def _about_striker(moved: list[Token], agent: Token) -> bool:
+    """Whether words after a place are about the one hitting: ', drunk', 'turning right', or a
+    make in 'inside a stolen Honda'."""
+    obj = next((c for c in moved[0].children if c.dep_ == "pobj"), None)
+    return (
+        any(
+            t.lower_ in STRIKERS_OWN
+            or t.tag_ in ("VBG", "VBN")
+            or (t.pos_ == "ADJ" and t.i > t.head.i)
+            for t in moved
+        )
+        or (obj is not None and obj.pos_ == "PRON")
+        or (moved[0].lower_ == "in" and len(moved) == 2 and moved[1].lower_ == "park")
+        or (
+            moved[0].lower_ == "inside"
+            and rules.category(agent) != "vehicle"
+            and obj is not None
+            and obj.pos_ == "PROPN"
+            and any(c.lower_ in ("a", "an") for c in obj.children)
+        )
+    )
+
+
+def _place_or_time(agent: Token) -> list[Token]:
+    """The end of the agent's phrase that says where or when: 'on King Street' in 'a car on King
+    Street'. The parse hangs it on the agent, where it would move to the driver."""
+    phrase = _np(agent)
+    for t in phrase:
+        on_striker = t.head.i == agent.i or rules.category(t.head) in ("vehicle", "driver")
+        if t.i < agent.i or not on_striker or not _says_where_or_when(t, agent):
+            continue
+        start = t.left_edge.i
+        moved = [x for x in phrase if x.i >= start]
+        if _about_striker(moved, agent):
+            return []
+        # Left alone: a place inside a clause about the vehicle ("a truck that ran a light on Main
+        # Street"), or one with more about the striker after it ("on Elm Street, which then fled").
+        if any(x.dep_ in CLAUSES for x in phrase if x.i > agent.i) or any(
+            (x.dep_ == "prep" and x.lower_ not in ("of", "from") and _describes_striker(x, agent))
+            or (x.dep_ == "conj" and rules.category(x))  # "on Elm Street and a truck"
+            or (
+                x.head.i < start
+                and not x.is_punct
+                and x.i != t.i
+                and not _says_where_or_when(x, agent)
+            )
+            for x in moved
+        ):
+            return []
+        return moved
+    return []
+
+
+def _unclear_owner(agent: Token, kept: list[Token]) -> bool:
+    """Whether 'his' or 'her' in the words left with the striker may be the struck person's."""
+    if rules.category(agent) == "vehicle":
+        return _has_owner(kept)
+    return any(
+        t.dep_ == "prep" and not _describes_striker(t, agent) and _has_owner(_np(t))
+        for t in kept
+        if t.i > agent.i and t.head.dep_ not in CLAUSES
+    )
+
+
 def _verb_group(v: Token) -> list[Token]:
     """Participle plus its particle and coordinated participles: 'struck and killed'."""
     group = [v] + [c for c in v.children if c.dep_ == "prt"]
@@ -177,7 +320,7 @@ def passive_rewrite(sent: Span) -> str | None:
     adverbs = [t for t in between if t.dep_ in ("advmod", "neg")]
     group = _verb_group(v)
     # the by-agent may hang on the last coordinated verb: "struck and killed by a vehicle"
-    agent, by = None, None
+    agent, by, place = None, None, []
     for g in reversed(group):
         agent = rules._agent(g)
         if agent is not None:
@@ -187,6 +330,12 @@ def passive_rewrite(sent: Span) -> str | None:
                 # killed by a bus"): no safe rewrite
                 return None
             break
+    if agent is None and any(
+        t.lower_ == "by"
+        and (t.head in group or any(rules.category(x) in ("vehicle", "driver") for x in t.subtree))
+        for t in sent[group[-1].i + 1 - sent.start :]
+    ):
+        return None  # "hit by a car minutes earlier": the parse lost the one hitting
     if agent is not None:
         cat = rules.category(agent)
         if cat == "vehicle" and _named_or_no_driver(agent):
@@ -200,6 +349,19 @@ def passive_rewrite(sent: Span) -> str | None:
             return None  # a pronoun too: "struck by him" would give "Him struck her"
         if striker.count("(") != striker.count(")"):
             return None  # the parse cut a bracket in two
+        place = _place_or_time(agent)
+        if _unclear_owner(agent, [t for t in _np(agent) if t not in place]):
+            return None  # "by a driver on his way home"
+        # The parse can hang the striker's own words on the verb: "by a driver outside a bar with
+        # no licence". They would then describe the one struck.
+        for c in (c for g in group for c in g.children if c.left_edge.i == by.right_edge.i + 1):
+            if c.dep_ == "prep" and c.lower_ != "from" and _describes_striker(c, agent):
+                return None
+            if c.dep_ == "prep" and cat != "vehicle" and _has_owner(_np(c)):
+                if not _says_where_or_when(c, agent):
+                    return None
+        if place:
+            striker = striker.rstrip(",").removesuffix(_span_text(place)).rstrip(" ,")
     else:
         striker = "a driver"
     # "struck and killed while crossing", "struck after leaving a bar": the subjectless clause
@@ -227,7 +389,8 @@ def passive_rewrite(sent: Span) -> str | None:
     # the words on each side of the by-phrase: "from behind" and "." in "hit from behind by a car."
     cut = by.i if by is not None else group[-1].i
     tail = _join(
-        _span_text([t for t in rest if t.i < cut]), _span_text([t for t in rest if t.i > cut])
+        _span_text([t for t in rest if t.i < cut]),
+        _join(_span_text(place), _span_text([t for t in rest if t.i > cut])),
     )
     verbs = " ".join(PAST.get(t.text.lower(), t.text) for t in group)
     prefix = _span_text([t for t in sent if t.i < obj[0].i])
