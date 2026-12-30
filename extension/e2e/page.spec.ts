@@ -524,6 +524,24 @@ test("takes the headline from the page title without the site name", async () =>
   expect((await read((await label("title-suffix")).id)).title).toBe(HEADLINE);
 });
 
+for (const fixture of ["h1-br", "og-suffix"]) {
+  test(`counts and marks the headline once: ${fixture}`, async () => {
+    const { page, popup, id } = await label(fixture);
+    expect((await read(id)).title).toBe(HEADLINE);
+    await expect(popup.locator(".status")).toHaveText("3 of 4 crash sentences show a driver doing the hitting.");
+    await expect(popup.locator(".list li")).toHaveCount(4);
+    const marked = await page.evaluate(() => ([...CSS.highlights.values()].flatMap((h) => [...h]) as Range[]).map(String));
+    expect(marked.sort()).toEqual(["A driver", "crash", "pickup truck driver", "the driver"]);
+  });
+}
+
+test("keeps the whole og:title when the story repeats only a short part of it", async () => {
+  const { page, id } = await label("og-suffix");
+  const title = "Toronto | Cyclist struck by a driver on Queen Street";
+  await page.evaluate((t) => document.querySelector("meta[property='og:title']")!.setAttribute("content", t), title);
+  expect((await read(id)).title).toBe(title);
+});
+
 test("does not read a filled textarea or a text field", async () => {
   const { popup, id } = await label("textarea");
   const got = await read(id);

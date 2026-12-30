@@ -132,7 +132,8 @@ export function installHighlighter(): void {
     let block: Element | null | undefined;
     walk(root, story, (n) => {
       if (n.nodeType !== Node.TEXT_NODE) {
-        if ((n as Element).tagName === "BR") out += "\n";
+        // a heading stays on one line: the labeler drops a line only when it equals the headline
+        if ((n as Element).tagName === "BR") out += (n as Element).closest("h1,h2,h3,h4,h5,h6") ? " " : "\n";
         return;
       }
       let b: Element | null = n.parentElement;
@@ -192,7 +193,14 @@ export function installHighlighter(): void {
     const fromH1 = h ? textOf(h, false).replace(/\n/g, " ").trim() : "";
     if (fromH1) return fromH1;
     const og = document.querySelector('meta[property="og:title"]')?.getAttribute("content")?.trim();
-    if (og) return og;
+    if (og) {
+      // "Headline | Site name" above a story that has the headline alone: take the story's line,
+      // or it is counted twice. Only a line that is most of og:title, not a section name.
+      const own = textOf(root, true)
+        .split("\n")
+        .find((l) => og.startsWith(l) && /^ [|–—-] /.test(og.slice(l.length)) && 2 * l.length > og.length);
+      return own ?? og;
+    }
     // the page title without the site name: the part after the last separator
     const t = document.title;
     const cut = Math.max(t.lastIndexOf(" | "), t.lastIndexOf(" - "), t.lastIndexOf(" – "));
