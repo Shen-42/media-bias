@@ -245,6 +245,15 @@ test("takes the headline from og:title when there is no h1", async () => {
   expect((await read((await label("og-title")).id)).title).toBe(HEADLINE);
 });
 
+for (const fixture of ["h1-aside", "h1-site-name"]) {
+  test(`takes the story's own h1 as the headline: ${fixture}`, async () => {
+    const { popup, id } = await label(fixture);
+    expect((await read(id)).title).toBe(HEADLINE);
+    await expect(popup.locator(".status")).toHaveText("3 of 4 crash sentences show a driver doing the hitting.");
+    await expect(popup.locator(".list li").first().locator(".part")).toHaveText("Headline");
+  });
+}
+
 test("takes the headline from the page title without the site name", async () => {
   expect((await read((await label("title-suffix")).id)).title).toBe(HEADLINE);
 });
