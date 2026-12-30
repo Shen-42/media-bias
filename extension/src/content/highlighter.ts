@@ -366,6 +366,7 @@ export function installHighlighter(): void {
   }
 
   function onClick(ev: MouseEvent) {
+    if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return; // new tab, new window, download
     if (card && ev.composedPath().includes(card)) return;
     const at = caret(ev.clientX, ev.clientY);
     const hits = at
