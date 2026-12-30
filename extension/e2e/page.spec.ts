@@ -416,3 +416,14 @@ test("the manifest check fails on the test build, so it cannot be zipped", () =>
   expect(output).toContain("manifest has host_permissions");
   expect(output).toContain("contains the test hook marker");
 });
+
+test("the flash on a clicked sentence ends when another is clicked right after it, on a dark and a light background", async () => {
+  const { page, popup } = await label("dark-top");
+  const flashes = async () => (await marks(page)).filter((name) => name.endsWith("flash"));
+  const click = (text: string) => popup.locator(".list li", { hasText: text }).locator("button.row").click();
+  await click(LAST);
+  await expect.poll(flashes, { timeout: 5000 }).toEqual(["cfl-flash"]);
+  await click(HEADLINE);
+  await expect.poll(flashes, { timeout: 5000 }).toContain("cfl-dark-flash");
+  await expect.poll(flashes, { timeout: 5000 }).toEqual([]);
+});
