@@ -442,6 +442,8 @@ export function installHighlighter(): void {
       const H = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
       if (reg && H) {
         const flash = nameFor(r, "flash");
+        // the last flash may have the other name, and its timer is cancelled below
+        for (const name of ["cfl-flash", "cfl-dark-flash"]) reg.delete(name);
         reg.set(flash, new H(r));
         clearTimeout(flashTimer);
         flashTimer = setTimeout(() => reg.delete(flash), 1500);
