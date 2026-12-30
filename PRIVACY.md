@@ -8,7 +8,7 @@ Crash Framing Labels does not collect, send, sell or share any data. It has no s
 
 The extension reads nothing until you click its toolbar button. When you do, it reads these things from the tab you are viewing:
 
-- the article text. Among the page's `<article>` and `<main>` elements, it takes the one with the most paragraph text, then the innermost one inside it that still holds at least 70% of that text. If the page has neither element, it uses the whole page.
+- the article text. Among the page's `<article>` and `<main>` elements, it takes the one with the most paragraph text, then the innermost one inside it that still holds at least 70% of that text. If the page has neither element, it uses the whole page. If those elements have no paragraphs, it compares all their visible text. If the element it chose has fewer than 200 characters of visible text, it looks again, counting all visible text and not only paragraphs, here and in the rules below. If it still finds too little, it uses the whole page.
 - the headline: the `<h1>` inside that text; if there is none, the nearest `<h1>` before it; if there is none, the page's `og:title`; if there is none, the page title with the site name removed
 - the page's language code (for example `en`) and whether the page is a PDF
 - the page address, only to tell whether the tab still shows the page that was read and whether a saved result (below) belongs to it
