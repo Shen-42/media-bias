@@ -291,7 +291,8 @@ def score_page(nlp_sm, nlp_trf, title: str, text: str) -> dict:
 
     `page` is "report" (a crash involving a pedestrian or cyclist), "car_only" (a crash
     story with no pedestrian or cyclist found) or "none". Sentences and the summary are
-    returned only for "report".
+    returned only for "report". Spans are in UTF-16 units; a sentence's own `start` and `end`
+    stay in Python characters, because eval/extension_rows.py matches them with `split`.
     """
     kept = [
         (d, sent, imp)
@@ -303,11 +304,26 @@ def score_page(nlp_sm, nlp_trf, title: str, text: str) -> dict:
     body = clean_body(title, text)
     if crash.is_crash_article([_filter_text(d) for d, _, _ in kept], title, body):
         sentences = [d for d, _, _ in kept]
-        return {"page": "report", "sentences": sentences, "summary": summarize(sentences)}
+        return {
+            "page": "report",
+            "sentences": [_utf16_spans(d) for d in sentences],
+            "summary": summarize(sentences),
+        }
     car_only = crash.MOTOR_RE.search(f"{title} {body}") and any(
         _has_road_party(sent, imp) for _, sent, imp in kept
     )
     return {"page": "car_only" if car_only else "none", "sentences": [], "summary": None}
+
+
+def _utf16_spans(d: dict) -> dict:
+    """The sentence with its spans in UTF-16 units, the way the extension's JavaScript counts
+    characters: an emoji is two there and one here."""
+
+    def units(i: int) -> int:
+        return i + sum(c > "\uffff" for c in d["text"][:i])
+
+    spans = [{**sp, "start": units(sp["start"]), "end": units(sp["end"])} for sp in d["spans"]]
+    return {**d, "spans": spans}
 
 
 def _token_span(pattern: str, toks) -> dict | None:
