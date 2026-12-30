@@ -127,11 +127,24 @@ def _recased(text: str) -> str:
     return out if len(out) == len(text) else text
 
 
+# The quotations quotes.quote_spans finds, and before them a straight mark right after a digit.
+INCH_OR_QUOTE = re.compile(r'(?<=\d)"|("[^"\n]*"?|“[^”\n]*”?|«[^»\n]*»?)')
+
+
+def _without_inch_marks(text: str) -> str:
+    """The text with the mark of 6'2" blanked out, so it does not open a quotation. A mark
+    that closes one ("He was 19") stays, and so does every offset."""
+    return INCH_OR_QUOTE.sub(lambda m: m[1] or " ", text)
+
+
 def _scored(nlp_sm, nlp_trf, title: str, text: str, lang: str = "en", recase: bool = False):
     """Each crash sentence as (result dict, parsed sentence, impact)."""
     R, cand = (rules_fr, rules_fr.CANDIDATE_RE) if lang == "fr" else (rules, CANDIDATE_RE)
     body = clean_body(title, text)
-    spans = {"headline": quotes.quote_spans(title or ""), "body": quotes.quote_spans(body)}
+    spans = {
+        "headline": quotes.quote_spans(_without_inch_marks(title or "")),
+        "body": quotes.quote_spans(_without_inch_marks(body)),
+    }
     for s in split(nlp_sm, title, body):
         if not cand.search(s["text"]):
             continue
