@@ -13,7 +13,8 @@ export type SpanName = "no_agent" | "hitter" | "vru_as_actor" | "accident_term" 
 export interface ScoredSentence {
   part: "headline" | "body";
   text: string;
-  // position in the cleaned article text (0 for the headline)
+  // position in the cleaned article text (0 for the headline), in Python characters: an
+  // emoji is one. Not for slicing here; the spans are in JavaScript's units.
   start: number;
   end: number;
   why: string;
