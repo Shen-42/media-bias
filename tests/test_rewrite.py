@@ -37,6 +37,45 @@ def test_pronoun_object_case(nlp):
     assert out == "A man is in hospital after the driver of a vehicle struck him."
 
 
+@pytest.mark.parametrize(
+    ("text", "out"),
+    [
+        ("The man, 45, was struck by a car.", "The driver of a car struck the man, 45."),
+        (
+            "The man, 45, was struck by a car, police said.",
+            "The driver of a car struck the man, 45, police said.",
+        ),
+        (
+            "The man, 45, was struck by a car on Monday.",
+            "The driver of a car struck the man, 45, on Monday.",
+        ),
+        (
+            "The cyclist was hit from behind by a car.",
+            "The driver of a car hit the cyclist from behind.",
+        ),
+        (
+            "The man was struck in the crosswalk by a car, police said.",
+            "The driver of a car struck the man in the crosswalk, police said.",
+        ),
+        (
+            "The man was struck in the crosswalk by a car on Friday.",
+            "The driver of a car struck the man in the crosswalk on Friday.",
+        ),
+        (
+            "A pedestrian was struck around 6 p.m. by a car.",
+            "The driver of a car struck a pedestrian around 6 p.m.",
+        ),
+    ],
+)
+def test_no_stray_comma_or_space_before_punctuation(nlp, text, out):
+    assert rw(nlp, text) == out
+
+
+def test_no_rewrite_that_opens_with_him_or_splits_a_bracket(nlp):
+    assert rw(nlp, "She was struck by him.") is None  # "Him struck her."
+    assert rw(nlp, "The man was hit by a car (a blue Honda).") is None
+
+
 def test_vehicle_subject_rewrite(nlp):
     assert rw(nlp, "A truck struck a cyclist on King Street.") == (
         "The driver of a truck struck a cyclist on King Street."

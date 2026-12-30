@@ -42,6 +42,16 @@ def _span_text(tokens: list[Token]) -> str:
     return "".join(t.text_with_ws for t in tokens).strip()
 
 
+def _join(a: str, b: str) -> str:
+    """Two pieces of a sentence, with no space, comma or dash left before closing punctuation."""
+    if not a:
+        return b
+    if not b or b[0] in ".,;:!?)”":
+        a = a.rstrip(" ,–—")
+        return a + (b[1:] if a.endswith(".") and b.startswith(".") else b)  # "6 p.m." + "."
+    return f"{a} {b}"
+
+
 def _contiguous(tokens: list[Token]) -> bool:
     idx = [t.i for t in tokens]
     return idx == list(range(min(idx), max(idx) + 1))
@@ -150,10 +160,12 @@ def passive_rewrite(sent: Span) -> str | None:
         agent_text = _lower_first(_span_text(_np(agent)), _np(agent)[0])
         if cat == "vehicle":
             striker = _driver_of(agent)
-        elif cat in ("driver", "person", "pronoun"):
+        elif cat in ("driver", "person"):
             striker = agent_text
         else:
-            return None
+            return None  # a pronoun too: "struck by him" would give "Him struck her"
+        if striker.count("(") != striker.count(")"):
+            return None  # the parse cut a bracket in two
     else:
         striker = "a driver"
     # "struck while crossing": the subjectless clause would attach to the driver.
@@ -164,6 +176,11 @@ def passive_rewrite(sent: Span) -> str | None:
         return None
     skip = {t.i for t in _np(by)} if by is not None else set()
     rest = [t for t in sent if t.i > group[-1].i and t.i not in skip]
+    # the words on each side of the by-phrase: "from behind" and "." in "hit from behind by a car."
+    cut = by.i if by is not None else group[-1].i
+    tail = _join(
+        _span_text([t for t in rest if t.i < cut]), _span_text([t for t in rest if t.i > cut])
+    )
     verbs = " ".join(PAST.get(t.text.lower(), t.text) for t in group)
     prefix = _span_text([t for t in sent if t.i < obj[0].i])
     parts = [
@@ -173,11 +190,8 @@ def passive_rewrite(sent: Span) -> str | None:
         verbs,
         OBJECT_PRONOUN.get(_span_text(obj).lower()) or _lower_first(_span_text(obj), obj[0]),
     ]
-    out = " ".join(p for p in parts if p)
-    tail = _span_text(rest)
-    if tail and tail[0] not in ".,;:!?":
-        out += " "
-    return re.sub(r"\s+", " ", out + tail).strip()
+    out = _join(" ".join(p for p in parts if p), tail)
+    return re.sub(r"\s+", " ", out).strip()
 
 
 def vehicle_subject_rewrite(sent: Span) -> str | None:
