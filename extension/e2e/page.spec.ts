@@ -179,6 +179,14 @@ test("keeps blocks and table cells on separate lines, and inline text on one", a
   await expect(popup.locator(".list li")).toHaveCount(5);
 });
 
+test("keeps a sentence with a link whole in a flex list item", async () => {
+  const { popup, id } = await label("flex-lines");
+  const lines = (await read(id)).text.split("\n");
+  expect(lines).toContain(FIRST);
+  expect(lines.slice(-2)).toEqual(["Jane Doe", "City Daily"]);
+  await expect(popup.locator(".list li")).toHaveCount(4);
+});
+
 test("reads every entry of a live blog", async () => {
   const { popup, id } = await label("liveblog");
   const got = await read(id);

@@ -78,6 +78,10 @@ export function installHighlighter(): void {
   // floated or positioned <span> a block, but that can be a drop cap in the middle of a sentence.
   function ownLine(el: Element): boolean {
     if (BLOCK.has(el.tagName)) return true;
+    // In a flex or grid line, a link or bold word is called a block too, though it is part of
+    // the sentence when the line has text of its own.
+    const up = el.parentElement;
+    if (up && /flex|grid/.test(getComputedStyle(up).display) && [...up.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n as Text).data.trim())) return false;
     const s = getComputedStyle(el);
     return !/^(inline|contents|ruby|none)/.test(s.display) && s.float === "none" && !/^(absolute|fixed)$/.test(s.position);
   }
