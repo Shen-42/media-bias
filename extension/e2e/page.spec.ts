@@ -277,6 +277,37 @@ const MESSAGES: [fixture: string, message: string][] = [
   ["french", "This page is in French. This tool reads English only."],
   ["short", "We couldn't find article text on this page."],
 ];
+test("reads a page whose language code is a mistaken spelling of English, and still refuses French", async () => {
+  const openAs = async (lang: string) => {
+    const page = await context.newPage();
+    await page.goto(`${base}/story.html?${lang}`);
+    await page.evaluate((l) => (document.documentElement.lang = l), lang);
+    const id = await tabId(page);
+    return { page, id, popup: await openPopup(id) };
+  };
+  const { page, id, popup } = await openAs("en_US");
+  await expect(popup.locator(".status")).toHaveText("3 of 4 crash sentences show a driver doing the hitting.");
+  const codes: [written: string, read: string][] = [
+    ["en_GB", "en"],
+    [" en-US ", "en"],
+    ["eng", "en"],
+    ["English", "en"],
+    ["{{lang}}", "en"],
+    ["", "en"],
+    ["fr_CA", "fr"],
+    ["FR", "fr"],
+    ["es-419", "es"],
+    ["zh_Hant_TW", "zh"],
+    ["Deutsch", "deutsch"],
+  ];
+  for (const [written, code] of codes) {
+    await page.evaluate((l) => (document.documentElement.lang = l), written);
+    expect((await read(id)).lang, written).toBe(code);
+  }
+  const french = await openAs("fr_CA");
+  await expect(french.popup.locator(".status")).toHaveText("This page is in French. This tool reads English only.");
+});
+
 for (const [fixture, message] of MESSAGES) {
   test(`gives the message for ${fixture}, with no badge, marks or saved result`, async () => {
     const { page, popup, id } = await label(fixture);
