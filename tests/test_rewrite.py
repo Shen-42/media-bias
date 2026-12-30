@@ -32,6 +32,37 @@ def test_vehicle_agent_becomes_driver_of_vehicle(nlp):
     assert rw(nlp, "A cyclist was hit by a car.") == "The driver of a car hit a cyclist."
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Police say the man may have been struck by a vehicle.",
+        "The woman might have been hit by a truck.",
+        "She would have been struck by a car if she had stepped out.",
+        "More cyclists will be hit by cars this year.",
+        "A man may have been struck near the park.",
+        "The cyclist was not hit by a car.",
+        "The cyclist wasn't hit by a car.",
+        "The cyclist wasn’t hit by a car.",
+    ],
+)
+def test_a_possible_or_denied_hit_is_not_rewritten_as_fact(nlp, text):
+    assert R.suggest(next(nlp(text).sents))[0]["note"]
+    assert rw(nlp, text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "out"),
+    [
+        ("A car may have hit a cyclist.", "The driver of a car may have hit a cyclist."),
+        ("A car did not hit a cyclist.", "The driver of a car did not hit a cyclist."),
+        ("The man was never struck by a car.", "The driver of a car never struck the man."),
+        ("The man was reportedly hit by a car.", "The driver of a car reportedly hit the man."),
+    ],
+)
+def test_a_rewrite_keeps_the_sentence_s_doubt_or_denial(nlp, text, out):
+    assert rw(nlp, text) == out
+
+
 def test_pronoun_object_case(nlp):
     out = rw(nlp, "A man is in hospital after he was struck by a vehicle.")
     assert out == "A man is in hospital after the driver of a vehicle struck him."
