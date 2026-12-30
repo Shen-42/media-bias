@@ -328,6 +328,16 @@ for (const fixture of ["comments-open", "has-related"]) {
   });
 }
 
+test("finds and marks crash words that hold soft hyphens or zero-width spaces", async () => {
+  const { page, popup, id } = await label("soft-hyphens");
+  const got = await read(id);
+  expect(got.title).toBe(HEADLINE);
+  expect(got.text).toContain(FIRST);
+  await expect(popup.locator(".status")).toHaveText("3 of 4 crash sentences show a driver doing the hitting.");
+  const marked = await page.evaluate(() => ([...CSS.highlights.values()].flatMap((h) => [...h]) as Range[]).map(String));
+  expect(marked.sort()).toEqual(["A dri\u00adver", "crash", "pickup truck dri\u00adver", "the dri\u00adver"]);
+});
+
 test("reads a block whose class is commentary, and not the comments", async () => {
   const { id } = await label("commentary");
   const got = await read(id);
