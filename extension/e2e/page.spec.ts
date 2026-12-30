@@ -250,6 +250,38 @@ test("skips hidden text and a transparent copy, and keeps paragraphs apart", asy
   expect(inGhost).toBe(false);
 });
 
+const HIDE: [how: string, css: string][] = [
+  ["display: none", "#last { display: none; }"],
+  ["visibility: hidden", "#last { visibility: hidden; }"],
+  ["a closed <details>", ""],
+];
+for (const [how, css] of HIDE) {
+  test(`says so, and leaves the page where it is, when a clicked sentence is now hidden by ${how}`, async () => {
+    const { page, popup } = await label("fold");
+    if (css) await page.addStyleTag({ content: css });
+    else await page.locator("summary").click();
+    await expect(page.locator("#last")).toBeHidden();
+    await page.evaluate(() => scrollTo(0, 1000));
+    await popup.locator(".list li", { hasText: LAST }).locator("button.row").click();
+    await expect(popup.getByText("We couldn't find this sentence on the page.")).toBeVisible({ timeout: 5000 });
+    await page.waitForTimeout(500); // a scroll would have started by now
+    expect(await page.evaluate(() => scrollY)).toBe(1000);
+  });
+}
+
+for (const [how, css] of [
+  ["is see-through until it is on screen", "#last { opacity: 0; }"],
+  ["is in an element with no box of its own", "#last { display: contents; }"],
+]) {
+  test(`still scrolls to a clicked sentence that ${how}`, async () => {
+    const { page, popup } = await label("fold");
+    await page.addStyleTag({ content: css });
+    await popup.locator(".list li", { hasText: LAST }).locator("button.row").click();
+    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 5000 }).toBeGreaterThan(1000);
+    await expect(popup.getByText("We couldn't find this sentence on the page.")).toHaveCount(0);
+  });
+}
+
 test("opens the card and does not follow the link when marked words are inside a link (bug 8)", async () => {
   const { page, id } = await label("link");
   const url = page.url();

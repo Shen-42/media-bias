@@ -464,6 +464,12 @@ export function installHighlighter(): void {
       const r = sentenceRanges[i];
       // a range collapses when the page removes its text after it was marked
       if (!r || r.collapsed || !r.startContainer.isConnected) return false;
+      // the page can also hide it, for example in a closed <details>. Opacity does not count:
+      // some pages fade text in only once it is on screen.
+      let box = r.startContainer.parentElement;
+      // a display: contents element has no box of its own, though its text shows
+      while (box && getComputedStyle(box).display === "contents") box = box.parentElement;
+      if (box?.checkVisibility?.({ checkVisibilityCSS: true, visibilityProperty: true }) === false) return false;
       const rect = r.getBoundingClientRect();
       let top = rect.top;
       // on some pages body, main or another box scrolls: scroll each one, innermost first
