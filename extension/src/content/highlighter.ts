@@ -5,6 +5,8 @@ export interface Highlighter {
   read(): PageText;
   // `css` styles the marks (markStyles.ts): one ::highlight(cfl-<tag>) rule per tag
   show(sentences: PageSentence[], css: string): { found: number; total: number };
+  // what the last show() gave, when the marks it made are all still there
+  shown(): { found: number; total: number } | null;
   scrollTo(index: number): boolean;
   clear(): void;
   // the open card's text, for tests (the card is in a closed shadow root)
@@ -228,6 +230,7 @@ export function installHighlighter(): void {
 
   let marks: { range: Range; mark: Mark }[] = [];
   let sentenceRanges: (Range | null)[] = [];
+  let last: { found: number; total: number } | null = null;
   let card: HTMLElement | null = null;
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -565,7 +568,13 @@ export function installHighlighter(): void {
       document.addEventListener("click", onClick, true);
       // on the window, first in line: a page that stops the key lower down cannot keep the card open
       addEventListener("keydown", onKey, true);
-      return { found, total: sentences.length };
+      last = { found, total: sentences.length };
+      return last;
+    },
+    shown() {
+      // a range collapses when the page removes its text
+      const there = [...marks.map((m) => m.range), ...sentenceRanges].every((r) => !r || (!r.collapsed && r.startContainer.isConnected));
+      return there && document.getElementById("cfl-style") ? last : null;
     },
     scrollTo(i) {
       const r = sentenceRanges[i];
