@@ -123,10 +123,20 @@ export function installHighlighter(): void {
   }
 
   function headlineH1(root: Element): Element | undefined {
-    const h1s = [...document.querySelectorAll("h1")].filter((h) => !h.closest(SKIP) && shown(h));
-    const inside = h1s.find((h) => root.contains(h));
-    const before = h1s.filter((h) => h.compareDocumentPosition(root) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
-    return inside ?? before;
+    const inStory = (el: Element) => {
+      if (el.closest(SKIP) || !shown(el)) return false;
+      for (let p = el.parentElement; p && p !== root && p !== document.body; p = p.parentElement) if (notStory(p)) return false;
+      return true;
+    };
+    const h1s = [...document.querySelectorAll("h1")].filter(inStory);
+    const lastBefore = (el: Element) => h1s.filter((h) => h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+    if (root === document.body) {
+      // The whole page can start with a site name in an h1: take the last h1 before the first
+      // paragraph that is longer than a tagline or a date. Own judgment, not a Chrome rule.
+      const first = [...root.querySelectorAll("p")].find((p) => (p.textContent ?? "").trim().length >= 80 && inStory(p));
+      return (first && lastBefore(first)) ?? h1s[0];
+    }
+    return h1s.find((h) => root.contains(h)) ?? lastBefore(root);
   }
 
   function headline(root: Element): string {
