@@ -57,7 +57,8 @@ export function installHighlighter(): void {
 
   // Characters of visible paragraph text under an element.
   function paragraphs(el: Element): number {
-    if (anyText) return visibleText(el, false);
+    // on the second look, only an element with the headline in it can be the story's own container
+    if (anyText && el.querySelector("h1")) return visibleText(el, false);
     let n = 0;
     for (const p of el.querySelectorAll("p")) {
       if (!p.closest(SKIP) && shown(p)) n += (p.textContent ?? "").replace(/\s+/g, "").length;
@@ -167,8 +168,10 @@ export function installHighlighter(): void {
     anyText = true;
     const other = mainText();
     if (textOf(other, true).length >= MIN_TEXT) return other;
+    // An element with text and an h1 of its own is a short story: the rest of the page is not it.
+    const brief = main !== document.body && length > 0 && main.querySelector("h1");
     // the page must hold a story's worth of text besides the element, not a few stray words
-    if (textOf(document.body, true).length >= length + MIN_TEXT) return document.body;
+    if (!brief && textOf(document.body, true).length >= length + MIN_TEXT) return document.body;
     // nothing better: the first choice, measured in the first way again
     anyText = false;
     return mainText();

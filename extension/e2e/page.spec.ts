@@ -158,6 +158,16 @@ for (const [fixture, where] of [
   });
 }
 
+for (const fixture of ["brief-latest", "brief-aside", "brief-comments"]) {
+  test(`does not label other text on the page of a story too short to label: ${fixture}`, async () => {
+    const { popup, id } = await label(fixture);
+    await expect(popup.locator(".status")).toHaveText("We couldn't find article text on this page.");
+    const { text } = await read(id);
+    expect(text).toContain("A driver struck a cyclist on Bloor Street on Monday.");
+    expect(text).not.toMatch(/Hamilton|My brother/);
+  });
+}
+
 test("reads the story inside <main> and not the related articles beside it", async () => {
   const { popup, id } = await label("main-wrap");
   const got = await read(id);
