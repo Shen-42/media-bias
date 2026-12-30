@@ -120,7 +120,11 @@ def _hit_by_projectile_or_weather(d: dict, sent) -> bool:
     first = next((t for t in phrase if t.dep_ != "det"), hit)
 
     def name(t) -> bool:  # capitalised after another word: "Ford Lightning", not "Lightning"
-        return t.lower_.removesuffix("s") in ALSO_NAMES and t.text[0].isupper() and t.i != first.i
+        return (
+            t.lower_.removesuffix("s") in ALSO_NAMES
+            and t.text[0].isupper()
+            and (t.i != first.i or (t.text == "Bolt" and first.i > phrase[0].i))  # "a Bolt EV"
+        )
 
     if not any(t.lemma_.lower() in PROJECTILES_AND_WEATHER and not name(t) for t in phrase):
         return False

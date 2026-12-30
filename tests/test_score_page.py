@@ -263,6 +263,7 @@ def test_a_shooting_or_a_storm_is_not_a_road_collision(nlp, text):
         "A pedestrian was struck by a Honda Civic.\nThe driver stayed.",
         # a car, a team or a person named after one
         "A Chevrolet Bolt struck and killed a cyclist in Oakland on Friday.\nThe driver stayed.",
+        "A cyclist was struck by a Bolt EV on Friday.\nThe driver stayed.",
         "A Ford F-150 Lightning struck a pedestrian.\nThe driver stopped.",
         "A Tampa Bay Lightning forward struck a cyclist with his car.",
         "A Seattle Storm player hit a pedestrian with her car.",
