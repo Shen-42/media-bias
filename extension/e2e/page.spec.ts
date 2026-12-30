@@ -108,6 +108,28 @@ test("labels a crash story and reads a headline styled as capitals as it was typ
   expect((await saved(id))?.url).toBe(page.url());
 });
 
+test("marks the right words after an emoji, on the page, on the card and in the popup", async () => {
+  const { page, popup, id } = await label("emoji");
+  const words = "a red pickup truck";
+  await expect.poll(() => marks(page)).not.toEqual([]);
+  const marked = await page.evaluate(() => {
+    const ranges = [...CSS.highlights.entries()].filter(([k]) => k.startsWith("cfl-")).flatMap(([, h]) => [...h]) as Range[];
+    return ranges.map((r) => {
+      const box = r.getClientRects()[0];
+      return { text: r.toString(), x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    });
+  });
+  await page.mouse.click(marked[0].x, marked[0].y);
+  await expect.poll(() => cardText(id).then((c) => c.length)).toBe(1);
+  const [card] = await cardText(id);
+  const listed = await popup.locator(".list li mark").allTextContents();
+  expect({ page: marked.map((m) => m.text), card: card.body, popup: listed }).toEqual({
+    page: [words],
+    card: `This sentence shows “${words}” doing the hitting.`,
+    popup: [words],
+  });
+});
+
 test("labels the next page without loading the labeler again (D-158)", async () => {
   await unloadLabeler(ext);
   const timed = async (fixture: string) => {

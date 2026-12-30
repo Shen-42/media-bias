@@ -193,6 +193,18 @@ def test_headline_typed_in_capitals_is_a_crash_sentence(nlp):
         assert title[sp["start"] : sp["end"]].isupper()
 
 
+def test_spans_count_an_emoji_as_two_as_the_page_does(nlp):
+    # a browser counts UTF-16 units: an emoji is two, and one character to Python
+    text = "The 🚲🚲🚲 cyclist was struck by a red pickup truck in an accident on Main Street."
+    (s,) = score_page(nlp, nlp, "", text)["sentences"]
+    units = s["text"].encode("utf-16-le")
+    marked = {
+        sp["pattern"]: units[2 * sp["start"] : 2 * sp["end"]].decode("utf-16-le")
+        for sp in s["spans"]
+    }
+    assert marked == {"hitter": "a red pickup truck", "accident_term": "accident"}
+
+
 def test_capitals_headline_that_the_parser_misses_without_recasing(nlp):
     # bug 5: the small parser tags words typed in capitals as proper nouns
     title = "PEDESTRIAN DEAD AFTER BEING HIT BY VEHICLE IN SCARBOROUGH"
