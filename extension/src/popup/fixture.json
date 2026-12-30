@@ -222,7 +222,7 @@
     {
      "point": "Say who did what: name the driver as the actor",
      "note": "Passive voice puts the person struck first and moves the vehicle into a by-phrase.",
-     "rewrite": "The driver of a white pickup truck on Bloor struck a cyclist."
+     "rewrite": "The driver of a white pickup truck struck a cyclist on Bloor."
     }
    ],
    "spans": [
