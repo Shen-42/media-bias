@@ -3,7 +3,8 @@ import pkg from "./package.json";
 
 // activeTab + scripting: when the user opens the popup, it reads the current tab's text and
 // marks the labeled phrases there. storage: the result is kept per tab in
-// chrome.storage.session (memory only) so reopening the popup does not relabel. None of
+// chrome.storage.session (memory only) so reopening the popup does not relabel. offscreen:
+// a hidden page of the extension keeps the labeler loaded between popups (D-158). None of
 // these shows an install warning. No host_permissions and no declared content script: the
 // labeler runs in the extension (Pyodide, D-105), so nothing is fetched from any site, and
 // the extension touches only pages the user opens it on. The background worker clears the
@@ -32,7 +33,7 @@ export default defineManifest({
     },
   },
   background: { service_worker: "src/background.ts", type: "module" },
-  permissions: ["activeTab", "scripting", "storage"],
+  permissions: ["activeTab", "offscreen", "scripting", "storage"],
   // Test builds only (E2E=1 npm run build): Playwright cannot click the toolbar icon, so it
   // cannot trigger the activeTab grant. Release builds never set E2E.
   ...(process.env.E2E ? { host_permissions: ["<all_urls>"] } : {}),

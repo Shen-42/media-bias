@@ -96,27 +96,33 @@ export class LabelerError extends Error {
 
 export interface Labeler {
   score(page: PageText): Promise<Labeled>;
-  // ends the worker; "Try again" starts a new one
+  // lets go of the labeler, which stays loaded for the next popup
   stop(): void;
 }
 
-type WorkerLike = Pick<Worker, "postMessage"> & {
+type PortLike = Pick<MessagePort, "postMessage"> & {
   onmessage: ((e: MessageEvent<FromWorker>) => void) | null;
-  terminate?: () => void;
+  close?: () => void;
 };
 
-// Starts the worker at once so the model loads while the user reads the popup.
-export function createLabeler(worker: WorkerLike): Labeler {
-  const pending = new Map<number, { resolve: (l: Labeled) => void; reject: (e: Error) => void }>();
+// A page is sent only once the labeler is ready. If the popup closes before that, the
+// page's text never reaches the labeler.
+export function createLabeler(port: PortLike): Labeler {
+  const pending = new Map<number, { page: PageText; resolve: (l: Labeled) => void; reject: (e: Error) => void }>();
+  let ready = false;
   let failed: string | null = null;
   let next = 0;
-  worker.onmessage = (e) => {
+  const send = (id: number, page: PageText) => port.postMessage({ id, page } satisfies ToWorker);
+  port.onmessage = (e) => {
     const m = e.data;
-    if (m.type === "failed") {
+    if (m.type === "ready") {
+      ready = true;
+      for (const [id, p] of pending) send(id, p.page);
+    } else if (m.type === "failed") {
       failed = m.name;
       for (const p of pending.values()) p.reject(new LabelerError("loading the labeler", m.name));
       pending.clear();
-    } else if (m.type === "result") {
+    } else {
       const p = pending.get(m.id);
       pending.delete(m.id);
       if (m.error !== undefined) p?.reject(new LabelerError(m.error.step, m.error.name));
@@ -132,14 +138,41 @@ export function createLabeler(worker: WorkerLike): Labeler {
       if (failed !== null) return Promise.reject(new LabelerError("loading the labeler", failed));
       const id = next++;
       return new Promise((resolve, reject) => {
-        pending.set(id, { resolve, reject });
-        worker.postMessage({ id, page } satisfies ToWorker);
+        pending.set(id, { page, resolve, reject });
+        if (ready) send(id, page);
       });
     },
-    stop: () => worker.terminate?.(),
+    stop: () => port.close?.(),
   };
 }
 
+// Every popup and the keep-alive page share one worker: the first call starts it.
+export function connectLabeler(): MessagePort {
+  return new SharedWorker(new URL("./labeler.worker.ts", import.meta.url), { type: "module" }).port;
+}
+
 export function startLabeler(): Labeler {
-  return createLabeler(new Worker(new URL("./labeler.worker.ts", import.meta.url), { type: "module" }));
+  // Rejects when the keep-alive page is already open. Without that page the labeler still
+  // works, but it unloads when the popup closes.
+  chrome.offscreen
+    .createDocument({
+      url: "src/keepalive/index.html",
+      reasons: [chrome.offscreen.Reason.WORKERS],
+      justification: "Keeps the labeler loaded between pages, so each page does not wait for it to load again.",
+    })
+    .catch(() => {});
+  const labeler = createLabeler(connectLabeler());
+  // Closing the popup while it waits closes the keep-alive page too, which ends the labeler.
+  // A labeler that is stuck would otherwise stay stuck for every later popup.
+  let waiting = 0;
+  addEventListener("pagehide", () => {
+    if (waiting) chrome.offscreen.closeDocument().catch(() => {});
+  });
+  return {
+    ...labeler,
+    score: (page) => {
+      waiting++;
+      return labeler.score(page).finally(() => waiting--);
+    },
+  };
 }

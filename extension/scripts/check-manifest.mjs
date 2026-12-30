@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PERMISSIONS = ["activeTab", "scripting", "storage"];
+const PERMISSIONS = ["activeTab", "offscreen", "scripting", "storage"];
 const MIN_CHROME = "113";
 const MARKER = "cfl-e2e-hook";
 

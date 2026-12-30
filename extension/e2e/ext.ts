@@ -23,7 +23,12 @@ export async function launch(): Promise<{ context: BrowserContext; extension: st
   return { context, extension, ext };
 }
 
-// Each popup runs its own copy of the labeler: close the tabs so they do not pile up.
+// Closes every tab a test opened.
 export async function closeTabs(context: BrowserContext, ext: Page): Promise<void> {
   for (const page of context.pages()) if (page !== ext) await page.close();
+}
+
+// Unloads the labeler, so the next popup has to load it again. Call it with no popup open.
+export function unloadLabeler(ext: Page): Promise<void> {
+  return ext.evaluate(() => chrome.offscreen.closeDocument().catch(() => {}));
 }
