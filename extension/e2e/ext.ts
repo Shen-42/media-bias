@@ -14,7 +14,8 @@ export async function launch(): Promise<{ context: BrowserContext; extension: st
     channel: process.env.CFL_CHROME ? undefined : "chromium",
     executablePath: process.env.CFL_CHROME || undefined,
     headless: !process.env.CFL_CHROME,
-    args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
+    // the last one lets clickIcon use Extensions.triggerAction
+    args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, "--enable-unsafe-extension-debugging"],
   });
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
   const extension = new URL(worker.url()).host;
@@ -26,6 +27,22 @@ export async function launch(): Promise<{ context: BrowserContext; extension: st
 // Closes every tab a test opened.
 export async function closeTabs(context: BrowserContext, ext: Page): Promise<void> {
   for (const page of context.pages()) if (page !== ext) await page.close();
+}
+
+// Clicks the toolbar icon on a page. This opens the real popup, which closes when another tab
+// comes to the front. A popup opened as a tab does not shut down the same way.
+export async function clickIcon(context: BrowserContext, extension: string, page: Page): Promise<void> {
+  await page.bringToFront();
+  const cdp = await context.browser()!.newBrowserCDPSession();
+  const { targetInfos } = await cdp.send("Target.getTargets", { filter: [{ type: "tab" }] });
+  const { targetId } = targetInfos.find((t) => t.url === page.url())!;
+  await cdp.send("Extensions.triggerAction", { id: extension, targetId });
+  await cdp.detach();
+}
+
+// What the real popup says, or null when it is closed.
+export function popupStatus(ext: Page): Promise<string | null> {
+  return ext.evaluate(() => chrome.extension.getViews({ type: "popup" })[0]?.document.querySelector(".status")?.textContent ?? null);
 }
 
 // Unloads the labeler, so the next popup has to load it again. Call it with no popup open.

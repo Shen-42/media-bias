@@ -27,7 +27,7 @@ It does not read passwords, browsing history, other tabs or anything on pages wh
 
 The extension labels the text on your computer. It includes the project's rule-based labeler and a small English language model (spaCy's `en_core_web_sm`), which run inside the extension through WebAssembly. The text is never sent over the network. The extension makes no network requests at all.
 
-Version 0.4.2 and later keep the labeler loaded in memory after you close the popup, so the next page does not wait for it to load again. It unloads after 10 minutes without use, or when you quit Chrome. Until then its memory can still hold words from the pages it labeled. They are never written to disk, and the labeler reads no page unless you click the button.
+Version 0.4.2 and later keep the labeler loaded in memory after you close the popup, so the next page does not wait for it to load again. It unloads after 10 minutes without use, when you close the popup while a page is being labeled, or when you quit Chrome. Until then its memory can still hold words from the pages it labeled. They are never written to disk, and the labeler reads no page unless you click the button.
 
 ## When something goes wrong
 

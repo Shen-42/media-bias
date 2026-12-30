@@ -53,6 +53,26 @@ it("rejects pending and later requests when the labeler fails to start", async (
   await expect(labeler.score(page)).rejects.toBeInstanceOf(LabelerError);
 });
 
+it("reports each page when it is sent, and again when it has a result or an error", async () => {
+  const w = fakeWorker();
+  const log: string[] = [];
+  const labeler = createLabeler(w, () => {
+    log.push("sent");
+    return () => log.push("answered");
+  });
+  const first = labeler.score(page);
+  expect(log).toEqual([]);
+  w.reply({ type: "ready" });
+  expect(log).toEqual(["sent"]);
+  w.reply({ type: "result", id: 0, labeled: { page: "none", sentences: [], summary: null } });
+  await first;
+  expect(log).toEqual(["sent", "answered"]);
+  const second = labeler.score(page);
+  w.reply({ type: "result", id: 1, error: { step: "labeling", name: "PythonError" } });
+  await second.catch(() => {});
+  expect(log).toEqual(["sent", "answered", "sent", "answered"]);
+});
+
 it("keeps an error's class name and never its message", () => {
   expect(errorName(new TypeError("https://news.example/story A cyclist was struck"))).toBe("TypeError");
   const odd = new Error("x");
