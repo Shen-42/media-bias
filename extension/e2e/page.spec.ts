@@ -296,6 +296,16 @@ test("reads a block whose class is commentary, and not the comments", async () =
   expect(got.text).not.toContain("taxi");
 });
 
+test("reads a short story whose topics are newsletters and related news, and not its comments", async () => {
+  const { popup, id } = await label("tag-newsletter");
+  const got = await read(id);
+  expect(got.title).toBe(HEADLINE);
+  expect(got.text).toContain(FIRST);
+  expect(got.text).toContain(LAST);
+  for (const left of ["Council", "morning email", "Hamilton", "taxi"]) expect(got.text).not.toContain(left);
+  await expect(popup.locator(".list li")).toHaveCount(4);
+});
+
 test("skips hidden text and a transparent copy, and keeps paragraphs apart", async () => {
   const { page, id } = await label("hidden");
   const got = await read(id);

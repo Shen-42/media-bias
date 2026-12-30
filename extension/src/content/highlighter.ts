@@ -76,9 +76,11 @@ export function installHighlighter(): void {
   }
 
   function notStory(el: Element): boolean {
+    // WordPress prints an article's topics as classes: tag-newsletter is a story about one
+    const classes = typeof el.className === "string" ? el.className.replace(/(^|\s)(tag|category)-\S+/g, " ") : "";
     const named =
       /^(ASIDE|NAV|FOOTER)$/.test(el.tagName) ||
-      NOT_STORY.test(`${el.id} | ${typeof el.className === "string" ? el.className : ""} | ${el.getAttribute("aria-label") ?? ""}`);
+      NOT_STORY.test(`${el.id} | ${classes} | ${el.getAttribute("aria-label") ?? ""}`);
     // Some sites put "comments-open" or "has-related" on the story's own container: an
     // element that holds most of the page's paragraph text is never left out.
     return named && 2 * paragraphsOnce(el) <= paragraphsOnce(document.body);
