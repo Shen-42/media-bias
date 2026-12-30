@@ -128,7 +128,9 @@ export function installHighlighter(): void {
       for (let p = el.parentElement; p && p !== root && p !== document.body; p = p.parentElement) if (notStory(p)) return false;
       return true;
     };
-    const h1s = [...document.querySelectorAll("h1")].filter(inStory);
+    let h1s = [...document.querySelectorAll("h1")].filter(inStory);
+    // "has-comments" can also be a class on the headline's own box: with no other h1, take it
+    if (!h1s.length) h1s = [...document.querySelectorAll("h1")].filter((h) => !h.closest(`${SKIP},aside,nav,footer`) && shown(h));
     const lastBefore = (el: Element) => h1s.filter((h) => h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
     if (root === document.body) {
       // The whole page can start with a site name in an h1: take the last h1 before the first
