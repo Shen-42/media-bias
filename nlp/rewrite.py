@@ -61,6 +61,8 @@ def _cap(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+# What someone on foot or on a bike does: "struck by a car crossing Main Street".
+VRU_MOVES = {"walk", "cross", "jog", "ride", "cycle"}
 PLURAL_DET = {"both", "two", "three", "several", "multiple"}
 
 
@@ -156,10 +158,24 @@ def passive_rewrite(sent: Span) -> str | None:
             return None
     else:
         striker = "a driver"
-    # "struck while crossing": the subjectless clause would attach to the driver.
+    # "struck and killed while crossing", "struck after leaving a bar": the subjectless clause
+    # would attach to the driver.
+    clauses = [c for g in group for c in g.children if c.dep_ in ("advcl", "xcomp")]
+    clauses += [
+        p
+        for g in group
+        for c in g.children
+        for p in c.children
+        if p.dep_ == "pcomp" and p.pos_ in ("VERB", "AUX")
+    ]
+    if agent is not None and rules.category(agent) == "vehicle":
+        clauses += [
+            c
+            for c in agent.children
+            if c.dep_ == "acl" and any(x.lemma_ in VRU_MOVES for x in (c, *c.children))
+        ]
     if any(
-        c.dep_ in ("advcl", "xcomp") and not any(g.dep_.startswith("nsubj") for g in c.children)
-        for c in v.children
+        not any(s.dep_.startswith("nsubj") for s in c.children) for c in clauses
     ) or _shared_subject_clause(v, group):
         return None
     skip = {t.i for t in _np(by)} if by is not None else set()
