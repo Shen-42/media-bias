@@ -90,7 +90,9 @@ export const chromeBrowser: Browser = {
   async load(tab) {
     const saved = (await chrome.storage.session.get(key(tab)))[key(tab)] as Saved | undefined;
     if (!saved) return null;
-    if (pageOf(saved.url) === pageOf(tab.url)) return saved;
+    // The highlighter is gone after a reload, which the background worker may still be waiting on.
+    const read = () => run(tab, () => "__cfl" in globalThis, []).catch(() => false);
+    if (pageOf(saved.url) === pageOf(tab.url) && (await read())) return saved;
     // a result for another address (the page changed its address without loading)
     await chrome.storage.session.remove(key(tab));
     return null;
