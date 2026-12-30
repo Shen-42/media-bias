@@ -43,6 +43,28 @@ def test_vehicle_subject_rewrite(nlp):
     )
 
 
+@pytest.mark.parametrize(
+    ("text", "out"),
+    [
+        ("Car hits cyclist on Main Street", "Driver of car hits cyclist on Main Street"),
+        ("SUV hits pedestrian in Queens", "Driver of SUV hits pedestrian in Queens"),
+        ("Stolen car hits cyclist", "Driver of stolen car hits cyclist"),
+        ("Buses hit cyclists in Leeds", "Drivers of buses hit cyclists in Leeds"),
+        ("Police: SUV hits child in Queens", "Police: driver of SUV hits child in Queens"),
+        # a full sentence keeps its articles
+        ("Two cars hit a pedestrian.", "The drivers of two cars hit a pedestrian."),
+        ("Another car hit the man.", "The driver of another car hit the man."),
+    ],
+)
+def test_a_headline_rewrite_reads_as_a_headline(nlp, text, out):
+    assert rw(nlp, text) == out
+
+
+def test_no_rewrite_when_the_parse_splits_the_vehicle_s_name(nlp):
+    # "Dump" is parsed as a verb here: "Dump the driver of truck hits ..."
+    assert rw(nlp, "Dump truck hits cyclist in Brooklyn") is None
+
+
 def test_no_rewrite_when_clause_shares_the_subject(nlp):
     # the driver would become the one who "did not suffer injuries"
     assert rw(nlp, "A woman was struck but did not suffer injuries.") is None
