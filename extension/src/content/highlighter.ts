@@ -74,6 +74,14 @@ export function installHighlighter(): void {
     for (let n = walker.nextNode(); n; n = walker.nextNode()) visit(n as Text | Element);
   }
 
+  // Whether the page puts the element's text on lines of its own. The browser also calls a
+  // floated or positioned <span> a block, but that can be a drop cap in the middle of a sentence.
+  function ownLine(el: Element): boolean {
+    if (BLOCK.has(el.tagName)) return true;
+    const s = getComputedStyle(el);
+    return !/^(inline|contents|ruby|none)/.test(s.display) && s.float === "none" && !/^(absolute|fixed)$/.test(s.position);
+  }
+
   // The page's text as typed (not innerText, which applies CSS text-transform), one line
   // per block so sentences do not run together.
   function textOf(root: Element, story: boolean): string {
@@ -85,14 +93,18 @@ export function installHighlighter(): void {
         return;
       }
       let b: Element | null = n.parentElement;
-      while (b && b !== root && !BLOCK.has(b.tagName)) b = b.parentElement;
-      if (block !== undefined && b !== block) out += "\n";
+      while (b && b !== root && !ownLine(b)) b = b.parentElement;
+      if (block !== undefined && b !== block) {
+        // a heading stays on one line: the labeler drops a line only when it equals the headline
+        const heading = b?.closest("h1,h2,h3,h4,h5,h6");
+        out += heading && heading === block?.closest("h1,h2,h3,h4,h5,h6") ? " " : "\n";
+      }
       block = b;
       out += (n as Text).data.replace(/\s+/g, " ");
     });
     return out
       .split("\n")
-      .map((l) => l.trim())
+      .map((l) => l.replace(/ +/g, " ").trim())
       .filter(Boolean)
       .join("\n");
   }
