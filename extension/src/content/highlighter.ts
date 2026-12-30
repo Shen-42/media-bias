@@ -137,6 +137,13 @@ export function installHighlighter(): void {
     return (cut > 0 ? t.slice(0, cut) : t).trim();
   }
 
+  // The page's language code. "en_US", "eng" and "English" are common mistakes for "en". A
+  // value that cannot be a code, such as an unfilled "{{lang}}", counts as none given.
+  function language(): string {
+    const code = /^[a-z]{2,8}(?![a-z])/.exec(document.documentElement.lang.trim().toLowerCase())?.[0] ?? "en";
+    return code === "eng" || code === "english" ? "en" : code;
+  }
+
   let marks: { range: Range; mark: Mark }[] = [];
   let sentenceRanges: (Range | null)[] = [];
   let card: HTMLElement | null = null;
@@ -403,7 +410,7 @@ export function installHighlighter(): void {
       return {
         title: headline(root),
         text: textOf(root, true),
-        lang: (document.documentElement.lang || "en").split("-")[0].toLowerCase(),
+        lang: language(),
         kind: document.contentType === "application/pdf" ? "pdf" : "html",
       };
     },
