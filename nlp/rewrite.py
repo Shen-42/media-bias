@@ -142,6 +142,10 @@ def passive_rewrite(sent: Span) -> str | None:
         t.dep_ not in ("aux", "auxpass", "advmod", "neg") for t in between
     ):
         return None
+    # "may have been struck", "was not struck": the rewrite is a plain past tense and would
+    # state as fact what the sentence doubts or denies. "never" stays with the adverbs.
+    if any(t.tag_ == "MD" or t.norm_ == "not" for t in between):
+        return None
     adverbs = [t for t in between if t.dep_ in ("advmod", "neg")]
     group = _verb_group(v)
     # the by-agent may hang on the last coordinated verb: "struck and killed by a vehicle"
