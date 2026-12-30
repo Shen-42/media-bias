@@ -232,6 +232,34 @@ test("reads both halves of a story split across two containers", async () => {
   expect(got.text).not.toContain("Advertisement\n" + "Advertisement");
 });
 
+test("keeps blocks and table cells on separate lines, and inline text on one", async () => {
+  const { popup, id } = await label("blocks");
+  const got = await read(id);
+  expect(got.title).toBe(`Toronto ${HEADLINE}`);
+  expect(got.text.split("\n")).toEqual([
+    `Toronto ${HEADLINE}`,
+    "The corner where a pedestrian was struck",
+    "Jane Doe/City Daily",
+    FIRST,
+    "The cyclist, a man in his 30s, was taken to hospital with serious injuries.",
+    "Police say the pickup truck was turning right when the crash happened near Bathurst Street.",
+    LAST,
+    "Monday",
+    "Bloor Street closed",
+    "Where",
+    "Near Bathurst Street",
+  ]);
+  await expect(popup.locator(".list li")).toHaveCount(5);
+});
+
+test("keeps a sentence with a link whole in a flex list item", async () => {
+  const { popup, id } = await label("flex-lines");
+  const lines = (await read(id)).text.split("\n");
+  expect(lines).toContain(FIRST);
+  expect(lines.slice(-2)).toEqual(["Jane Doe", "City Daily"]);
+  await expect(popup.locator(".list li")).toHaveCount(4);
+});
+
 test("reads every entry of a live blog", async () => {
   const { popup, id } = await label("liveblog");
   const got = await read(id);
