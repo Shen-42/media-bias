@@ -288,6 +288,62 @@ for (const [fixture, message] of MESSAGES) {
   });
 }
 
+// Marked words that are still on the page: a range collapses when the page removes its text.
+const wordsMarked = (page: Page) =>
+  page.evaluate(() => ([...CSS.highlights.values()].flatMap((h) => [...h]) as Range[]).filter((r) => !r.collapsed).length);
+
+test("reopening the popup puts the marks back when the page has redrawn its article", async () => {
+  const { page, popup, id } = await label("rows");
+  await expect.poll(() => wordsMarked(page)).toBeGreaterThan(0);
+  const before = await wordsMarked(page);
+  await popup.close();
+  await page.setViewportSize({ width: 700, height: 260 });
+  await page.evaluate(() => {
+    const article = document.querySelector("article")!;
+    article.innerHTML = article.innerHTML;
+    scrollTo(0, 40);
+  });
+  expect(await wordsMarked(page)).toBe(0);
+  const again = await openPopup(id);
+  await expect.poll(() => wordsMarked(page), { timeout: 5000 }).toBe(before);
+  await page.waitForTimeout(500); // a smooth scroll would have started
+  expect(await page.evaluate(() => scrollY)).toBe(40);
+  await again.locator(".list li").nth(1).locator("button.row").click();
+  await expect.poll(() => page.evaluate(() => scrollY)).not.toBe(40);
+  await expect(again.getByText("We couldn't find this sentence on the page.")).toHaveCount(0);
+});
+
+test("reopening the popup says how many sentences are no longer on the page", async () => {
+  const { page, popup, id } = await label("story");
+  await popup.close();
+  await page.evaluate(() => document.querySelector("article p")!.remove());
+  const again = await openPopup(id);
+  await expect(again.getByText("1 of 4 sentences couldn't be marked on the page.")).toBeVisible({ timeout: 5000 });
+});
+
+test("reopening the popup leaves an open card open, and Highlights off when it was off", async () => {
+  const { page, popup, id } = await label("story");
+  await popup.close();
+  await page.bringToFront();
+  const at = await page.evaluate(() => {
+    const b = ([...CSS.highlights.values()].flatMap((h) => [...h]) as Range[])[0].getClientRects()[0];
+    return { x: b.left + 4, y: b.top + b.height / 2 };
+  });
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => cardText(id).then((c) => c.length)).toBeGreaterThan(0);
+  const again = await openPopup(id);
+  await expect(again.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  await page.waitForTimeout(500);
+  expect((await cardText(id)).length).toBeGreaterThan(0);
+  await again.getByRole("switch").click();
+  await expect(again.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  await again.close();
+  const off = await openPopup(id);
+  await expect(off.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  await page.waitForTimeout(500);
+  expect(await wordsMarked(page)).toBe(0);
+});
+
 test("gives the message for a page Chrome does not let extensions read", async () => {
   const page = await context.newPage();
   await page.goto("chrome://version");
