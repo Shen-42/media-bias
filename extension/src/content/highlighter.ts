@@ -36,6 +36,11 @@ export function installHighlighter(): void {
   const NOT_STORY = /(^|[^a-z0-9])(comments?|related|recommended|more[-_ ]stories|newsletter)([^a-z0-9]|$)/i;
   const BLOCK = new Set(["P", "DIV", "LI", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "SECTION", "ARTICLE", "TR", "FIGCAPTION"]);
 
+  // Soft hyphens, zero-width spaces and word joiners: the reader does not see them, and one
+  // inside a word hides the word from the labeler.
+  const INVISIBLE = /[\u00ad\u200b\u2060\ufeff]/g;
+  const squeeze = (s: string) => s.replace(INVISIBLE, "").replace(/\s+/g, "");
+
   function shown(el: Element): boolean {
     const e = el as Element & { checkVisibility?: (o: object) => boolean };
     if (!e.checkVisibility) return true; // not supported (tests): treat as visible
@@ -88,7 +93,7 @@ export function installHighlighter(): void {
       while (b && b !== root && !BLOCK.has(b.tagName)) b = b.parentElement;
       if (block !== undefined && b !== block) out += "\n";
       block = b;
-      out += (n as Text).data.replace(/\s+/g, " ");
+      out += (n as Text).data.replace(INVISIBLE, "").replace(/\s+/g, " ");
     });
     return out
       .split("\n")
@@ -160,12 +165,12 @@ export function installHighlighter(): void {
       starts.push(full.length);
       full += (n as Text).data;
     });
-    // Compare without whitespace: the text the labeler saw and the DOM text differ in
-    // line breaks and spacing, never in the other characters.
+    // Compare without whitespace and invisible characters: the text the labeler saw and the
+    // DOM text differ in those, never in the other characters.
     let compact = "";
     const map: number[] = [];
     for (let i = 0; i < full.length; i++) {
-      if (!/\s/.test(full[i])) {
+      if (squeeze(full[i])) {
         compact += full[i];
         map.push(i);
       }
@@ -199,7 +204,7 @@ export function installHighlighter(): void {
   }
 
   function locate(ix: Index, s: PageSentence): { sentence: Range; parts: { range: Range; mark: Mark }[] } | null {
-    const target = s.text.replace(/\s+/g, "");
+    const target = squeeze(s.text);
     if (!target) return null;
     // Pages often repeat a headline or sentence in hidden markup (menus, share widgets,
     // screen-reader copies). Take the first visible occurrence, searching from the cursor.
@@ -212,7 +217,7 @@ export function installHighlighter(): void {
     if (!all.length) return null;
     const at = all.find((i) => visible(nodeAt(ix, ix.map[i])[0])) ?? all[0];
     if (s.part === "body") ix.cursor = at + target.length;
-    const c = (off: number) => at + s.text.slice(0, off).replace(/\s+/g, "").length;
+    const c = (off: number) => at + squeeze(s.text.slice(0, off)).length;
     const parts = s.marks
       .filter((m) => c(m.end) > c(m.start))
       .map((m) => ({ range: range(ix, c(m.start), c(m.end)), mark: m }));
@@ -401,7 +406,7 @@ export function installHighlighter(): void {
     read() {
       const root = mainText();
       return {
-        title: headline(root),
+        title: headline(root).replace(INVISIBLE, ""),
         text: textOf(root, true),
         lang: (document.documentElement.lang || "en").split("-")[0].toLowerCase(),
         kind: document.contentType === "application/pdf" ? "pdf" : "html",
