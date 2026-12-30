@@ -63,6 +63,8 @@ export function installHighlighter(): void {
 
   // Walks the text under `root`. With `story`, the parts that are not the story are left out.
   function walk(root: Node, story: boolean, visit: (n: Text | Element) => void) {
+    // the walker tests only what is below `root`, and the whole page can be an editable box
+    if ((root as Element).closest(SKIP)) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
       acceptNode(n) {
         if (n.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
@@ -112,7 +114,7 @@ export function installHighlighter(): void {
       return n;
     };
     const candidates = [...document.querySelectorAll("article, main")]
-      .filter((el) => !notStory(el) && !inNotStory(el, null))
+      .filter((el) => !el.closest(SKIP) && !notStory(el) && !inNotStory(el, null))
       .map((el) => ({ el, n: amount(el) }));
     if (!candidates.length) return document.body;
     let start = candidates[0];
