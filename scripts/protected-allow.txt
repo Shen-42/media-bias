@@ -1,0 +1,10 @@
+# Protected files that the task in flight is allowed to change.
+#
+# scripts/check.sh fails when a held-out label file, eval/excluded_ids.txt, a reference
+# figure or the scripts section of extension/package.json differs from main. To let a task
+# change one, add its path here on main before the task starts, one path per line, and
+# remove it when the task is merged. check.sh reads this file from origin/main, never from
+# the working branch, so a branch cannot grant itself an exception.
+#
+# Example:
+# analysis/tables/score_reference.csv
