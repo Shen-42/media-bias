@@ -231,6 +231,16 @@ test("takes the headline from an h1 before the article, not the site name (bug 7
   expect((await read((await label("h1-outside")).id)).title).toBe(HEADLINE);
 });
 
+test("marks the headline itself, not the same words in a breadcrumb above it", async () => {
+  const { page } = await label("breadcrumb");
+  const markedIn = await page.evaluate(() =>
+    ([...CSS.highlights.values()].flatMap((h) => [...h]) as Range[])
+      .filter((r) => r.toString() === "pickup truck driver")
+      .map((r) => r.startContainer.parentElement!.closest("h1, nav")!.tagName),
+  );
+  expect(markedIn).toEqual(["H1"]);
+});
+
 test("takes the headline from og:title when there is no h1", async () => {
   expect((await read((await label("og-title")).id)).title).toBe(HEADLINE);
 });

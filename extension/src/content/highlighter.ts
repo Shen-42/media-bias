@@ -122,11 +122,15 @@ export function installHighlighter(): void {
     return (innermost ?? start).el;
   }
 
-  function headline(root: Element): string {
+  function headlineH1(root: Element): Element | undefined {
     const h1s = [...document.querySelectorAll("h1")].filter((h) => !h.closest(SKIP) && shown(h));
     const inside = h1s.find((h) => root.contains(h));
     const before = h1s.filter((h) => h.compareDocumentPosition(root) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
-    const h = inside ?? before;
+    return inside ?? before;
+  }
+
+  function headline(root: Element): string {
+    const h = headlineH1(root);
     const fromH1 = h ? textOf(h, false).replace(/\n/g, " ").trim() : "";
     if (fromH1) return fromH1;
     const og = document.querySelector('meta[property="og:title"]')?.getAttribute("content")?.trim();
@@ -414,9 +418,12 @@ export function installHighlighter(): void {
       const article = mainText();
       const ixBody = index(article, true);
       const ixPage = index(document.body, false);
+      // the h1 first: a breadcrumb or a trending list above it can repeat its words
+      const h1 = headlineH1(article);
+      const ixHeadline = h1 ? index(h1, false) : ixPage;
       let found = 0;
       sentenceRanges = sentences.map((s) => {
-        const hit = locate(s.part === "headline" ? ixPage : ixBody, s) ?? (s.part === "body" ? locate(ixPage, s) : null);
+        const hit = locate(s.part === "headline" ? ixHeadline : ixBody, s) ?? locate(ixPage, s);
         if (!hit) return null;
         found++;
         marks.push(...hit.parts);
