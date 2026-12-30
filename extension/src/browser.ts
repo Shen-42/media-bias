@@ -32,7 +32,8 @@ export interface Browser {
   load(tab: Tab): Promise<Saved | null>;
   save(tab: Tab, saved: Saved): Promise<void>;
   setBadge(tab: Tab, labeled: Report): Promise<void>;
-  highlight(tab: Tab, sentences: PageSentence[]): Promise<{ found: number; total: number }>;
+  // `ifGone`: leaves the page alone when every mark is still there.
+  highlight(tab: Tab, sentences: PageSentence[], ifGone?: boolean): Promise<{ found: number; total: number }>;
   scrollTo(tab: Tab, index: number): Promise<boolean>;
   clearHighlights(tab: Tab): Promise<void>;
   openHelp(): void;
@@ -102,13 +103,26 @@ export const chromeBrowser: Browser = {
     await chrome.action.setBadgeText({ tabId: tab.id, text: badgeText(labeled.summary) });
     await chrome.action.setTitle({ tabId: tab.id, title: badgeTitle(labeled.summary) });
   },
-  async highlight(tab, sentences) {
-    await run(tab, installHighlighter, []);
-    return run(
-      tab,
-      (s: PageSentence[], css: string) => (globalThis as unknown as { __cfl: Highlighter }).__cfl.show(s, css),
-      [sentences, highlightCss()],
-    );
+  async highlight(tab, sentences, ifGone = false) {
+    // sent together, so that a click on the switch cannot clear the marks between the two
+    const [, located] = await Promise.all([
+      run(tab, installHighlighter, []),
+      run(
+        tab,
+        (s: PageSentence[], css: string, ifGone: boolean) => {
+          // a range collapses when the page removes its text
+          const there = [...CSS.highlights]
+            .filter(([name]) => /^cfl-(?!(dark-)?flash$)/.test(name))
+            .flatMap(([, h]) => [...h] as Range[])
+            .filter((r) => !r.collapsed).length;
+          const all = s.flatMap((x) => x.marks).length;
+          if (ifGone && there === all && document.getElementById("cfl-style")) return { found: s.length, total: s.length };
+          return (globalThis as unknown as { __cfl: Highlighter }).__cfl.show(s, css);
+        },
+        [sentences, highlightCss(), ifGone],
+      ),
+    ]);
+    return located;
   },
   async scrollTo(tab, index) {
     await run(tab, installHighlighter, []);

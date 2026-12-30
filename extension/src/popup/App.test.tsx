@@ -268,7 +268,23 @@ it("restores a saved result without labeling again", async () => {
   render(<App startLabeler={l} browser={b} />);
   expect(await screen.findByText(MAIN)).toBeTruthy();
   expect(l.score).not.toHaveBeenCalled();
-  expect(b.highlight).not.toHaveBeenCalled();
+  // the marks are put back only if they are gone
+  await waitFor(() => expect(b.highlight).toHaveBeenCalledTimes(1));
+  expect(b.highlight).toHaveBeenCalledWith(tab, expect.anything(), true);
+});
+
+it("marks nothing for a saved result with highlights off, or when the tab has moved on", async () => {
+  const load = (highlights: boolean) => vi.fn(async () => ({ url: tab.url, labeled, highlights }));
+  const off = fakeBrowser({ load: load(false) });
+  render(<App startLabeler={labeler(labeled)} browser={off} />);
+  await screen.findByText(MAIN);
+  expect(toggle().getAttribute("aria-checked")).toBe("false");
+  cleanup();
+  const moved = fakeBrowser({ load: load(true), currentUrl: vi.fn(async () => "https://news.example/other") });
+  render(<App startLabeler={labeler(labeled)} browser={moved} />);
+  await screen.findByText(copy.MSG.changed);
+  expect(off.highlight).not.toHaveBeenCalled();
+  expect(moved.highlight).not.toHaveBeenCalled();
 });
 
 it("turns highlights off and on with the switch, and puts them back when a sentence is clicked", async () => {

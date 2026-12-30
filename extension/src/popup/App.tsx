@@ -54,7 +54,15 @@ export function App(props: { startLabeler: () => Labeler; browser?: Browser }) {
         const tab = await browser.activeTab();
         const saved = await browser.load(tab);
         if (saved) {
+          if (!(await samePage(tab))) return say(copy.MSG.changed);
           if (live) setState({ kind: "done", tab, labeled: saved.labeled, highlights: saved.highlights, unmarked: 0 });
+          if (!saved.highlights) return;
+          // The page may have redrawn its text since, or the popup closed before it was marked.
+          const total = saved.labeled.sentences.length;
+          const located = await browser
+            .highlight(tab, pageSentences(saved.labeled.sentences), true)
+            .catch(() => ({ found: 0, total }));
+          if (live) setState((now) => (now.kind === "done" ? { ...now, unmarked: located.total - located.found } : now));
           return;
         }
         const page = await browser.readPage(tab);
