@@ -56,7 +56,7 @@ PRIVATE
 GOOD TO KNOW
 • It counts wording. It doesn't say who was at fault or whether a story is biased
 • It makes mistakes. Measured error rates, judged by an LLM and not a human, are on the About page
-• English pages only. Labeling takes several seconds, so keep the popup open
+• English pages only. The first page takes several seconds, so keep the popup open. Pages after it are faster
 
 Based on a study of Toronto crash coverage: https://shen-42.github.io/media-bias/
 ```
@@ -116,7 +116,7 @@ No.
 ## 3. Privacy
 
 - [ ] Single purpose
-- [ ] One justification for each of the three permissions
+- [ ] One justification for each of the four permissions
 - [ ] Remote code: "No, I am not using remote code"
 - [ ] Data usage: no boxes ticked; all three certifications ticked
 - [ ] Privacy policy URL
@@ -127,9 +127,11 @@ Labels how each crash sentence in the news article you are viewing is worded, an
 
 ### Permission justifications
 
-The v0.4.1 manifest asks for `activeTab`, `scripting` and `storage`. It has no host permissions and no content scripts.
+The v0.4.1 manifest asks for `activeTab`, `scripting` and `storage`. Later versions also ask for `offscreen`. The manifest has no host permissions and no content scripts.
 
 **activeTab**: The extension reads the article you are viewing when you click its toolbar icon. activeTab gives access to that one tab, only after the click, and only until the tab goes to another page. The extension has no standing access to any site.
+
+**offscreen**: Keeps the bundled labeler (Python and a small language model, in WebAssembly) loaded in a worker after the popup closes. Loading takes several seconds and labeling a page a fraction of a second, so without it every page waits for the load. The offscreen page has no content and reads nothing. It closes after 10 minutes without use.
 
 **scripting**: Used after the click to run the extension's own script in the current tab. The script copies the headline, the article text and the page language, marks the labeled phrases, and shows a small card when a marked phrase is clicked. Without it the extension cannot read or mark the article.
 

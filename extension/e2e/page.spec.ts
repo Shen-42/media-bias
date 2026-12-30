@@ -4,7 +4,7 @@ import { type Server, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { closeTabs, launch } from "./ext";
+import { closeTabs, launch, unloadLabeler } from "./ext";
 import { type BrowserContext, type Page, expect, test } from "@playwright/test";
 
 // The built extension on made-up pages in a real browser: what jsdom cannot show (layout,
@@ -106,6 +106,32 @@ test("labels a crash story and reads a headline styled as capitals as it was typ
   expect((await marks(page)).length).toBeGreaterThan(0);
   expect(await badge(id)).not.toBe("");
   expect((await saved(id))?.url).toBe(page.url());
+});
+
+test("labels the next page without loading the labeler again (D-158)", async () => {
+  await unloadLabeler(ext);
+  const timed = async (fixture: string) => {
+    const from = performance.now();
+    const { popup } = await label(fixture);
+    await expect(popup.locator(".big")).toBeVisible();
+    await popup.close();
+    return performance.now() - from;
+  };
+  const first = await timed("story");
+  expect(await timed("two")).toBeLessThan(first / 3);
+});
+
+test("closing the popup while it waits ends the labeler, so a stuck one is not kept", async () => {
+  await unloadLabeler(ext);
+  const page = await context.newPage();
+  await page.goto(`${base}/story.html`);
+  const popup = await openPopup(await tabId(page));
+  await page.waitForTimeout(300); // the page has been read; the labeler is still loading
+  await popup.close();
+  await page.waitForTimeout(500);
+  // Chrome refuses to close a keep-alive page that is not open
+  const left = await ext.evaluate(() => chrome.offscreen.closeDocument().then(() => "open", () => "closed"));
+  expect(left).toBe("closed");
 });
 
 test("reads the real article when a related-story card comes first (bug 7)", async () => {
@@ -231,6 +257,7 @@ test("clears the saved result and the badge when the page changes its address wi
 });
 
 test("saves, sets and marks nothing when the tab moves on while the labeler works (bug 13)", async () => {
+  await unloadLabeler(ext);
   const page = await context.newPage();
   await page.goto(`${base}/story.html`);
   const id = await tabId(page);

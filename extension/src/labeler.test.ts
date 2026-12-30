@@ -17,10 +17,21 @@ const page = { title: "Cyclist struck", text: "A cyclist was struck.", lang: "en
 it("sends the page to the worker and resolves with its sentences and summary", async () => {
   const w = fakeWorker();
   const p = createLabeler(w).score(page);
+  w.reply({ type: "ready" });
   expect(w.sent).toEqual([{ id: 0, page }]);
   const labeled = { sentences: [{ text: "x" }], summary: { quoted: 0 } } as never;
   w.reply({ type: "result", id: 0, labeled });
   expect(await p).toEqual(labeled);
+});
+
+it("keeps the page's text to itself until the labeler is ready", () => {
+  const w = fakeWorker();
+  const labeler = createLabeler(w);
+  labeler.score(page);
+  expect(w.sent).toEqual([]);
+  w.reply({ type: "ready" });
+  labeler.score(page);
+  expect(w.sent.map((m) => m.id)).toEqual([0, 1]);
 });
 
 it("rejects with the step and the error's class name, and nothing else", async () => {
@@ -50,11 +61,11 @@ it("keeps an error's class name and never its message", () => {
   expect(errorName("A cyclist was struck")).toBe("Error");
 });
 
-it("stops the worker", () => {
-  const w = { ...fakeWorker(), terminate: () => void (stopped = true) };
-  let stopped = false;
+it("closes its port when stopped", () => {
+  const w = { ...fakeWorker(), close: () => void (closed = true) };
+  let closed = false;
   createLabeler(w).stop();
-  expect(stopped).toBe(true);
+  expect(closed).toBe(true);
 });
 
 it("refuses non-English pages without calling the worker", async () => {

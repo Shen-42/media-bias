@@ -3,7 +3,7 @@ import { type Server, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { closeTabs, launch } from "./ext";
+import { closeTabs, launch, unloadLabeler } from "./ext";
 import { type BrowserContext, type Page, expect, test } from "@playwright/test";
 
 // The popup, the cards and the About page in a real browser: every state in light and dark
@@ -409,6 +409,7 @@ test("message: could not start, with Try again and Technical details", async () 
 });
 
 test("message: the page changed, and a sentence that is not on the page", async () => {
+  await unloadLabeler(ext);
   const page = await context.newPage();
   await page.goto(`${base}/rows.html`);
   const id = await tabId(page);
