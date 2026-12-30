@@ -286,6 +286,30 @@ def _filter_text(d: dict) -> str:
     return d["text"]
 
 
+# A "rider" or "biker" is taken for a cyclist only on a page that mentions a bike or a scooter
+# and none of these.
+OTHER_RIDE = re.compile(
+    r"\b(?:motorcycl\w*|motorbike|dirt bike|moped|atv|snowmobile|horse(?:back)?)s?\b", re.I
+)
+
+
+def _vehicle_struck_vru(d: dict, sent, imp, bike_page: bool) -> bool:
+    """A vehicle or driver hits someone the rules call a pedestrian or cyclist. The article
+    filter's own word list is shorter: it has no jogger, runner, walker or rider."""
+    if d["labels"]["hitter"][0] not in ("vehicle", "driver"):
+        return False
+
+    def surname(t) -> bool:  # "Tom Walker", and "Walker", which the small parser misses
+        return _is_name(t) or (t.text == "Walker" and not any(c.dep_ == "det" for c in t.children))
+
+    return any(
+        rules.category(t) == "vru"
+        and not surname(t)
+        and (bike_page or t.lemma_.lower() not in ("rider", "biker"))
+        for t in _parties(sent, imp)[2]
+    )
+
+
 def score_page(nlp_sm, nlp_trf, title: str, text: str) -> dict:
     """What the extension reports for one page (English only).
 
@@ -302,7 +326,12 @@ def score_page(nlp_sm, nlp_trf, title: str, text: str) -> dict:
         and not is_not_road_collision(d, sent)
     ]
     body = clean_body(title, text)
-    if crash.is_crash_article([_filter_text(d) for d, _, _ in kept], title, body):
+    page = f"{title} {body}"
+    bike_page = bool(crash.VRU_WORD_RE.search(page)) and not OTHER_RIDE.search(page)
+    if crash.is_crash_article([_filter_text(d) for d, _, _ in kept], title, body) or (
+        crash.MOTOR_RE.search(page)
+        and any(_vehicle_struck_vru(d, sent, imp, bike_page) for d, sent, imp in kept)
+    ):
         sentences = [d for d, _, _ in kept]
         return {
             "page": "report",
