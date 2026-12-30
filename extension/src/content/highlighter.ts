@@ -380,13 +380,22 @@ export function installHighlighter(): void {
     return r ? [r.startContainer, r.startOffset] : null;
   }
 
+  // Whether a click landed on the words of a range. The caret cannot tell: it is the nearest
+  // text, however far away. Chrome rounds a click down to a whole pixel, so any part of that
+  // pixel counts. A click from the keyboard or from element.click() is at 0,0: on no words.
+  function onWords(r: Range, x: number, y: number): boolean {
+    if (!x && !y) return false;
+    return [...r.getClientRects()].some((b) => b.width > 0 && x + 1 > b.left && x < b.right && y + 1 > b.top && y < b.bottom);
+  }
+
   function onClick(ev: MouseEvent) {
     if (card && ev.composedPath().includes(card)) return;
     const at = caret(ev.clientX, ev.clientY);
     const hits = at
       ? marks.filter((m) => {
           try {
-            return m.range.isPointInRange(at[0], at[1]);
+            // the caret is in something else when the page shows it on top of the marked words
+            return m.range.isPointInRange(at[0], at[1]) && onWords(m.range, ev.clientX, ev.clientY);
           } catch {
             return false;
           }
