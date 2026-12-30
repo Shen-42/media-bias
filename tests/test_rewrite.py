@@ -118,6 +118,35 @@ def test_no_rewrite_when_clause_shares_the_subject(nlp):
     assert rw(nlp, "A woman was struck but did not suffer injuries.") is None
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A woman was struck and killed by a pickup truck while crossing Main Street.",
+        "A woman was struck and killed by a car while walking her dog.",
+        "A woman was struck and killed while crossing Main Street.",
+        "A man was struck by a car after leaving a bar.",
+        "A woman was struck by a car crossing Main Street.",
+        "A man was struck by a car trying to cross Main Street.",
+        "A woman was struck and killed by a car before being found by a neighbour.",
+    ],
+)
+def test_what_the_struck_person_was_doing_never_moves_to_the_driver(nlp, text):
+    assert rw(nlp, text) is None
+
+
+def test_what_the_vehicle_was_doing_keeps_the_rewrite(nlp):
+    assert rw(nlp, "A pedestrian was struck by a car making a left turn.") == (
+        "The driver of a car making a left turn struck a pedestrian."
+    )
+
+
+def test_a_clause_with_its_own_subject_keeps_the_rewrite(nlp):
+    t = "A man was struck and killed by a car while he was crossing the street."
+    assert rw(nlp, t) == (
+        "The driver of a car struck and killed a man while he was crossing the street."
+    )
+
+
 def test_no_rewrite_for_possessed_vehicle_or_named_driver(nlp):
     assert rw(nlp, "A man died after his motorcycle hit a cyclist.") is None
     t = "The car hit her as the driver was turning left."
