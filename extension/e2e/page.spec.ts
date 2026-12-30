@@ -351,6 +351,25 @@ const cardAndWords = (page: Page, at: { x: number; y: number }) =>
     return { card, words, height: innerHeight };
   }, at);
 
+for (const css of ["div:empty{display:none}", "div{position:relative!important}"]) {
+  test(`the card shows beside the clicked words on a page with the style ${css}`, async () => {
+    const { page, id } = await label("story");
+    await page.addStyleTag({ content: css });
+    await page.bringToFront();
+    const at = await page.evaluate(() => {
+      const b = ([...CSS.highlights.values()].flatMap((h) => [...h]) as Range[])[0].getClientRects()[0];
+      return { x: b.left + 4, y: b.top + b.height / 2 };
+    });
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(() => cardText(id).then((c) => c.length)).toBeGreaterThan(0);
+    const { card, words } = await cardAndWords(page, at);
+    expect(card.height).toBeGreaterThan(40);
+    expect(card.width).toBe(300);
+    expect(card.left).toBeCloseTo(at.x, 0);
+    expect(card.top).toBeCloseTo(Math.max(...words.map((w) => w.bottom)) + 8, 0);
+  });
+}
+
 test("the card never covers the clicked words, in a short window and at the bottom of one", async () => {
   const { page, id } = await label("rows");
   await page.bringToFront();
