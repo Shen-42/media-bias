@@ -68,6 +68,12 @@ NOT_ROAD = re.compile(
     re.I,
 )
 
+# Shot, thrown by a blast, or weather: a person these hit was not in a road collision.
+PROJECTILES_AND_WEATHER = {
+    "bullet", "gunfire", "gunshot", "shot", "shrapnel", "missile", "rocket", "drone",
+    "airstrike", "lightning", "bolt", "tornado", "hurricane", "storm", "hail",
+}  # fmt: skip
+
 
 def _undated(text: str) -> str:
     """The sentence with its dateline blanked out, so every offset stays the same."""
@@ -101,9 +107,25 @@ def _small_parser_hitter(sent, imp):
     return None
 
 
+def _hit_by_projectile_or_weather(d: dict, sent) -> bool:
+    # "person": the small parser takes "stray gunfire" for a name
+    if d["labels"].get("hitter", [""])[0] not in ("other", "person"):
+        return False
+    imp = rules.find_impact(sent)
+    hit = hitter_token(sent, imp)
+    if hit is None or not any(t.lemma_.lower() in PROJECTILES_AND_WEATHER for t in _phrase(hit)):
+        return False
+    # "A driver fleeing gunfire struck a pedestrian": the small parser makes gunfire the subject
+    return hit.i > imp.verb.i or not any(
+        rules.category(t) in ("vehicle", "driver") for t in sent.doc[: hit.i]
+    )
+
+
 def is_not_road_collision(d: dict, sent) -> bool:
-    """A bare person is shown hitting, and the sentence is about an arrest, an assault or a
-    fight with no vehicle, driver or driving in it."""
+    """A bullet or a storm is shown hitting. Or a bare person is, and the sentence is about an
+    arrest, an assault or a fight with no vehicle, driver or driving in it."""
+    if _hit_by_projectile_or_weather(d, sent):
+        return True
     if d["labels"].get("hitter", [""])[0] != "person" or not NOT_ROAD.search(d["text"]):
         return False
     return not any(
