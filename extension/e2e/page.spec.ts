@@ -4,7 +4,7 @@ import { type Server, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { closeTabs, launch, unloadLabeler } from "./ext";
+import { clickIcon, closeTabs, launch, popupStatus, unloadLabeler } from "./ext";
 import { type BrowserContext, type Page, expect, test } from "@playwright/test";
 
 // The built extension on made-up pages in a real browser: what jsdom cannot show (layout,
@@ -121,7 +121,10 @@ test("labels the next page without loading the labeler again (D-158)", async () 
   expect(await timed("two")).toBeLessThan(first / 3);
 });
 
-test("closing the popup while it waits ends the labeler, so a stuck one is not kept", async () => {
+// Closes the keep-alive page and says whether it was open: Chrome refuses to close one that is not.
+const keptLoaded = () => ext.evaluate(() => chrome.offscreen.closeDocument().then(() => true, () => false));
+
+test("closing the popup while the labeler loads lets it go on loading", async () => {
   await unloadLabeler(ext);
   const page = await context.newPage();
   await page.goto(`${base}/story.html`);
@@ -129,9 +132,31 @@ test("closing the popup while it waits ends the labeler, so a stuck one is not k
   await page.waitForTimeout(300); // the page has been read; the labeler is still loading
   await popup.close();
   await page.waitForTimeout(500);
-  // Chrome refuses to close a keep-alive page that is not open
-  const left = await ext.evaluate(() => chrome.offscreen.closeDocument().then(() => "open", () => "closed"));
-  expect(left).toBe("closed");
+  expect(await keptLoaded()).toBe(true);
+});
+
+test("closing the toolbar popup while a page is labeled ends the labeler, so the next page does not wait for it", async () => {
+  test.skip(Boolean(process.env.CFL_CHROME), "an older Chrome cannot click the toolbar icon for a test");
+  const { popup } = await label("story"); // the labeler is loaded
+  await popup.close(); // a popup left open would keep it loaded
+  const other = await context.newPage();
+  await other.goto(`${base}/two.html`);
+  const long = await context.newPage();
+  await long.goto(`${base}/story.html?long`);
+  await long.evaluate(() => {
+    const article = document.querySelector("article")!;
+    const story = [...article.querySelectorAll("p")];
+    for (let i = 0; i < 500; i++) article.append(...story.map((p) => p.cloneNode(true)));
+  });
+  await clickIcon(context, extension, long);
+  await long.waitForTimeout(3000); // the page has been sent; labeling it takes far longer
+  expect(await popupStatus(ext)).toMatch(/^Reading this page/);
+  await other.bringToFront(); // closes the popup
+  await expect.poll(() => popupStatus(ext)).toBeNull();
+  await other.waitForTimeout(1000);
+  expect(await keptLoaded()).toBe(false);
+  await clickIcon(context, extension, other);
+  await expect.poll(() => popupStatus(ext)).toMatch(/sentence/);
 });
 
 test("reads the real article when a related-story card comes first (bug 7)", async () => {

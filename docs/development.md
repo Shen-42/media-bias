@@ -139,7 +139,7 @@ CFL_CHROME="/path/to/Google Chrome for Testing.app/Contents/MacOS/Google Chrome 
 
 On 16 December 2026 the suite passed 49 of 49 tests on Chrome 113.0.5672.63 and on current Chromium, one run each, with nothing retried. Earlier runs that day failed inside the test helpers, not the extension: on Chrome 113 the background worker handle that Playwright holds loses `chrome.tabs` and `chrome.storage` part-way through a file. The helpers now ask from a tab of the extension instead (`e2e/ext.ts`).
 
-Not checked on 113: a hand run of the release build (`dist/`) from the toolbar. The tests load the test build (`dist-e2e/`) and open the popup as a tab.
+Not checked on 113: a hand run of the release build (`dist/`) from the toolbar. The tests load the test build (`dist-e2e/`) and open the popup as a tab. The one test that clicks the toolbar icon is skipped when `CFL_CHROME` is set.
 
 ### Release
 
